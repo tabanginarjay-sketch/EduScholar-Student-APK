@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Home, GraduationCap, Compass, FolderLock, IdCard, Bell } from 'lucide-react';
+import { Home, GraduationCap, Compass, FolderLock, IdCard, Bell, Sun, Moon } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
+import { useTheme } from '../context/ThemeContext';
 import { isNativeAndroid, tapHaptic } from '../utils/serverConfig';
 import { getInitials } from '../utils/sixStage';
 import { OfflineBanner, SPRING_SNAPPY, EASE_SMOOTH } from './MotionPrimitives';
@@ -31,6 +32,7 @@ const TAB_ROUTES = new Set<string>(BOTTOM_TABS.map((t) => t.path));
 export const MobileShell: React.FC = () => {
   const { user } = useAuth();
   const { unreadCount } = useRealtime();
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -56,6 +58,8 @@ export const MobileShell: React.FC = () => {
   useEffect(() => {
     prevPathRef.current = location.pathname;
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    const inner = document.querySelector('#mobile-viewport-root > div');
+    if (inner) inner.scrollTop = 0;
   }, [location.pathname]);
 
   useEffect(() => {
@@ -120,6 +124,23 @@ export const MobileShell: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                type="button"
+                aria-label="Toggle dark mode"
+                onClick={() => {
+                  tapHaptic();
+                  toggleTheme();
+                }}
+                className="h-9.5 w-9.5 rounded-full bg-white/12 border border-white/15 active:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-4 w-4 text-amber-300" />
+                ) : (
+                  <Moon className="h-4 w-4 text-white" />
+                )}
+              </motion.button>
+
               <motion.button
                 whileTap={{ scale: 0.9 }}
                 type="button"

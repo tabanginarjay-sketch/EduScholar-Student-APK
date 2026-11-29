@@ -6,6 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RealtimeProvider } from './context/RealtimeContext';
 import { MobileShell } from './components/MobileShell';
+import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
 
 import { WelcomeScreen, ONBOARDING_KEY } from './screens/WelcomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
@@ -73,54 +74,56 @@ export const App: React.FC = () => (
     <AuthProvider>
       <RealtimeProvider>
         <BrowserRouter>
-          <Toaster
-            position="top-center"
-            richColors
-            toastOptions={{
-              className: 'text-xs font-semibold rounded-2xl',
-            }}
-          />
-          <Routes>
-            <Route path="/welcome" element={<WelcomeScreen />} />
-            <Route
-              path="/login"
-              element={
-                <PublicOnlyRoute>
-                  <LoginScreen />
-                </PublicOnlyRoute>
-              }
+          <DesktopShowcaseFrame>
+            <Toaster
+              position="top-center"
+              richColors
+              toastOptions={{
+                className: 'text-xs font-semibold rounded-2xl',
+              }}
             />
-            <Route
-              path="/register"
-              element={
-                <PublicOnlyRoute>
-                  <RegisterScreen />
-                </PublicOnlyRoute>
-              }
-            />
+            <Routes>
+              <Route path="/welcome" element={<WelcomeScreen />} />
+              <Route
+                path="/login"
+                element={
+                  <PublicOnlyRoute>
+                    <LoginScreen />
+                  </PublicOnlyRoute>
+                }
+              />
+              <Route
+                path="/register"
+                element={
+                  <PublicOnlyRoute>
+                    <RegisterScreen />
+                  </PublicOnlyRoute>
+                }
+              />
 
-            <Route
-              element={
-                <ProtectedMobileRoute>
-                  <MobileShell />
-                </ProtectedMobileRoute>
-              }
-            >
-              <Route path="/home" element={<HomeScreen />} />
-              <Route path="/opportunities" element={<OpportunitiesScreen />} />
-              <Route path="/applications" element={<ApplicationsScreen />} />
-              <Route path="/tracker" element={<TrackerScreen />} />
-              <Route path="/vault" element={<VaultScreen />} />
-              <Route path="/scholar-id" element={<ScholarIdScreen />} />
-              <Route path="/notifications" element={<NotificationsScreen />} />
-              <Route path="/messages" element={<MessagesSupportScreen />} />
-              <Route path="/profile" element={<ProfileScreen />} />
-              <Route path="/settings" element={<SettingsScreen />} />
-              <Route path="/schedule" element={<ScheduleScreen />} />
-            </Route>
+              <Route
+                element={
+                  <ProtectedMobileRoute>
+                    <MobileShell />
+                  </ProtectedMobileRoute>
+                }
+              >
+                <Route path="/home" element={<HomeScreen />} />
+                <Route path="/opportunities" element={<OpportunitiesScreen />} />
+                <Route path="/applications" element={<ApplicationsScreen />} />
+                <Route path="/tracker" element={<TrackerScreen />} />
+                <Route path="/vault" element={<VaultScreen />} />
+                <Route path="/scholar-id" element={<ScholarIdScreen />} />
+                <Route path="/notifications" element={<NotificationsScreen />} />
+                <Route path="/messages" element={<MessagesSupportScreen />} />
+                <Route path="/profile" element={<ProfileScreen />} />
+                <Route path="/settings" element={<SettingsScreen />} />
+                <Route path="/schedule" element={<ScheduleScreen />} />
+              </Route>
 
-            <Route path="*" element={<Navigate to="/home" replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to="/home" replace />} />
+            </Routes>
+          </DesktopShowcaseFrame>
         </BrowserRouter>
       </RealtimeProvider>
     </AuthProvider>

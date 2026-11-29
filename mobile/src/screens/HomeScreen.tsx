@@ -16,9 +16,13 @@ import {
   ArrowUpRight,
   Sparkles,
   CheckCircle2,
+  Sun,
+  Moon,
+  QrCode,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   getMyApplications,
   getAnnouncements,
@@ -64,6 +68,7 @@ const CORE_DOC_SLOTS = [
 export const HomeScreen: React.FC = () => {
   const { user } = useAuth();
   const { subscribe, isConnected, unreadCount } = useRealtime();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
@@ -179,7 +184,24 @@ export const HomeScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  type="button"
+                  aria-label="Toggle dark mode"
+                  onClick={() => {
+                    tapHaptic();
+                    toggleTheme();
+                  }}
+                  className="h-9 w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
+                >
+                  {theme === 'dark' ? (
+                    <Sun className="h-4 w-4 text-amber-300" />
+                  ) : (
+                    <Moon className="h-4 w-4 text-white" />
+                  )}
+                </motion.button>
+
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   type="button"
@@ -188,7 +210,7 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     loadData(true);
                   }}
-                  className="h-9.5 w-9.5 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
+                  className="h-9 w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
                 >
                   <RefreshCw className={`h-4 w-4 text-white ${refreshing ? 'animate-spin' : ''}`} />
                 </motion.button>
@@ -201,7 +223,7 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     navigate('/notifications');
                   }}
-                  className="relative h-9.5 w-9.5 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
+                  className="relative h-9 w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
                 >
                   <Bell className="h-4 w-4 text-white" />
                   {unreadCount > 0 && (
@@ -219,7 +241,7 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     navigate('/profile');
                   }}
-                  className="h-9.5 w-9.5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 ring-2 ring-white/40 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer"
+                  className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 ring-2 ring-white/40 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer"
                 >
                   {user?.avatar ? (
                     <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
@@ -341,6 +363,43 @@ export const HomeScreen: React.FC = () => {
                       <span className="h-8 w-8 rounded-xl bg-primary/10 text-primary inline-flex items-center justify-center shrink-0">
                         <ArrowUpRight className="h-4 w-4" />
                       </span>
+                    </div>
+
+                    {/* Quick Scholar Snapshot Strip: GWA | School | Digital ID Tap Pass */}
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/70">
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
+                          GWA
+                        </p>
+                        <p className="font-heading font-extrabold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+                          {user?.gpa != null ? Number(user.gpa).toFixed(2) : '—'}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
+                          School
+                        </p>
+                        <p className="font-bold text-xs text-foreground truncate mt-0.5">
+                          {user?.department || 'QC Partner'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          tapHaptic();
+                          navigate('/scholar-id');
+                        }}
+                        className="text-left min-w-0 cursor-pointer"
+                      >
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
+                          Digital ID
+                        </p>
+                        <p className="font-extrabold text-xs text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 mt-0.5">
+                          <QrCode className="h-3 w-3 shrink-0" />
+                          <span className="truncate">Tap Pass →</span>
+                        </p>
+                      </button>
                     </div>
                   </motion.div>
                 ) : (

@@ -203,12 +203,12 @@
   animation: holoSweep 5.5s ease-in-out infinite;
 }
 
-/* Smartphone-Focused Preview Frame on Wide Desktop Monitors */
-@media (min-width: 520px) {
+/* Smartphone-Focused Preview Frame on Tablet & Midnight Showcase Canvas on Desktop */
+@media (min-width: 520px) and (max-width: 1023px) {
   body {
     background:
-      radial-gradient(circle at 20% 20%, rgba(29, 78, 216, 0.12), transparent 45%),
-      radial-gradient(circle at 80% 80%, rgba(13, 31, 63, 0.14), transparent 45%),
+      radial-gradient(circle at 20% 20%, rgba(29, 78, 216, 0.14), transparent 45%),
+      radial-gradient(circle at 80% 80%, rgba(13, 31, 63, 0.16), transparent 45%),
       var(--bg-app);
   }
 
@@ -220,5 +220,21 @@
     box-shadow:
       0 0 0 1px var(--border-subtle),
       0 28px 70px -16px rgba(11, 27, 56, 0.24);
+  }
+}
+
+@media (min-width: 1024px) {
+  .desktop-showcase-root {
+    background:
+      radial-gradient(55% 65% at 28% 22%, rgba(29, 78, 216, 0.22) 0%, transparent 62%),
+      radial-gradient(45% 55% at 78% 78%, rgba(14, 165, 233, 0.12) 0%, transparent 60%),
+      linear-gradient(155deg, #020712 0%, #061226 52%, #040B19 100%);
+  }
+
+  .mobile-shell-frame {
+    max-width: none;
+    width: 100%;
+    min-height: 100%;
+    box-shadow: none;
   }
 }
