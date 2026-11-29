@@ -472,16 +472,30 @@ CREATE TABLE IF NOT EXISTS treasury_drawdown_requests (
 CREATE OR REPLACE FUNCTION notify_eduscholar_events()
 RETURNS trigger AS $$
 DECLARE
+  row_data JSONB;
   payload JSONB;
 BEGIN
-  payload = jsonb_build_object(
+  row_data := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
+  row_data := row_data - 'avatar' - 'file_data' - 'documents_submitted' - 'password';
+
+  payload := jsonb_build_object(
     'table', TG_TABLE_NAME,
     'action', TG_OP,
-    'record', CASE WHEN TG_OP = 'DELETE' THEN row_to_json(OLD) ELSE row_to_json(NEW) END,
+    'record', row_data,
     'timestamp', CURRENT_TIMESTAMP
   );
+
+  IF octet_length(payload::text) > 7500 THEN
+    payload := jsonb_build_object(
+      'table', TG_TABLE_NAME,
+      'action', TG_OP,
+      'record', jsonb_build_object('id', row_data->'id'),
+      'timestamp', CURRENT_TIMESTAMP
+    );
+  END IF;
+
   PERFORM pg_notify('eduscholar_events', payload::text);
-  RETURN NEW;
+  RETURN COALESCE(NEW, OLD);
 END;
 $$ LANGUAGE plpgsql;
 

@@ -19,7 +19,7 @@ const findByEmail = async (email) => {
 const findById = async (id) => {
   const result = await pool.query(
     `SELECT u.id, u.name, u.email, u.role, u.student_id, u.department, u.major, u.gpa, u.financial_aid_year,
-            u.avatar, u.phone, u.address, u.barangay, u.city, u.province, u.zip_code,
+            u.avatar, u.phone, u.address, u.barangay, u.district, u.city, u.province, u.zip_code,
             u.is_pwd, u.is_solo_parent, u.is_indigenous, u.is_4ps, u.is_kasambahay_or_toda, u.is_email_verified, u.status, u.created_at,
             a.application_code, a.reference_id, a.id as application_id
      FROM users u
@@ -61,7 +61,7 @@ const updateProfile = async (id, fields) => {
   let i = 1;
   const allowed = [
     'name', 'student_id', 'department', 'major', 'gpa', 'financial_aid_year',
-    'avatar', 'phone', 'address', 'barangay', 'city', 'province', 'zip_code',
+    'avatar', 'phone', 'address', 'barangay', 'district', 'city', 'province', 'zip_code',
     'is_pwd', 'is_solo_parent', 'is_indigenous', 'is_4ps', 'is_kasambahay_or_toda', 'status'
   ];
 

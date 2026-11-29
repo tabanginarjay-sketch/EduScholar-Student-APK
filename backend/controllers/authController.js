@@ -45,6 +45,7 @@ const formatUserResponse = (user) => {
     phone: user.phone,
     address: user.address,
     barangay: user.barangay,
+    district: user.district,
     city: user.city,
     province: user.province,
     zipCode: user.zip_code,
@@ -613,7 +614,26 @@ const me = async (req, res) => {
 // @route  PUT /api/auth/profile
 const updateProfile = async (req, res) => {
   try {
-    const updated = await userModel.updateProfile(req.user.id, req.body);
+    const payload = { ...(req.body || {}) };
+
+    // Validate profile picture payload cleanly if included
+    if (payload.avatar !== undefined && payload.avatar !== null && payload.avatar !== '') {
+      if (typeof payload.avatar !== 'string') {
+        return res.status(400).json({ message: 'Invalid profile photo format.' });
+      }
+      const trimmed = payload.avatar.trim();
+      const isDataImage = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+      const isHttpOrRelative = /^(\/media\/|https?:\/\/)/i.test(trimmed);
+      if (!isDataImage && !isHttpOrRelative) {
+        return res.status(400).json({ message: 'Please upload a valid JPG, PNG, or WebP image.' });
+      }
+      if (trimmed.length > 2 * 1024 * 1024) {
+        return res.status(413).json({ message: 'Profile photo is too large. Please pick a smaller image.' });
+      }
+      payload.avatar = trimmed;
+    }
+
+    const updated = await userModel.updateProfile(req.user.id, payload);
     res.json({
       message: 'Profile updated successfully',
       user: formatUserResponse(updated),

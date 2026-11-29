@@ -432,6 +432,36 @@ async function ensureTablesForPool(targetPool, label) {
 
         CREATE INDEX IF NOT EXISTS idx_work_study_logs_user ON work_study_logs(user_id, status);
         CREATE INDEX IF NOT EXISTS idx_work_study_logs_job ON work_study_logs(job_id, status);
+
+        CREATE OR REPLACE FUNCTION notify_eduscholar_events()
+        RETURNS trigger AS $$
+        DECLARE
+          row_data JSONB;
+          payload JSONB;
+        BEGIN
+          row_data := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
+          row_data := row_data - 'avatar' - 'file_data' - 'documents_submitted' - 'password';
+
+          payload := jsonb_build_object(
+            'table', TG_TABLE_NAME,
+            'action', TG_OP,
+            'record', row_data,
+            'timestamp', CURRENT_TIMESTAMP
+          );
+
+          IF octet_length(payload::text) > 7500 THEN
+            payload := jsonb_build_object(
+              'table', TG_TABLE_NAME,
+              'action', TG_OP,
+              'record', jsonb_build_object('id', row_data->'id'),
+              'timestamp', CURRENT_TIMESTAMP
+            );
+          END IF;
+
+          PERFORM pg_notify('eduscholar_events', payload::text);
+          RETURN COALESCE(NEW, OLD);
+        END;
+        $$ LANGUAGE plpgsql;
       `);
 
       // Seed initial Work-Study jobs catalog if empty

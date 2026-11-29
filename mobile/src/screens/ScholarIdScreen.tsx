@@ -67,7 +67,7 @@ export const ScholarIdScreen: React.FC = () => {
   const programName = record?.program_name || 'Quezon City Scholarship Program';
   const currentTerm = record?.current_term || user?.financialAidYear || 'AY 2026-2027';
   const statusLabel = record?.status || user?.status || 'Registered Applicant';
-  const avatar = record?.avatar || user?.avatar;
+  const avatar = user?.avatar || record?.avatar;
   const phone = record?.phone || user?.phone || 'Not provided yet';
   const addressLine = record?.barangay
     ? `Brgy. ${record.barangay}, Quezon City`

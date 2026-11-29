@@ -1,7 +1,10 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Camera,
+  Image as ImageIcon,
+  Trash2,
+  Loader2,
   Save,
   Settings,
   IdCard,
@@ -16,18 +19,21 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { getInitials } from '../utils/sixStage';
-import { compressImageToDataUrl } from '../utils/imageCompress';
+import { compressProfilePhoto } from '../utils/imageCompress';
+import { tapHaptic } from '../utils/serverConfig';
 import {
   SubScreenHeader,
   MobileCard,
   MobileButton,
   StatusPill,
+  BottomSheet,
 } from '../components/MobilePrimitives';
+
+const MAX_RAW_PHOTO_BYTES = 25 * 1024 * 1024; // 25 MB raw phone photo -> compressed on-device to <90 KB
 
 export const ProfileScreen: React.FC = () => {
   const navigate = useNavigate();
   const { user, saveProfile } = useAuth();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -38,6 +44,23 @@ export const ProfileScreen: React.FC = () => {
   const [district, setDistrict] = useState(user?.district || '');
   const [saving, setSaving] = useState(false);
 
+  const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [previewAvatar, setPreviewAvatar] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name || '');
+    setPhone(user.phone || '');
+    setDepartment(user.department || '');
+    setMajor(user.major || '');
+    setAddress(user.address || '');
+    setBarangay(user.barangay || '');
+    setDistrict(user.district || '');
+  }, [user]);
+
+  const activeAvatar = previewAvatar ?? user?.avatar ?? null;
+
   const completeness = useMemo(() => {
     const checks = [
       Boolean(name.trim()),
@@ -46,25 +69,58 @@ export const ProfileScreen: React.FC = () => {
       Boolean(major.trim()),
       Boolean(barangay.trim()),
       Boolean(district.trim()),
-      Boolean(user?.avatar),
+      Boolean(activeAvatar),
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  }, [name, phone, department, major, barangay, district, user?.avatar]);
+  }, [name, phone, department, major, barangay, district, activeAvatar]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 6 * 1024 * 1024) {
-      toast.error('Please pick a photo smaller than 6 MB.');
+
+    setPhotoSheetOpen(false);
+
+    if (file.size > MAX_RAW_PHOTO_BYTES) {
+      toast.error('Photo is larger than 25 MB. Please choose a smaller image.');
+      input.value = '';
       return;
     }
+
+    setUploadingPhoto(true);
     try {
-      const { dataUrl } = await compressImageToDataUrl(file, 480, 0.82);
-      if (dataUrl) {
-        await saveProfile({ avatar: dataUrl });
+      const { dataUrl } = await compressProfilePhoto(file);
+      if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+        toast.error('Please pick a valid JPG, PNG, or WebP photo.');
+        return;
+      }
+      setPreviewAvatar(dataUrl);
+      const ok = await saveProfile({ avatar: dataUrl });
+      if (!ok) {
+        setPreviewAvatar(null);
+      } else {
+        setPreviewAvatar(null);
       }
     } catch {
-      toast.error('Could not process photo.');
+      setPreviewAvatar(null);
+      toast.error('Could not read that photo. Please try a JPG or PNG image from your gallery.');
+    } finally {
+      setUploadingPhoto(false);
+      // Always clear input value so retrying or picking the same image triggers onChange again
+      input.value = '';
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setPhotoSheetOpen(false);
+    setUploadingPhoto(true);
+    try {
+      setPreviewAvatar('');
+      const ok = await saveProfile({ avatar: '' });
+      if (!ok) setPreviewAvatar(null);
+      else setPreviewAvatar(null);
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -93,6 +149,23 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col flex-1">
+      {/* Hidden-visually (sr-only, NOT display:none) inputs for reliable Android WebView & iOS pickers */}
+      <input
+        id="profile-gallery-input"
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        onChange={handlePhotoChange}
+      />
+      <input
+        id="profile-camera-input"
+        type="file"
+        accept="image/*"
+        capture="user"
+        className="sr-only"
+        onChange={handlePhotoChange}
+      />
+
       <SubScreenHeader
         title="Student Profile"
         subtitle={user?.email}
@@ -102,6 +175,7 @@ export const ProfileScreen: React.FC = () => {
           <button
             type="button"
             aria-label="Open Settings"
+            data-compact-touch="true"
             onClick={() => navigate('/settings')}
             className="h-10 w-10 rounded-xl bg-white/10 text-white inline-flex items-center justify-center active:bg-white/20 cursor-pointer"
           >
@@ -115,28 +189,50 @@ export const ProfileScreen: React.FC = () => {
         <MobileCard className="p-4 space-y-3.5">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
-              <div className="h-18 w-18 rounded-2xl hero-navy-mesh text-white font-heading font-extrabold text-xl flex items-center justify-center overflow-hidden ring-2 ring-primary/25 shadow-sm">
-                {user?.avatar ? (
-                  <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => {
+                  tapHaptic();
+                  setPhotoSheetOpen(true);
+                }}
+                aria-label="Change profile photo"
+                data-compact-touch="true"
+                className="relative h-18 w-18 rounded-2xl hero-navy-mesh text-white font-heading font-extrabold text-xl flex items-center justify-center overflow-hidden ring-2 ring-primary/30 shadow-sm cursor-pointer active:scale-95 transition-transform disabled:opacity-75"
+              >
+                {activeAvatar ? (
+                  <img
+                    src={activeAvatar}
+                    alt={user?.name || 'Profile'}
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   getInitials(user?.name)
                 )}
-              </div>
+                {uploadingPhoto && (
+                  <span className="absolute inset-0 bg-slate-950/60 flex items-center justify-center">
+                    <Loader2 className="h-5 w-5 text-white animate-spin" />
+                  </span>
+                )}
+              </button>
+
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                onClick={() => {
+                  tapHaptic();
+                  setPhotoSheetOpen(true);
+                }}
                 aria-label="Upload profile photo"
-                className="absolute -bottom-1.5 -right-1.5 h-8 w-8 rounded-full bg-primary text-white shadow-md flex items-center justify-center cursor-pointer active:scale-95 ring-2 ring-surface"
+                data-compact-touch="true"
+                className="absolute -bottom-1.5 -right-1.5 h-8 w-8 rounded-full bg-primary text-white shadow-md flex items-center justify-center cursor-pointer active:scale-95 ring-2 ring-surface disabled:opacity-60"
               >
-                <Camera className="h-4 w-4" />
+                {uploadingPhoto ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Camera className="h-4 w-4" />
+                )}
               </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handlePhotoChange}
-              />
             </div>
 
             <div className="min-w-0 flex-1 space-y-1">
@@ -153,6 +249,21 @@ export const ProfileScreen: React.FC = () => {
                   />
                 ) : null}
               </div>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  data-compact-touch="true"
+                  onClick={() => {
+                    tapHaptic();
+                    setPhotoSheetOpen(true);
+                  }}
+                  className="text-[11.5px] font-bold text-primary inline-flex items-center gap-1 cursor-pointer active:opacity-70 disabled:opacity-50"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  {uploadingPhoto ? 'Uploading photo...' : 'Change Profile Photo'}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -163,8 +274,9 @@ export const ProfileScreen: React.FC = () => {
             </div>
             <div className="h-2 w-full rounded-full bg-surface-2 overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${completeness >= 85 ? 'bg-emerald-500' : 'bg-primary'
-                  }`}
+                className={`h-full rounded-full transition-all duration-500 ${
+                  completeness >= 85 ? 'bg-emerald-500' : 'bg-primary'
+                }`}
                 style={{ width: `${Math.max(10, completeness)}%` }}
               />
             </div>
@@ -336,6 +448,45 @@ export const ProfileScreen: React.FC = () => {
           })}
         </MobileCard>
       </div>
+
+      {/* Native-Friendly Profile Photo Picker Bottom Sheet */}
+      <BottomSheet
+        open={photoSheetOpen}
+        onClose={() => setPhotoSheetOpen(false)}
+        title="Update Profile Photo"
+        subtitle="Photos are automatically cropped and optimized for your Scholar ID"
+      >
+        <div className="space-y-2.5">
+          <label
+            htmlFor="profile-gallery-input"
+            onClick={() => tapHaptic()}
+            className="w-full min-h-[52px] px-4 rounded-2xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2.5 cursor-pointer active:scale-[0.98] transition-transform"
+          >
+            <ImageIcon className="h-4.5 w-4.5" />
+            <span>Choose Photo from Gallery</span>
+          </label>
+
+          <label
+            htmlFor="profile-camera-input"
+            onClick={() => tapHaptic()}
+            className="w-full min-h-[50px] px-4 rounded-2xl bg-surface border border-border text-foreground font-bold text-sm flex items-center justify-center gap-2.5 cursor-pointer active:bg-surface-2 active:scale-[0.98] transition-all"
+          >
+            <Camera className="h-4.5 w-4.5 text-primary" />
+            <span>Take a Selfie with Camera</span>
+          </label>
+
+          {activeAvatar && (
+            <button
+              type="button"
+              onClick={() => void handleRemovePhoto()}
+              className="w-full min-h-[46px] px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-transform"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Remove Current Photo</span>
+            </button>
+          )}
+        </div>
+      </BottomSheet>
     </div>
   );
 };

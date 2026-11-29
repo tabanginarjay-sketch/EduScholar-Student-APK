@@ -91,7 +91,8 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
 // Middleware: Ensure DB initialization on all hosting platforms (Railway, Localhost, Vercel)
 app.use(async (req, res, next) => {

@@ -192,8 +192,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await updateStudentProfile(payload);
       const updated = res.data?.user || { ...(user as StudentUser), ...payload };
       setUser(updated);
-      localStorage.setItem(USER_KEY, JSON.stringify(updated));
-      toast.success('Profile updated.');
+      try {
+        localStorage.setItem(USER_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore storage quota warnings; live backend state is already persisted
+      }
+      const isAvatarOnly =
+        Object.keys(payload).length === 1 && Object.prototype.hasOwnProperty.call(payload, 'avatar');
+      if (isAvatarOnly) {
+        toast.success(payload.avatar ? 'Profile photo updated!' : 'Profile photo removed.');
+      } else {
+        toast.success('Profile updated.');
+      }
       return true;
     } catch (err: any) {
       toast.error(toFriendlyErrorMessage(err, 'Could not update your profile right now.'));
