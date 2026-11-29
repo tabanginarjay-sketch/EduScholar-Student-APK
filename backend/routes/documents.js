@@ -34,6 +34,8 @@ const authMiddleware = require('../middleware/auth');
  */
 router.get('/', authMiddleware, documentController.getMyDocuments);
 router.post('/', authMiddleware, documentController.createDocument);
+router.patch('/:id/feedback', authMiddleware, documentController.reviewDocumentFeedback);
+router.post('/:id/resubmit', authMiddleware, documentController.resubmitVaultDocument);
 router.delete('/:id', authMiddleware, documentController.deleteDocument);
 
 module.exports = router;

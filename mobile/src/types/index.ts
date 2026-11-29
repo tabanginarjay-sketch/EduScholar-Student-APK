@@ -124,6 +124,10 @@ export interface VaultDocument {
   file_path?: string;
   mime_type?: string;
   remarks?: string;
+  reviewer_feedback?: string | null;
+  reviewer_name?: string | null;
+  reviewed_at?: string | null;
+  resubmission_of_id?: number | null;
   source: 'vault' | 'application';
 }
 

@@ -17,6 +17,7 @@ import {
   Bell,
   ChevronRight,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
@@ -72,13 +73,20 @@ export const MoreScreen: React.FC = () => {
           phaseNote: 'Allowance & Payout Hub arrives in Phase 4 of the rollout.',
         },
         {
+          id: 'renewal',
+          label: 'Scholarship Renewal',
+          subtitle: 'Semestral retention & COR/COG submission',
+          icon: RefreshCw,
+          accent: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+          to: '/renewal',
+        },
+        {
           id: 'history',
           label: 'Scholarship History',
           subtitle: 'Past applications, renewals & status logs',
           icon: History,
           accent: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
-          to: '/applications',
-          badge: 'Live',
+          to: '/history',
         },
       ],
     },

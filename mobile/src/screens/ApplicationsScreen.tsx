@@ -8,6 +8,8 @@ import {
   Calendar,
   Compass,
   GraduationCap,
+  RefreshCw,
+  History,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getMyApplications, resubmitApplicationDocument } from '../api/endpoints';
@@ -108,13 +110,19 @@ export const ApplicationsScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Direct Quick Access to Programs & Detailed 6-Stage Tracker */}
+        {/* Direct Quick Access to Programs, Tracker, Renewal & History */}
         <div className="grid grid-cols-2 gap-2">
           <MobileButton size="sm" onClick={() => navigate('/opportunities')}>
             <GraduationCap className="h-4 w-4" /> Explore Programs
           </MobileButton>
           <MobileButton variant="outline" size="sm" onClick={() => navigate('/tracker')}>
             <Compass className="h-4 w-4" /> 6-Stage Tracker
+          </MobileButton>
+          <MobileButton variant="outline" size="sm" onClick={() => navigate('/renewal')}>
+            <RefreshCw className="h-4 w-4" /> Renew Grant
+          </MobileButton>
+          <MobileButton variant="outline" size="sm" onClick={() => navigate('/history')}>
+            <History className="h-4 w-4" /> History &amp; Logs
           </MobileButton>
         </div>
       </div>

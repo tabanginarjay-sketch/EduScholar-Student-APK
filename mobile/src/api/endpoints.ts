@@ -144,6 +144,53 @@ export const resubmitApplicationDocument = (
     payload
   );
 
+export interface ApplicationHistoryEvent {
+  id: number;
+  actor_role: string;
+  action: string;
+  previous_state?: string | null;
+  new_state?: string | null;
+  entity_type: string;
+  entity_id: string;
+  rationale?: string | null;
+  timestamp: string;
+}
+
+export interface ApplicationHistoryResponse {
+  success: boolean;
+  totalRecords: number;
+  applications: StudentApplication[];
+  renewals: StudentApplication[];
+  allRecords: StudentApplication[];
+  timeline: ApplicationHistoryEvent[];
+  registryRecord?: ScholarRegistryRecord | null;
+}
+
+export const getApplicationHistory = () =>
+  api.get<ApplicationHistoryResponse>('/applications/history');
+
+export const submitScholarshipRenewal = (payload: {
+  targetTerm: string;
+  currentGwa: number;
+  unitsEnrolled?: number;
+  school?: string;
+  course?: string;
+  phone?: string;
+  barangay?: string;
+  confirmed: boolean;
+  documentsSubmitted: Array<{
+    name: string;
+    category: string;
+    size: string;
+    mimeType: string;
+    fileData: string;
+  }>;
+}) =>
+  api.post<{ success: boolean; message: string; application: StudentApplication }>(
+    '/applications/renewal',
+    payload
+  );
+
 // Programs & Financial Aid
 export const getScholarships = () => api.get<ScholarshipProgram[]>('/scholarships');
 export const getOpportunities = () => api.get<ExternalOpportunity[]>('/opportunities');
@@ -162,6 +209,21 @@ export const uploadVaultDocument = (payload: {
   mimeType?: string;
   applicationId?: string;
 }) => api.post<any>('/documents', payload);
+
+export const resubmitVaultDocument = (
+  id: string | number,
+  payload: {
+    name: string;
+    category?: string;
+    size: string;
+    fileData: string;
+    mimeType: string;
+  }
+) =>
+  api.post<{ success: boolean; message: string; document: any; replacedDocumentId: number }>(
+    `/documents/${id}/resubmit`,
+    payload
+  );
 
 export const deleteVaultDocument = (id: string) => api.delete(`/documents/${id}`);
 

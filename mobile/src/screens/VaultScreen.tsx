@@ -8,24 +8,34 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  Plus,
   Camera,
   FolderOpen,
-  ChevronRight,
   Image as ImageIcon,
   RefreshCw,
+  ScanLine,
+  MessageSquareWarning,
+  Info,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   getMyDocuments,
   getMyApplications,
+  getMyScholarRecord,
+  getScholarships,
   uploadVaultDocument,
+  resubmitVaultDocument,
   deleteVaultDocument,
 } from '../api/endpoints';
-import type { VaultDocument } from '../types';
+import type { VaultDocument, ScholarshipProgram } from '../types';
 import { formatShortDate } from '../utils/sixStage';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
+import { tapHaptic } from '../utils/serverConfig';
+import {
+  DocumentScannerModal,
+  type ScannedDocumentResult,
+} from '../components/DocumentScannerModal';
 import {
   MobileCard,
   StatusPill,
@@ -45,56 +55,135 @@ import {
 const CATEGORIES = [
   'Valid School ID / Resident ID',
   'Barangay Certificate of Residency',
-  'Academic Transcript',
+  'Certificate of Registration (COR)',
+  'Certificate of Grades (COG) / Transcript',
   'Proof of Income / Indigency',
-  'Application Requirement',
+  'Endorsement / Recommendation Letter',
   'Supporting Document',
 ] as const;
 
-const CORE_CHECKLIST = [
+interface ChecklistSpec {
+  id: string;
+  label: string;
+  category: string;
+  instruction: string;
+  keywords: RegExp;
+}
+
+const DEFAULT_CHECKLIST: ChecklistSpec[] = [
   {
-    cat: 'Valid School ID / Resident ID',
-    label: 'QCitizen / School ID',
-    match: (t: string) => /qcitizen|school id|valid id|resident id|student id/i.test(t),
+    id: 'qcid',
+    label: 'QCitizen ID or Valid School ID',
+    category: 'Valid School ID / Resident ID',
+    instruction: 'Clear front photo showing your full name, photo, and Quezon City / school ID number.',
+    keywords: /qcitizen|school id|valid id|resident id|student id|qc id/i,
   },
   {
-    cat: 'Barangay Certificate of Residency',
-    label: 'Barangay Residency',
-    match: (t: string) => /barangay|residency/i.test(t),
+    id: 'residency',
+    label: 'Barangay Certificate of Residency',
+    category: 'Barangay Certificate of Residency',
+    instruction: 'Recent Quezon City Barangay Clearance or Certificate of Residency with official seal.',
+    keywords: /barangay|residency|voter/i,
   },
   {
-    cat: 'Academic Transcript',
-    label: 'Grades (COG) / COR',
-    match: (t: string) => /grade|cog|cor|registration|transcript/i.test(t),
+    id: 'cor-cog',
+    label: 'Official Grades (COG) & Enrollment (COR)',
+    category: 'Certificate of Grades (COG) / Transcript',
+    instruction: 'Registrar-certified Certificate of Registration or Grade Report showing GWA and units.',
+    keywords: /grade|cog|cor|registration|transcript|enrollment|tor/i,
   },
   {
-    cat: 'Proof of Income / Indigency',
-    label: 'Income / Indigency',
-    match: (t: string) => /income|indigency|itr|tax/i.test(t),
+    id: 'income',
+    label: 'Proof of Income / Indigency',
+    category: 'Proof of Income / Indigency',
+    instruction: 'Latest BIR ITR, Certificate of Indigency, or 4Ps Pantawid ID from Barangay/DSWD.',
+    keywords: /income|indigency|itr|tax|4ps|financial/i,
   },
 ];
+
+function buildChecklistForProgram(program: ScholarshipProgram | null): ChecklistSpec[] {
+  const reqDocs: Array<{ title: string; description?: string }> = Array.isArray(program?.required_documents)
+    ? program.required_documents
+        .map((item) => {
+          if (typeof item === 'string') {
+            return { title: item.trim() };
+          }
+          const title = (item?.label || item?.name || '').trim();
+          const description = typeof item?.description === 'string' ? item.description.trim() : undefined;
+          return { title, description };
+        })
+        .filter((x) => x.title.length > 0)
+    : [];
+
+  if (reqDocs.length === 0) return DEFAULT_CHECKLIST;
+
+  return reqDocs.map((reqItem, idx) => {
+    const t = reqItem.title;
+    const matchedDefault = DEFAULT_CHECKLIST.find((d) => d.keywords.test(t));
+    if (matchedDefault) {
+      return {
+        id: `prog-req-${idx}`,
+        label: t,
+        category: matchedDefault.category,
+        instruction: reqItem.description || matchedDefault.instruction,
+        keywords: matchedDefault.keywords,
+      };
+    }
+    const tokens = t
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w: string) => w.length >= 4 && !['with', 'from', 'your', 'copy', 'latest', 'official', 'proof'].includes(w));
+    const rx = tokens.length > 0 ? new RegExp(tokens.slice(0, 4).join('|'), 'i') : new RegExp(t.slice(0, 12), 'i');
+    const inferredCat = /endorsement|recommend|dean|coach/i.test(t)
+      ? 'Endorsement / Recommendation Letter'
+      : /cor|registration|enroll/i.test(t)
+      ? 'Certificate of Registration (COR)'
+      : /grade|tor|transcript|cog/i.test(t)
+      ? 'Certificate of Grades (COG) / Transcript'
+      : 'Supporting Document';
+
+    return {
+      id: `prog-req-${idx}`,
+      label: t,
+      category: inferredCat,
+      instruction: reqItem.description || `Upload a clear, complete scan of your ${t} with all 4 corners visible.`,
+      keywords: rx,
+    };
+  });
+}
 
 function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+type ChecklistState = 'approved' | 'pending' | 'submitted' | 'rejected' | 'missing';
+
 export const VaultScreen: React.FC = () => {
   const [docs, setDocs] = useState<VaultDocument[]>([]);
   const [activeAppId, setActiveAppId] = useState<string | undefined>(undefined);
+  const [activeProgram, setActiveProgram] = useState<ScholarshipProgram | null>(null);
+  const [programLabel, setProgramLabel] = useState<string>('Quezon City Scholarship Program');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filterCat, setFilterCat] = useState<string>('all');
+  const [filterTab, setFilterTab] = useState<'all' | 'action' | 'approved' | 'pending'>('all');
 
-  // Upload bottom sheet
+  // Manual file upload sheet (for existing PDFs / device files)
   const [uploadOpen, setUploadOpen] = useState(false);
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [docName, setDocName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const cameraRef = useRef<HTMLInputElement | null>(null);
   const pickerRef = useRef<HTMLInputElement | null>(null);
+
+  // Built-in Document Scanner modal state
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerCategory, setScannerCategory] = useState<string>(CATEGORIES[0]);
+  const [scannerName, setScannerName] = useState('');
+  const [resubmitTarget, setResubmitTarget] = useState<VaultDocument | null>(null);
+  const [scannerUploading, setScannerUploading] = useState(false);
 
   // Preview / Action sheet
   const [preview, setPreview] = useState<VaultDocument | null>(null);
@@ -104,9 +193,11 @@ export const VaultScreen: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [docsRes, appsRes] = await Promise.allSettled([
+      const [docsRes, appsRes, regRes, schRes] = await Promise.allSettled([
         getMyDocuments(),
         getMyApplications(),
+        getMyScholarRecord(),
+        getScholarships(),
       ]);
 
       if (docsRes.status === 'rejected' && appsRes.status === 'rejected') {
@@ -123,94 +214,207 @@ export const VaultScreen: React.FC = () => {
       const vaultList: VaultDocument[] =
         docsRes.status === 'fulfilled' && Array.isArray(docsRes.value.data)
           ? docsRes.value.data.map((d: any) => ({
-            id: String(d.id),
-            name: d.name || d.file_name || 'document.pdf',
-            category: d.category || 'Supporting Document',
-            uploadDate: d.upload_date || d.created_at || new Date().toISOString(),
-            status:
-              d.status === 'verified'
-                ? 'verified'
-                : d.status === 'rejected'
-                  ? 'rejected'
-                  : 'pending',
-            size: d.size || '—',
-            file_data: d.file_data,
-            file_path: d.file_path,
-            mime_type: d.mime_type,
-            remarks: d.remarks,
-            source: 'vault',
-          }))
-          : [];
-
-      const appDocs: VaultDocument[] = [];
-      if (appsRes.status === 'fulfilled' && Array.isArray(appsRes.value.data)) {
-        const apps = appsRes.value.data;
-        if (apps[0]?.id) setActiveAppId(String(apps[0].id));
-        const seenNames = new Set(vaultList.map((v) => v.name.toLowerCase()));
-        apps.forEach((app) => {
-          if (!Array.isArray(app.documents_submitted)) return;
-          app.documents_submitted.forEach((d: any, idx: number) => {
-            const name = d.name || d.label || d.fileName || `Requirement ${idx + 1}`;
-            if (seenNames.has(name.toLowerCase())) return;
-            appDocs.push({
-              id: String(d.id || `app-${app.id}-${idx}`),
-              name,
-              category: d.category || 'Application Requirement',
-              uploadDate: d.uploadDate || app.submission_date || app.created_at || '',
+              id: String(d.id),
+              name: d.name || d.file_name || 'document.pdf',
+              category: d.category || 'Supporting Document',
+              uploadDate: d.upload_date || d.created_at || new Date().toISOString(),
               status:
                 d.status === 'verified'
                   ? 'verified'
                   : d.status === 'rejected'
-                    ? 'rejected'
-                    : 'pending',
+                  ? 'rejected'
+                  : 'pending',
               size: d.size || '—',
-              file_data: d.fileData || d.file_data,
-              mime_type: d.mimeType || d.mime_type,
+              file_data: d.file_data,
+              file_path: d.file_path,
+              mime_type: d.mime_type,
               remarks: d.remarks,
-              source: 'application',
-            });
+              reviewer_feedback: d.reviewer_feedback || d.remarks || null,
+              reviewer_name: d.reviewer_name || null,
+              reviewed_at: d.reviewed_at || null,
+              resubmission_of_id: d.resubmission_of_id || null,
+              source: 'vault',
+            }))
+          : [];
+
+      const apps =
+        appsRes.status === 'fulfilled' && Array.isArray(appsRes.value.data)
+          ? appsRes.value.data
+          : [];
+      const reg = regRes.status === 'fulfilled' ? regRes.value.data : null;
+      const allPrograms =
+        schRes.status === 'fulfilled' && Array.isArray(schRes.value.data)
+          ? schRes.value.data
+          : [];
+
+      // Match actual scholarship program to build dynamic program-specific checklist
+      const targetProgramId = apps[0]?.program_id || reg?.program_id || '';
+      const targetProgramName =
+        apps[0]?.program_name || apps[0]?.title || reg?.program_name || '';
+      if (apps[0]?.id) setActiveAppId(String(apps[0].id));
+
+      const matchedProg =
+        allPrograms.find(
+          (p) =>
+            (targetProgramId &&
+              (String(p.program_code).toLowerCase() === String(targetProgramId).toLowerCase() ||
+                String(p.id) === String(targetProgramId))) ||
+            (targetProgramName &&
+              p.title.toLowerCase().includes(targetProgramName.toLowerCase().slice(0, 14)))
+        ) || null;
+      setActiveProgram(matchedProg);
+      setProgramLabel(
+        matchedProg?.title || targetProgramName || 'Quezon City Scholarship Program'
+      );
+
+      const appDocs: VaultDocument[] = [];
+      const seenNames = new Set(vaultList.map((v) => v.name.toLowerCase()));
+      apps.forEach((app) => {
+        if (!Array.isArray(app.documents_submitted)) return;
+        app.documents_submitted.forEach((d: any, idx: number) => {
+          const name = d.name || d.label || d.fileName || `Requirement ${idx + 1}`;
+          if (seenNames.has(name.toLowerCase())) return;
+          appDocs.push({
+            id: String(d.id || `app-${app.id}-${idx}`),
+            name,
+            category: d.category || 'Application Requirement',
+            uploadDate: d.uploadDate || app.submission_date || app.created_at || '',
+            status:
+              d.status === 'verified'
+                ? 'verified'
+                : d.status === 'rejected'
+                ? 'rejected'
+                : 'pending',
+            size: d.size || '—',
+            file_data: d.fileData || d.file_data,
+            mime_type: d.mimeType || d.mime_type,
+            remarks: d.remarks,
+            reviewer_feedback: d.reviewer_feedback || d.remarks || null,
+            source: 'application',
           });
         });
-      }
+      });
 
       setDocs([...vaultList, ...appDocs]);
-    } catch {
-      setError('Failed to load Document Vault.');
+    } catch (err: any) {
+      setError(toFriendlyErrorMessage(err, "We're temporarily unable to load your Document Vault."));
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
-  const checklistStatus = useMemo(() => {
-    return CORE_CHECKLIST.map((item) => {
-      const matched = docs.find((d) =>
-        item.match(`${d.category} ${d.name}`)
-      );
-      return { ...item, doc: matched || null };
+  const programChecklist = useMemo(
+    () => buildChecklistForProgram(activeProgram),
+    [activeProgram]
+  );
+
+  // Track which rejected documents already have a newer replacement submitted
+  const supersededIds = useMemo(() => {
+    const s = new Set<string>();
+    docs.forEach((d) => {
+      if (d.resubmission_of_id) s.add(String(d.resubmission_of_id));
     });
+    return s;
   }, [docs]);
 
-  const readyCount = checklistStatus.filter(
-    (c) => c.doc && c.doc.status !== 'rejected'
+  const checklistWithState = useMemo(() => {
+    return programChecklist.map((spec) => {
+      // Find newest non-superseded matching document
+      const matches = docs.filter((d) =>
+        spec.keywords.test(`${d.category} ${d.name}`)
+      );
+      const preferred =
+        matches.find((m) => m.status === 'verified') ||
+        matches.find((m) => m.status === 'pending') ||
+        matches.find((m) => m.status === 'rejected' && !supersededIds.has(m.id)) ||
+        matches[0] ||
+        null;
+
+      let state: ChecklistState = 'missing';
+      if (preferred) {
+        if (preferred.status === 'verified') state = 'approved';
+        else if (preferred.status === 'rejected') state = 'rejected';
+        else if (preferred.source === 'application') state = 'submitted';
+        else state = 'pending';
+      }
+
+      return { ...spec, doc: preferred, state };
+    });
+  }, [programChecklist, docs, supersededIds]);
+
+  const completedChecklistCount = checklistWithState.filter(
+    (c) => c.state === 'approved' || c.state === 'pending' || c.state === 'submitted'
   ).length;
-  const rejectedCount = docs.filter((d) => d.status === 'rejected').length;
+  const activeRejectedDocs = docs.filter(
+    (d) => d.status === 'rejected' && !supersededIds.has(d.id)
+  );
 
   const filteredDocs = useMemo(() => {
-    if (filterCat === 'all') return docs;
-    if (filterCat === 'action') return docs.filter((d) => d.status === 'rejected');
-    return docs.filter((d) => d.category === filterCat);
-  }, [docs, filterCat]);
+    if (filterTab === 'action') return activeRejectedDocs;
+    if (filterTab === 'approved') return docs.filter((d) => d.status === 'verified');
+    if (filterTab === 'pending') return docs.filter((d) => d.status === 'pending');
+    return docs;
+  }, [docs, activeRejectedDocs, filterTab]);
 
-  const openUploadFor = (cat: string) => {
+  const launchScanner = (cat: string, suggestedName = '', replaceDoc: VaultDocument | null = null) => {
+    tapHaptic();
+    setScannerCategory(cat);
+    setScannerName(suggestedName);
+    setResubmitTarget(replaceDoc);
+    setScannerOpen(true);
+  };
+
+  const openFileUploadFor = (cat: string) => {
+    tapHaptic();
     setCategory(cat);
     setDocName('');
     setFile(null);
     setFilePreview(null);
     setUploadOpen(true);
+  };
+
+  const handleScannerConfirm = async (scan: ScannedDocumentResult) => {
+    setScannerUploading(true);
+    try {
+      if (resubmitTarget && resubmitTarget.source === 'vault') {
+        await resubmitVaultDocument(resubmitTarget.id, {
+          name: scan.name,
+          category: scan.category,
+          size: scan.sizeLabel,
+          fileData: scan.dataUrl,
+          mimeType: scan.mimeType,
+        });
+        toast.success('Corrected document scan submitted for review!');
+      } else {
+        await uploadVaultDocument({
+          name: scan.name,
+          category: scan.category,
+          size: scan.sizeLabel,
+          fileData: scan.dataUrl,
+          mimeType: scan.mimeType,
+          applicationId: activeAppId,
+        });
+        toast.success(
+          scan.mimeType === 'application/pdf'
+            ? 'Scanned PDF uploaded to your Document Vault!'
+            : 'Enhanced document image uploaded!'
+        );
+      }
+      setScannerOpen(false);
+      setResubmitTarget(null);
+      setPreview(null);
+      await load();
+    } catch (err: any) {
+      toast.error(
+        toFriendlyErrorMessage(err, 'Could not upload your scanned document right now.')
+      );
+    } finally {
+      setScannerUploading(false);
+    }
   };
 
   const handleFileChosen = (chosen: File | null) => {
@@ -219,12 +423,9 @@ export const VaultScreen: React.FC = () => {
       setFilePreview(null);
       return;
     }
-    if (!docName.trim()) {
-      setDocName(chosen.name);
-    }
+    if (!docName.trim()) setDocName(chosen.name);
     if (chosen.type.startsWith('image/')) {
-      const url = URL.createObjectURL(chosen);
-      setFilePreview(url);
+      setFilePreview(URL.createObjectURL(chosen));
     } else {
       setFilePreview(null);
     }
@@ -233,7 +434,7 @@ export const VaultScreen: React.FC = () => {
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) {
-      toast.error('Please snap a photo or choose a PDF/image file.');
+      toast.error('Please choose a PDF or image file.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -242,7 +443,7 @@ export const VaultScreen: React.FC = () => {
     }
     setUploading(true);
     try {
-      const { dataUrl, approxBytes, mimeType } = await compressImageToDataUrl(file, 1200, 0.78);
+      const { dataUrl, approxBytes, mimeType } = await compressImageToDataUrl(file, 1200, 0.8);
       await uploadVaultDocument({
         name: docName.trim() || file.name,
         category,
@@ -251,19 +452,14 @@ export const VaultScreen: React.FC = () => {
         mimeType,
         applicationId: activeAppId,
       });
-      toast.success('Document uploaded to your Vault!');
+      toast.success('Document uploaded for verification!');
       setUploadOpen(false);
       setFile(null);
       setFilePreview(null);
       setDocName('');
       await load();
     } catch (err: any) {
-      toast.error(
-        toFriendlyErrorMessage(
-          err,
-          'Could not upload your document right now. Please check your connection and try again.'
-        )
-      );
+      toast.error(toFriendlyErrorMessage(err, 'Could not upload your document right now.'));
     } finally {
       setUploading(false);
     }
@@ -299,230 +495,409 @@ export const VaultScreen: React.FC = () => {
     a.click();
   };
 
+  const stateBadge = (state: ChecklistState) => {
+    switch (state) {
+      case 'approved':
+        return <StatusPill label="Approved" tone="success" />;
+      case 'submitted':
+        return <StatusPill label="Submitted" tone="info" />;
+      case 'pending':
+        return <StatusPill label="Pending Review" tone="warning" />;
+      case 'rejected':
+        return <StatusPill label="Rejected" tone="danger" />;
+      default:
+        return <StatusPill label="Missing" tone="neutral" />;
+    }
+  };
+
   return (
     <PullToRefresh onRefresh={load}>
       <div className="px-4 py-4 space-y-4">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
-              Document Vault
-            </h1>
-            <p className="text-xs text-muted mt-0.5">
-              Snap photos or upload official requirements
-            </p>
+        {/* Header & Primary Scanner CTA */}
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
+                Document Vault
+              </h1>
+              <p className="text-xs text-muted mt-0.5">
+                Smart checklist, PDF scanner &amp; reviewer feedback
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Refresh documents"
+              data-compact-touch="true"
+              onClick={() => void load()}
+              className="h-10 w-10 rounded-xl bg-surface border border-border inline-flex items-center justify-center text-muted cursor-pointer shrink-0"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
           </div>
-          <MobileButton size="sm" onClick={() => openUploadFor(CATEGORIES[0])}>
-            <Plus className="h-4 w-4" /> Upload
-          </MobileButton>
+
+          <div className="grid grid-cols-2 gap-2">
+            <MobileButton
+              size="md"
+              onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
+            >
+              <ScanLine className="h-4 w-4" /> Scan to PDF
+            </MobileButton>
+            <MobileButton
+              variant="outline"
+              size="md"
+              onClick={() => openFileUploadFor(CATEGORIES[0])}
+            >
+              <UploadCloud className="h-4 w-4" /> Upload File
+            </MobileButton>
+          </div>
         </div>
 
-        {loading ? (
-          <MobileLoading label="Loading your Document Vault..." cards={3} />
-        ) : error ? (
-          <MobileError message={error} onRetry={load} />
-        ) : (
-          <>
-            {/* Readiness Hero Card */}
-            <MobileCard className="p-4 space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
-                    Core Requirements Checklist
-                  </p>
-                  <p className="font-heading font-extrabold text-base text-foreground mt-0.5 tabular-nums">
-                    {readyCount} of 4 Ready
-                  </p>
-                </div>
-                <StatusPill
-                  label={
-                    rejectedCount > 0
-                      ? `${rejectedCount} Need Fix`
-                      : readyCount === 4
-                        ? 'Complete'
-                        : `${4 - readyCount} Missing`
-                  }
-                  tone={rejectedCount > 0 ? 'danger' : readyCount === 4 ? 'success' : 'warning'}
-                  dot
-                />
+        {/* Rejected Document Reviewer Feedback Callout */}
+        {activeRejectedDocs.length > 0 && (
+          <MobileCard className="p-4 border-rose-300/90 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
+                <MessageSquareWarning className="h-5 w-5" />
               </div>
-
-              <AnimatedProgressBar
-                percent={(readyCount / 4) * 100}
-                colorClass={readyCount === 4 ? 'bg-emerald-500' : 'bg-primary'}
-              />
-
-              {/* 2x2 Interactive Core Slots */}
-              <div className="grid grid-cols-2 gap-2">
-                {checklistStatus.map((slot) => {
-                  const st = slot.doc?.status;
-                  return (
-                    <button
-                      key={slot.cat}
-                      type="button"
-                      onClick={() =>
-                        slot.doc && st !== 'rejected'
-                          ? setPreview(slot.doc)
-                          : openUploadFor(slot.cat)
-                      }
-                      className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer space-y-1.5 ${st === 'verified'
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60'
-                        : st === 'rejected'
-                          ? 'bg-rose-50/80 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/60'
-                          : st === 'pending'
-                            ? 'bg-blue-50/60 dark:bg-blue-950/25 border-blue-200/80 dark:border-blue-900/60'
-                            : 'bg-background border-dashed border-border'
-                        }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-extrabold text-foreground truncate">
-                          {slot.label}
-                        </span>
-                        {st === 'verified' ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                        ) : st === 'rejected' ? (
-                          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                        ) : st === 'pending' ? (
-                          <Clock className="h-4 w-4 text-primary shrink-0" />
-                        ) : (
-                          <Plus className="h-4 w-4 text-amber-600 shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-[10px] text-muted truncate">
-                        {slot.doc
-                          ? st === 'rejected'
-                            ? 'Tap to re-upload'
-                            : slot.doc.name
-                          : 'Tap to snap / upload'}
-                      </p>
-                    </button>
-                  );
-                })}
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-xs font-extrabold text-rose-900 dark:text-rose-200">
+                  {activeRejectedDocs.length === 1
+                    ? '1 Document Needs Correction'
+                    : `${activeRejectedDocs.length} Documents Need Correction`}
+                </p>
+                <p className="text-[11.5px] font-bold text-foreground truncate">
+                  {activeRejectedDocs[0].name}
+                </p>
+                <p className="text-[11px] text-rose-800 dark:text-rose-300 leading-relaxed">
+                  <strong>Reviewer Feedback:</strong>{' '}
+                  {activeRejectedDocs[0].reviewer_feedback ||
+                    'This document could not be verified. Please scan a clearer copy with all corners visible.'}
+                </p>
               </div>
-            </MobileCard>
-
-            {/* Compact Filter Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-              {[
-                { id: 'all', label: `All (${docs.length})` },
-                ...(rejectedCount > 0 ? [{ id: 'action', label: `Needs Fix (${rejectedCount})` }] : []),
-                ...CATEGORIES.slice(0, 4).map((c) => ({
-                  id: c,
-                  label: c.split(' / ')[0].replace('Barangay Certificate of Residency', 'Barangay'),
-                })),
-              ].map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setFilterCat(chip.id)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap min-h-[36px] transition-colors cursor-pointer ${filterCat === chip.id
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'bg-surface border border-border text-muted'
-                    }`}
-                >
-                  {chip.label}
-                </button>
-              ))}
             </div>
-
-            {/* Clean Compact File Rows (Tap any row for full preview & actions) */}
-            {filteredDocs.length === 0 ? (
-              <MobileEmpty
-                icon={<UploadCloud className="h-7 w-7" />}
-                title="No Documents Here Yet"
-                description="Snap a photo or upload a PDF of your scholarship requirements so evaluators can verify them quickly."
-                action={
-                  <MobileButton className="w-full" onClick={() => openUploadFor(CATEGORIES[0])}>
-                    <Camera className="h-4 w-4" /> Upload First File
-                  </MobileButton>
-                }
-              />
-            ) : (
-              <StaggerList className="space-y-2">
-                {filteredDocs.map((doc) => {
-                  const isImage =
-                    doc.mime_type?.startsWith('image/') ||
-                    /\.(jpg|jpeg|png|webp)$/i.test(doc.name);
-                  return (
-                    <StaggerItem key={`${doc.source}-${doc.id}`}>
-                      <MobileCard
-                        onClick={() => setPreview(doc)}
-                        className={`p-3.5 flex items-center gap-3 ${doc.status === 'rejected'
-                          ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/30 dark:bg-rose-950/15'
-                          : ''
-                          }`}
-                      >
-                        <div
-                          className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 ${doc.status === 'verified'
-                            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : doc.status === 'rejected'
-                              ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
-                              : 'bg-blue-50 text-primary dark:bg-blue-950/60 dark:text-blue-300'
-                            }`}
-                        >
-                          {isImage ? (
-                            <ImageIcon className="h-5 w-5" />
-                          ) : (
-                            <FileText className="h-5 w-5" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-extrabold text-foreground truncate">
-                            {doc.name}
-                          </p>
-                          <p className="text-[11px] text-muted truncate mt-0.5">
-                            {doc.category} • {formatShortDate(doc.uploadDate)}
-                          </p>
-                          {doc.status === 'rejected' && doc.remarks && (
-                            <p className="text-[10px] font-bold text-rose-600 dark:text-rose-400 truncate mt-0.5">
-                              Note: {doc.remarks}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <StatusPill
-                            label={
-                              doc.status === 'verified'
-                                ? 'Verified'
-                                : doc.status === 'rejected'
-                                  ? 'Fix'
-                                  : 'Pending'
-                            }
-                            tone={
-                              doc.status === 'verified'
-                                ? 'success'
-                                : doc.status === 'rejected'
-                                  ? 'danger'
-                                  : 'warning'
-                            }
-                          />
-                          <ChevronRight className="h-4 w-4 text-muted" />
-                        </div>
-                      </MobileCard>
-                    </StaggerItem>
-                  );
-                })}
-              </StaggerList>
-            )}
-          </>
+            <MobileButton
+              variant="danger"
+              size="sm"
+              className="w-full"
+              onClick={() =>
+                launchScanner(
+                  activeRejectedDocs[0].category,
+                  `${activeRejectedDocs[0].name.replace(/\.[^.]+$/, '')}_Corrected`,
+                  activeRejectedDocs[0]
+                )
+              }
+            >
+              <Camera className="h-4 w-4" /> Scan &amp; Resubmit Replacement
+            </MobileButton>
+          </MobileCard>
         )}
 
-        {/* Camera-Ready Upload Bottom Sheet */}
+        {/* Smart Program-Based Document Checklist */}
+        <MobileCard className="p-4 space-y-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                <Sparkles className="h-3 w-3" /> Smart Document Checklist
+              </div>
+              <p className="text-xs font-extrabold text-foreground mt-0.5 truncate">
+                {programLabel}
+              </p>
+            </div>
+            <span className="text-xs font-extrabold text-primary tabular-nums shrink-0">
+              {completedChecklistCount}/{checklistWithState.length}
+            </span>
+          </div>
+
+          <AnimatedProgressBar
+            percent={
+              checklistWithState.length > 0
+                ? (completedChecklistCount / checklistWithState.length) * 100
+                : 0
+            }
+            colorClass={
+              completedChecklistCount >= checklistWithState.length ? 'bg-emerald-500' : 'bg-primary'
+            }
+          />
+
+          <div className="space-y-2.5">
+            {checklistWithState.map((item) => (
+              <div
+                key={item.id}
+                className={`p-3 rounded-2xl border space-y-2 ${
+                  item.state === 'rejected'
+                    ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/60'
+                    : item.state === 'approved'
+                    ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50'
+                    : 'bg-background border-border/80'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    {item.state === 'approved' ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    ) : item.state === 'rejected' ? (
+                      <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
+                    ) : item.state === 'pending' || item.state === 'submitted' ? (
+                      <Clock className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                    ) : (
+                      <Info className="h-4 w-4 text-muted shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-foreground leading-snug">
+                        {item.label}
+                      </p>
+                      <p className="text-[11px] text-muted leading-relaxed mt-0.5">
+                        {item.instruction}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0">{stateBadge(item.state)}</div>
+                </div>
+
+                {/* Exact Reviewer Feedback inside Checklist Item if Rejected */}
+                {item.state === 'rejected' && item.doc?.reviewer_feedback && (
+                  <div className="p-2.5 rounded-xl bg-white/80 dark:bg-black/25 border border-rose-200/80 dark:border-rose-900/60 text-[11px] text-rose-800 dark:text-rose-200 leading-relaxed">
+                    <strong>Reviewer Note:</strong> {item.doc.reviewer_feedback}
+                  </div>
+                )}
+
+                {(item.state === 'missing' || item.state === 'rejected') && (
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      data-compact-touch="true"
+                      onClick={() =>
+                        launchScanner(
+                          item.category,
+                          item.label.replace(/[^A-Za-z0-9]+/g, '_'),
+                          item.state === 'rejected' ? item.doc : null
+                        )
+                      }
+                      className="flex-1 h-9 px-3 rounded-xl bg-primary text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      {item.state === 'rejected' ? 'Rescan & Resubmit' : 'Scan to PDF'}
+                    </button>
+                    <button
+                      type="button"
+                      data-compact-touch="true"
+                      onClick={() => openFileUploadFor(item.category)}
+                      className="h-9 px-3 rounded-xl bg-surface border border-border text-[11px] font-bold text-foreground inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <UploadCloud className="h-3.5 w-3.5 text-primary" /> File
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </MobileCard>
+
+        {/* Filter Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {([
+            { id: 'all', label: `All Files (${docs.length})` },
+            ...(activeRejectedDocs.length > 0
+              ? [{ id: 'action' as const, label: `Needs Fix (${activeRejectedDocs.length})` }]
+              : []),
+            { id: 'approved', label: 'Approved' },
+            { id: 'pending', label: 'Pending' },
+          ] as const).map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              data-compact-touch="true"
+              onClick={() => setFilterTab(chip.id)}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                filterTab === chip.id
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-surface border-border text-muted'
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Uploaded Documents List */}
+        {loading ? (
+          <MobileLoading label="Loading your documents..." cards={3} />
+        ) : error ? (
+          <MobileError message={error} onRetry={load} />
+        ) : filteredDocs.length === 0 ? (
+          <MobileEmpty
+            icon={<FolderOpen className="h-7 w-7" />}
+            title="No Documents in This View"
+            description="Tap Scan to PDF above to capture, crop, enhance, and submit your scholarship requirements."
+            action={
+              <MobileButton
+                size="sm"
+                onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
+              >
+                <ScanLine className="h-4 w-4" /> Scan First Document
+              </MobileButton>
+            }
+          />
+        ) : (
+          <StaggerList className="space-y-2.5">
+            {filteredDocs.map((doc) => {
+              const isPdf = doc.mime_type?.includes('pdf') || /\.pdf$/i.test(doc.name);
+              const isSuperseded = supersededIds.has(doc.id);
+              return (
+                <StaggerItem key={`${doc.source}-${doc.id}`}>
+                  <MobileCard
+                    onClick={() => setPreview(doc)}
+                    className="p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                          doc.status === 'rejected'
+                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300'
+                            : isPdf
+                            ? 'bg-blue-50 dark:bg-blue-950/60 text-primary'
+                            : 'bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300'
+                        }`}
+                      >
+                        {isPdf ? <FileText className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-extrabold text-foreground truncate">{doc.name}</p>
+                        <p className="text-[11px] text-muted truncate mt-0.5">
+                          {doc.category} • {doc.size}
+                        </p>
+                        <p className="text-[10px] text-muted mt-0.5">
+                          Uploaded {formatShortDate(doc.uploadDate)}
+                          {doc.resubmission_of_id ? ' • Resubmitted Copy' : ''}
+                        </p>
+                      </div>
+
+                      <div className="shrink-0">
+                        <StatusPill
+                          label={
+                            isSuperseded
+                              ? 'Replaced'
+                              : doc.status === 'verified'
+                              ? 'Approved'
+                              : doc.status === 'rejected'
+                              ? 'Rejected'
+                              : 'Pending'
+                          }
+                          tone={
+                            isSuperseded
+                              ? 'neutral'
+                              : doc.status === 'verified'
+                              ? 'success'
+                              : doc.status === 'rejected'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    {doc.reviewer_feedback && (
+                      <div
+                        className={`p-2.5 rounded-xl text-[11px] leading-relaxed ${
+                          doc.status === 'rejected'
+                            ? 'bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200 border border-rose-200/70 dark:border-rose-900/50'
+                            : 'bg-surface-2 text-muted'
+                        }`}
+                      >
+                        <strong>
+                          {doc.reviewer_name ? `${doc.reviewer_name}: ` : 'Reviewer Feedback: '}
+                        </strong>
+                        {doc.reviewer_feedback}
+                      </div>
+                    )}
+                  </MobileCard>
+                </StaggerItem>
+              );
+            })}
+          </StaggerList>
+        )}
+
+        {/* Built-In Camera Document Scanner & PDF Exporter */}
+        <DocumentScannerModal
+          open={scannerOpen}
+          initialCategory={scannerCategory}
+          initialName={scannerName}
+          categories={CATEGORIES}
+          modeLabel={resubmitTarget ? 'Scan Replacement Document' : 'Built-in Document Scanner'}
+          submitting={scannerUploading}
+          onClose={() => {
+            setScannerOpen(false);
+            setResubmitTarget(null);
+          }}
+          onConfirm={handleScannerConfirm}
+        />
+
+        {/* Direct File Upload Sheet (PDF / Existing Image) */}
         <BottomSheet
           open={uploadOpen}
           onClose={() => setUploadOpen(false)}
-          title="Upload Requirement"
-          subtitle="Photos are auto-compressed for fast, reliable mobile upload."
+          title="Upload Existing File"
+          subtitle="Choose a PDF or photo from your phone (max 10 MB)"
         >
           <form onSubmit={handleUploadSubmit} className="space-y-4">
+            <input
+              ref={pickerRef}
+              type="file"
+              accept="application/pdf,image/*"
+              className="hidden"
+              onChange={(e) => handleFileChosen(e.target.files?.[0] || null)}
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadOpen(false);
+                  launchScanner(category, docName || category.replace(/[^A-Za-z0-9]+/g, '_'));
+                }}
+                className="min-h-[82px] rounded-2xl border-2 border-dashed border-primary/45 bg-blue-50/60 dark:bg-blue-950/30 flex flex-col items-center justify-center gap-1.5 text-primary cursor-pointer"
+              >
+                <ScanLine className="h-5 w-5" />
+                <span className="text-xs font-extrabold">Use PDF Scanner</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => pickerRef.current?.click()}
+                className="min-h-[82px] rounded-2xl border-2 border-dashed border-border bg-background flex flex-col items-center justify-center gap-1.5 text-foreground cursor-pointer"
+              >
+                <UploadCloud className="h-5 w-5 text-primary" />
+                <span className="text-xs font-extrabold">Choose File</span>
+              </button>
+            </div>
+
+            {file && (
+              <div className="p-3 rounded-2xl bg-background border border-border flex items-center gap-3">
+                {filePreview ? (
+                  <img
+                    src={filePreview}
+                    alt="Preview"
+                    className="h-12 w-12 rounded-xl object-cover shrink-0"
+                  />
+                ) : (
+                  <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center shrink-0">
+                    <FileText className="h-5 w-5" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-foreground truncate">{file.name}</p>
+                  <p className="text-[11px] text-muted">{formatSize(file.size)}</p>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground">Requirement Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full h-12 px-3.5 rounded-2xl border border-border bg-background text-xs font-semibold text-foreground focus:outline-none focus:border-primary"
+                className="w-full h-11 px-3 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -532,167 +907,99 @@ export const VaultScreen: React.FC = () => {
               </select>
             </div>
 
-            {/* Dual Camera / File Picker */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => cameraRef.current?.click()}
-                className="p-4 rounded-2xl border border-primary/30 bg-blue-50/70 dark:bg-blue-950/40 text-primary dark:text-blue-300 flex flex-col items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
-              >
-                <Camera className="h-6 w-6" />
-                <span className="text-xs font-extrabold">Take Photo</span>
-                <span className="text-[10px] opacity-80">Phone Camera</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => pickerRef.current?.click()}
-                className="p-4 rounded-2xl border border-border bg-background text-foreground flex flex-col items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
-              >
-                <FolderOpen className="h-6 w-6 text-primary" />
-                <span className="text-xs font-extrabold">Choose File</span>
-                <span className="text-[10px] text-muted">PDF, JPG, PNG</span>
-              </button>
-            </div>
-
-            <input
-              ref={cameraRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={(e) => handleFileChosen(e.target.files?.[0] || null)}
-            />
-            <input
-              ref={pickerRef}
-              type="file"
-              accept="application/pdf,image/*"
-              className="hidden"
-              onChange={(e) => handleFileChosen(e.target.files?.[0] || null)}
-            />
-
-            {file && (
-              <div className="p-3 rounded-2xl bg-background border border-border flex items-center gap-3">
-                {filePreview ? (
-                  <img
-                    src={filePreview}
-                    alt="Preview"
-                    className="h-12 w-12 rounded-xl object-cover border border-border shrink-0"
-                  />
-                ) : (
-                  <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-primary flex items-center justify-center shrink-0">
-                    <FileText className="h-5 w-5" />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-extrabold text-foreground truncate">{file.name}</p>
-                  <p className="text-[11px] text-muted">{formatSize(file.size)}</p>
-                </div>
-              </div>
-            )}
-
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground">Document Label</label>
               <input
                 type="text"
                 value={docName}
                 onChange={(e) => setDocName(e.target.value)}
-                placeholder="e.g., COR_1stSem_2026.jpg"
-                className="w-full h-11 px-3.5 rounded-2xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
+                placeholder="e.g. COR_AY2026_1stSem.pdf"
+                className="w-full h-11 px-3.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
               />
             </div>
 
-            <MobileButton type="submit" size="lg" loading={uploading} disabled={!file} className="w-full">
-              <UploadCloud className="h-4 w-4" /> Save to Document Vault
+            <MobileButton type="submit" size="lg" loading={uploading} className="w-full">
+              Upload to Document Vault
             </MobileButton>
           </form>
         </BottomSheet>
 
-        {/* File Preview & Actions Bottom Sheet */}
+        {/* Document Preview & Feedback Sheet */}
         <BottomSheet
           open={Boolean(preview)}
           onClose={() => setPreview(null)}
           title={preview?.name || 'Document'}
-          subtitle={
-            preview ? `${preview.category} • ${formatShortDate(preview.uploadDate)}` : undefined
-          }
+          subtitle={preview ? `${preview.category} • ${preview.size}` : undefined}
         >
           {preview && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <StatusPill
-                  label={
-                    preview.status === 'verified'
-                      ? 'Verified by QCYDO'
-                      : preview.status === 'rejected'
-                        ? 'Needs Replacement'
-                        : 'Pending Review'
-                  }
-                  tone={
-                    preview.status === 'verified'
-                      ? 'success'
-                      : preview.status === 'rejected'
-                        ? 'danger'
-                        : 'warning'
-                  }
-                  dot
-                />
-                <span className="text-xs text-muted font-medium">{preview.size}</span>
-              </div>
-
-              {preview.remarks && (
-                <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 font-semibold">
-                  Evaluator remark: {preview.remarks}
+              {preview.file_data && preview.mime_type?.startsWith('image/') ? (
+                <div className="rounded-2xl overflow-hidden border border-border bg-black/5">
+                  <img
+                    src={preview.file_data}
+                    alt={preview.name}
+                    className="w-full max-h-[260px] object-contain"
+                  />
                 </div>
-              )}
-
-              {preview.file_data?.startsWith('data:image/') ? (
-                <img
-                  src={preview.file_data}
-                  alt={preview.name}
-                  className="w-full max-h-[300px] object-contain rounded-2xl border border-border bg-background"
-                />
               ) : (
-                <div className="p-6 rounded-2xl bg-background border border-border text-center space-y-2">
+                <div className="p-6 rounded-2xl bg-surface-2 text-center space-y-2">
                   <Eye className="h-7 w-7 text-primary mx-auto" />
-                  <p className="text-xs font-bold text-foreground">Stored securely in QCYDO Vault</p>
+                  <p className="text-xs font-bold text-foreground">
+                    {preview.mime_type?.includes('pdf') ? 'PDF Document Ready' : 'Document Stored'}
+                  </p>
                   <p className="text-[11px] text-muted">
-                    Tap Save Copy below to download or open on your device.
+                    Status:{' '}
+                    <strong className="capitalize">
+                      {preview.status === 'verified' ? 'Approved' : preview.status}
+                    </strong>
                   </p>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2.5">
-                {preview.status === 'rejected' ? (
-                  <MobileButton
-                    variant="primary"
-                    onClick={() => {
-                      const cat = preview.category;
-                      setPreview(null);
-                      openUploadFor(cat);
-                    }}
-                  >
-                    <RefreshCw className="h-4 w-4" /> Replace File
-                  </MobileButton>
-                ) : (
-                  <MobileButton variant="primary" onClick={() => handleDownload(preview)}>
-                    <Download className="h-4 w-4" /> Save Copy
-                  </MobileButton>
-                )}
+              {preview.reviewer_feedback && (
+                <div
+                  className={`p-3.5 rounded-2xl text-xs leading-relaxed space-y-1 ${
+                    preview.status === 'rejected'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
+                      : 'bg-surface-2 text-foreground'
+                  }`}
+                >
+                  <p className="font-extrabold">
+                    Authorized Reviewer Feedback
+                    {preview.reviewer_name ? ` (${preview.reviewer_name})` : ''}
+                  </p>
+                  <p>{preview.reviewer_feedback}</p>
+                </div>
+              )}
 
-                {preview.source === 'vault' ? (
-                  <MobileButton
-                    variant="outline"
-                    loading={deleting}
-                    className="!text-rose-600 !border-rose-200 dark:!border-rose-900/70"
-                    onClick={() => handleDelete(preview)}
-                  >
-                    <Trash2 className="h-4 w-4" /> Delete
-                  </MobileButton>
-                ) : (
-                  <MobileButton variant="outline" onClick={() => setPreview(null)}>
-                    Close
-                  </MobileButton>
-                )}
+              {preview.status !== 'verified' && preview.source === 'vault' && (
+                <MobileButton
+                  size="md"
+                  className="w-full"
+                  onClick={() =>
+                    launchScanner(
+                      preview.category,
+                      `${preview.name.replace(/\.[^.]+$/, '')}_Corrected`,
+                      preview
+                    )
+                  }
+                >
+                  <ScanLine className="h-4 w-4" /> Scan &amp; Resubmit Replacement
+                </MobileButton>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <MobileButton variant="outline" onClick={() => handleDownload(preview)}>
+                  <Download className="h-4 w-4" /> Download
+                </MobileButton>
+                <MobileButton
+                  variant="danger"
+                  loading={deleting}
+                  disabled={preview.source !== 'vault'}
+                  onClick={() => void handleDelete(preview)}
+                >
+                  <Trash2 className="h-4 w-4" /> Delete
+                </MobileButton>
               </div>
             </div>
           )}

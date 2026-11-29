@@ -1,6 +1,21 @@
 // backend/models/documentModel.js
 const { pool } = require('../config/db');
 
+let feedbackColsReady = false;
+async function ensureDocumentFeedbackColumns() {
+  if (feedbackColsReady) return;
+  try {
+    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewer_feedback TEXT;`);
+    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewed_by INTEGER;`);
+    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewer_name VARCHAR(160);`);
+    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;`);
+    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS resubmission_of_id INTEGER;`);
+    feedbackColsReady = true;
+  } catch (err) {
+    console.warn('[documentModel] Feedback columns check warning:', err.message);
+  }
+}
+
 const findAll = async (filters = {}) => {
   try {
     const clauses = [];
@@ -38,6 +53,7 @@ const findAll = async (filters = {}) => {
 
 const findByUser = async (userId) => {
   try {
+    await ensureDocumentFeedbackColumns();
     const result = await pool.query(
       'SELECT * FROM documents WHERE user_id = $1 ORDER BY upload_date DESC, id DESC',
       [userId]
@@ -74,9 +90,10 @@ const findById = async (id) => {
 
 const create = async (data) => {
   try {
+    await ensureDocumentFeedbackColumns();
     const result = await pool.query(
-      `INSERT INTO documents (user_id, application_id, name, category, upload_date, status, size, file_path, file_data, mime_type, expiry_date)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      `INSERT INTO documents (user_id, application_id, name, category, upload_date, status, size, file_path, file_data, mime_type, expiry_date, resubmission_of_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        RETURNING *`,
       [
         data.user_id,
@@ -84,12 +101,13 @@ const create = async (data) => {
         data.name || 'Attachment.pdf',
         data.category || 'general',
         data.upload_date || new Date().toISOString().split('T')[0],
-        data.status || 'verified',
+        data.status || 'pending',
         data.size || '1.2 MB',
         data.file_path || null,
         data.file_data || null,
         data.mime_type || 'application/pdf',
         data.expiry_date || null,
+        data.resubmission_of_id || null,
       ]
     );
     return result.rows[0];
@@ -97,6 +115,23 @@ const create = async (data) => {
     console.error('[documentModel] create error:', err.message);
     throw err;
   }
+};
+
+const updateReviewFeedback = async (id, { status, reviewerFeedback, reviewedBy, reviewerName }) => {
+  await ensureDocumentFeedbackColumns();
+  const safeStatus = ['verified', 'pending', 'rejected'].includes(status) ? status : 'pending';
+  const result = await pool.query(
+    `UPDATE documents
+     SET status = $2,
+         reviewer_feedback = $3,
+         reviewed_by = $4,
+         reviewer_name = $5,
+         reviewed_at = NOW()
+     WHERE id = $1
+     RETURNING *`,
+    [id, safeStatus, reviewerFeedback || null, reviewedBy || null, reviewerName || null]
+  );
+  return result.rows[0] || null;
 };
 
 const remove = async (id) => {
@@ -109,4 +144,13 @@ const remove = async (id) => {
   }
 };
 
-module.exports = { findAll, findByUser, findByApplication, findById, create, remove };
+module.exports = {
+  ensureDocumentFeedbackColumns,
+  findAll,
+  findByUser,
+  findByApplication,
+  findById,
+  create,
+  updateReviewFeedback,
+  remove,
+};

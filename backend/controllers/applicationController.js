@@ -524,10 +524,268 @@ const sendSchoolVerificationNotice = async (req, res) => {
   }
 };
 
+// @desc   Get full historical applications, renewals & real audit status-change timeline for student
+// @route  GET /api/applications/history
+const getApplicationHistory = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const userEmail = req.user.email || '';
+
+    const appsRes = await pool.query(
+      `SELECT * FROM applications WHERE user_id = $1 ORDER BY created_at DESC, id DESC`,
+      [userId]
+    );
+    const allApps = appsRes.rows || [];
+
+    const appIds = allApps.map((a) => String(a.id));
+    const appCodes = allApps
+      .map((a) => a.application_code || a.reference_id)
+      .filter(Boolean)
+      .map(String);
+    const entityKeys = [...new Set([...appIds, ...appCodes])];
+
+    let auditTimeline = [];
+    try {
+      const auditRes = await pool.query(
+        `SELECT id, actor_role, action, previous_state, new_state, entity_type, entity_id, rationale, timestamp
+         FROM audit_logs
+         WHERE (entity_type IN ('application', 'renewal') AND entity_id = ANY($1::text[]))
+            OR (LOWER(actor_id) = LOWER($2) AND entity_type IN ('application', 'renewal', 'document'))
+         ORDER BY timestamp DESC
+         LIMIT 60`,
+        [entityKeys.length > 0 ? entityKeys : ['__none__'], userEmail]
+      );
+      auditTimeline = auditRes.rows || [];
+    } catch (auditErr) {
+      console.warn('[applicationController] History audit query warning:', auditErr.message);
+    }
+
+    // Also include current verified scholar registry summary if enrolled
+    let registryRecord = null;
+    try {
+      const regRes = await pool.query(
+        `SELECT student_id, program_id, program_name, current_term, scholarship_age, gwa, status, grant_amount, disbursement_status, updated_at
+         FROM student_registry
+         WHERE user_id = $1 OR (email IS NOT NULL AND LOWER(email) = LOWER($2))
+         ORDER BY id DESC LIMIT 1`,
+        [userId, userEmail]
+      );
+      registryRecord = regRes.rows[0] || null;
+    } catch (_) {}
+
+    const renewals = allApps.filter((a) => String(a.type || '').toLowerCase() === 'renewal');
+    const initialApplications = allApps.filter(
+      (a) => String(a.type || '').toLowerCase() !== 'renewal'
+    );
+
+    res.json({
+      success: true,
+      totalRecords: allApps.length,
+      applications: initialApplications,
+      renewals,
+      allRecords: allApps,
+      timeline: auditTimeline,
+      registryRecord,
+    });
+  } catch (error) {
+    console.error('[applicationController] getApplicationHistory error:', error);
+    res.status(500).json({ message: 'Server error loading scholarship history' });
+  }
+};
+
+// @desc   Submit continuing scholar semestral renewal (Citizen's Charter Service 2)
+// @route  POST /api/applications/renewal
+const submitScholarshipRenewal = async (req, res) => {
+  try {
+    if (req.user?.role !== 'student') {
+      return res.status(403).json({ success: false, message: 'Only student accounts can submit scholarship renewals.' });
+    }
+
+    const { targetTerm, currentGwa, unitsEnrolled, school, course, phone, barangay, confirmed, documentsSubmitted } =
+      req.body || {};
+
+    if (!confirmed) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please confirm your continuing scholar compliance declaration before submitting.',
+      });
+    }
+
+    // 1. Verify student is a genuine active/approved scholar in student_registry or applications
+    const regRes = await pool.query(
+      `SELECT * FROM student_registry
+       WHERE user_id = $1 OR (email IS NOT NULL AND LOWER(email) = LOWER($2))
+       ORDER BY id DESC LIMIT 1`,
+      [req.user.id, req.user.email || '']
+    );
+    const registry = regRes.rows[0] || null;
+
+    const approvedAppRes = await pool.query(
+      `SELECT * FROM applications
+       WHERE user_id = $1 AND status IN ('Approved', 'Paid')
+       ORDER BY id DESC LIMIT 1`,
+      [req.user.id]
+    );
+    const approvedApp = approvedAppRes.rows[0] || null;
+
+    if (!registry && !approvedApp) {
+      return res.status(403).json({
+        success: false,
+        message:
+          'Scholarship renewal is available only to active Quezon City scholars. Please submit a new scholarship application first.',
+      });
+    }
+
+    // 2. Prevent duplicate pending renewal for the current cycle
+    const existingRenewal = await pool.query(
+      `SELECT id, application_code, status, submission_date
+       FROM applications
+       WHERE user_id = $1 AND type = 'Renewal' AND status IN ('Submitted', 'Under Review', 'Renewal Processing')
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (existingRenewal.rows.length > 0) {
+      const dup = existingRenewal.rows[0];
+      return res.status(409).json({
+        success: false,
+        message: `You already have an active scholarship renewal (${dup.application_code || `#${dup.id}`}) currently ${dup.status}.`,
+        activeRenewal: dup,
+      });
+    }
+
+    // 3. Require at least COR & COG documents (from upload payload or existing vault)
+    const attachedDocs = Array.isArray(documentsSubmitted) ? documentsSubmitted : [];
+    if (attachedDocs.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please attach your latest Certificate of Registration (COR) and Certificate of Grades (COG) for renewal.',
+      });
+    }
+
+    const parsedGwa = currentGwa != null && currentGwa !== '' ? Number(currentGwa) : Number(registry?.gwa || 0);
+    if (Number.isNaN(parsedGwa) || parsedGwa < 1.0 || parsedGwa > 5.0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid General Weighted Average (GWA) between 1.00 and 5.00.',
+      });
+    }
+
+    const programId = registry?.program_id || approvedApp?.program_id || 'tertiary-academic';
+    const programName = registry?.program_name || approvedApp?.program_name || 'Quezon City Scholarship Program';
+    const verifiedAmount = Number(registry?.grant_amount || approvedApp?.amount || 0);
+    const termLabel = String(targetTerm || '2nd Semester AY 2026-2027').trim().slice(0, 80);
+    const renewalCode = `REN-${new Date().getFullYear()}-${String(req.user.id).padStart(4, '0')}-${Date.now().toString().slice(-4)}`;
+
+    const gwaNote =
+      parsedGwa <= 2.5
+        ? `Continuing GWA ${parsedGwa.toFixed(2)} meets standard retention threshold (<= 2.50).`
+        : `Continuing GWA ${parsedGwa.toFixed(2)} flagged for QCYDO Academic Supervisor review.`;
+
+    const formData = {
+      renewal: true,
+      targetTerm: termLabel,
+      previousTerm: registry?.current_term || null,
+      studentId: registry?.student_id || req.user.student_id || null,
+      school: school || registry?.school || req.user.department || null,
+      course: course || req.user.major || null,
+      gpa: parsedGwa,
+      unitsEnrolled: unitsEnrolled ? Number(unitsEnrolled) : (registry?.units_enrolled || 18),
+      phone: phone || null,
+      barangay: barangay || null,
+      confirmedAt: new Date().toISOString(),
+    };
+
+    const application = await applicationModel.create({
+      user_id: req.user.id,
+      type: 'Renewal',
+      program_id: programId,
+      program_name: programName,
+      reference_id: renewalCode,
+      title: `${programName} — Renewal (${termLabel})`,
+      amount: verifiedAmount,
+      status: 'Renewal Processing',
+      submission_date: new Date().toISOString().split('T')[0],
+      progress: 35,
+      requirements_count: Math.max(2, attachedDocs.length),
+      completed_requirements: attachedDocs.length,
+      district: registry?.district || approvedApp?.district || null,
+      barangay: barangay || approvedApp?.barangay || null,
+      form_data: formData,
+      documents_submitted: attachedDocs.map((d) => ({
+        name: d.name,
+        category: d.category,
+        size: d.size,
+        mimeType: d.mimeType,
+        status: 'pending',
+      })),
+      remarks: `Semestral renewal submitted for ${termLabel}. ${gwaNote} Target processing: 3 working days (Citizen's Charter Service 2).`,
+    });
+
+    // Save uploaded renewal documents to documents table as 'pending'
+    const documentModel = require('../models/documentModel');
+    for (const doc of attachedDocs) {
+      await documentModel.create({
+        user_id: req.user.id,
+        application_id: application.id,
+        name: doc.name || 'Renewal_Document.pdf',
+        category: doc.category || 'Renewal Requirement',
+        status: 'pending',
+        size: doc.size || '1.0 MB',
+        file_path: `/uploads/${doc.name || 'Renewal_Document.pdf'}`,
+        file_data: doc.fileData || null,
+        mime_type: doc.mimeType || 'application/pdf',
+      });
+    }
+
+    // Immutable audit trail
+    try {
+      const auditLogModel = require('../models/auditLogModel');
+      await auditLogModel.recordAuditLog({
+        actorId: req.user.email || String(req.user.id),
+        actorRole: 'student',
+        action: 'SCHOLARSHIP_RENEWAL_SUBMITTED',
+        previousState: registry?.status || 'Active Scholar',
+        newState: 'Renewal Processing',
+        entityType: 'renewal',
+        entityId: String(application.id),
+        rationale: `Continuing scholar renewal submitted for ${termLabel} (GWA ${parsedGwa.toFixed(2)})`,
+        ipAddress: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+      });
+    } catch (auditErr) {
+      console.warn('[applicationController] Renewal audit warning:', auditErr.message);
+    }
+
+    // Notifications for student + QCYDO staff
+    try {
+      await pool.query(
+        `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
+         VALUES ($1, $2, $3, 'success', false, 'application_status', '/applications')`,
+        [
+          req.user.id,
+          `Renewal Submitted: ${termLabel}`,
+          `Your ${programName} renewal (${application.application_code || renewalCode}) is queued for QCYDO Academic Supervisor review (3 working days).`,
+        ]
+      );
+    } catch (_) {}
+
+    res.status(201).json({
+      success: true,
+      message: `Scholarship renewal submitted for ${termLabel}!`,
+      application,
+    });
+  } catch (error) {
+    console.error('[applicationController] submitScholarshipRenewal error:', error);
+    res.status(500).json({ success: false, message: 'Server error submitting scholarship renewal' });
+  }
+};
+
 module.exports = {
   getMyApplications,
   getApplicationById,
+  getApplicationHistory,
   createApplication,
+  submitScholarshipRenewal,
   updateStatus,
   sendAwardCertificate,
   resubmitDocument,

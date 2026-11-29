@@ -33,6 +33,8 @@ const authMiddleware = require('../middleware/auth');
  *       200: { description: Application updated }
  */
 router.get('/', authMiddleware, applicationController.getMyApplications);
+router.get('/history', authMiddleware, applicationController.getApplicationHistory);
+router.post('/renewal', authMiddleware, applicationController.submitScholarshipRenewal);
 router.get('/:id', authMiddleware, applicationController.getApplicationById);
 router.post('/', authMiddleware, applicationController.createApplication);
 router.patch('/:id/status', authMiddleware, applicationController.updateStatus);
