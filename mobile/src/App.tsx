@@ -9,7 +9,7 @@ import { MobileShell } from './components/MobileShell';
 import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
 
 import { WelcomeScreen, ONBOARDING_KEY } from './screens/WelcomeScreen';
-import { LoginScreen } from './screens/LoginScreen';
+import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { OpportunitiesScreen } from './screens/OpportunitiesScreen';
@@ -65,7 +65,17 @@ const ProtectedMobileRoute: React.FC<{ children: React.ReactNode }> = ({ childre
 const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <BootSplash />;
-  if (isAuthenticated) return <Navigate to="/home" replace />;
+  if (isAuthenticated) {
+    let target = '/home';
+    try {
+      const saved = sessionStorage.getItem(POST_LOGIN_TARGET_KEY);
+      if (saved) {
+        sessionStorage.removeItem(POST_LOGIN_TARGET_KEY);
+        target = saved;
+      }
+    } catch {}
+    return <Navigate to={target} replace />;
+  }
   return <>{children}</>;
 };
 
