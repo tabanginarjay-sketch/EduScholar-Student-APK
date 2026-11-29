@@ -2,8 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
 const STORAGE_KEY = 'eduscholar_mobile_api_origin';
-// Android emulator maps 10.0.2.2 -> host PC localhost:5000
-const DEFAULT_NATIVE_ORIGIN = 'http://10.0.2.2:5000';
+// Production cloud HTTPS backend (can be overridden anytime via Settings -> Backend Server)
+const DEFAULT_NATIVE_ORIGIN = 'https://eduscholar-mobile.vercel.app';
 
 export function isNativeAndroid(): boolean {
   try {

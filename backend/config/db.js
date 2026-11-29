@@ -539,7 +539,9 @@ async function ensureTablesForPool(targetPool, label) {
 }
 
 async function ensureTables() {
-  await ensureTablesForPool(localPool, 'Localhost PostgreSQL');
+  if (!process.env.VERCEL) {
+    await ensureTablesForPool(localPool, 'Localhost PostgreSQL');
+  }
   if (cloudPool && isCloudHealthy) {
     await ensureTablesForPool(cloudPool, 'Cloud PostgreSQL');
   }
@@ -550,7 +552,9 @@ let dbInitialized = false;
 async function initDb() {
   if (dbInitialized) return;
   try {
-    await ensureDatabaseExists();
+    if (!process.env.VERCEL) {
+      await ensureDatabaseExists();
+    }
     await ensureTables();
     dbInitialized = true;
   } catch (err) {
