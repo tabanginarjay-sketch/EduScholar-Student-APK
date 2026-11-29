@@ -163,9 +163,8 @@ export const ProfileScreen: React.FC = () => {
             </div>
             <div className="h-2 w-full rounded-full bg-surface-2 overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  completeness >= 85 ? 'bg-emerald-500' : 'bg-primary'
-                }`}
+                className={`h-full rounded-full transition-all duration-500 ${completeness >= 85 ? 'bg-emerald-500' : 'bg-primary'
+                  }`}
                 style={{ width: `${Math.max(10, completeness)}%` }}
               />
             </div>

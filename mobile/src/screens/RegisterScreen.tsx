@@ -175,15 +175,14 @@ export const RegisterScreen: React.FC = () => {
                     {[1, 2, 3, 4].map((lvl) => (
                       <div
                         key={lvl}
-                        className={`h-1.5 rounded-full transition-colors ${
-                          score >= lvl
-                            ? score === 4
-                              ? 'bg-emerald-500'
-                              : score >= 2
+                        className={`h-1.5 rounded-full transition-colors ${score >= lvl
+                          ? score === 4
+                            ? 'bg-emerald-500'
+                            : score >= 2
                               ? 'bg-amber-500'
                               : 'bg-rose-500'
-                            : 'bg-surface-2'
-                        }`}
+                          : 'bg-surface-2'
+                          }`}
                       />
                     ))}
                   </div>
@@ -191,9 +190,8 @@ export const RegisterScreen: React.FC = () => {
                     {rules.map((r) => (
                       <div
                         key={r.label}
-                        className={`flex items-center gap-1.5 text-[11px] font-medium ${
-                          r.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'
-                        }`}
+                        className={`flex items-center gap-1.5 text-[11px] font-medium ${r.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'
+                          }`}
                       >
                         {r.ok ? (
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />

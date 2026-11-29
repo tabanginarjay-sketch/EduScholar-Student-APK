@@ -34,6 +34,12 @@ import {
   MobileEmpty,
   MobileError,
 } from '../components/MobilePrimitives';
+import {
+  PullToRefresh,
+  StaggerList,
+  StaggerItem,
+  AnimatedProgressBar,
+} from '../components/MotionPrimitives';
 
 const CATEGORIES = [
   'Valid School ID / Resident ID',
@@ -283,7 +289,8 @@ export const VaultScreen: React.FC = () => {
   };
 
   return (
-    <div className="px-4 py-4 space-y-4">
+    <PullToRefresh onRefresh={load}>
+      <div className="px-4 py-4 space-y-4">
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -329,14 +336,10 @@ export const VaultScreen: React.FC = () => {
               />
             </div>
 
-            <div className="h-2 w-full rounded-full bg-surface-2 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  readyCount === 4 ? 'bg-emerald-500' : 'bg-primary'
-                }`}
-                style={{ width: `${Math.max(8, (readyCount / 4) * 100)}%` }}
-              />
-            </div>
+            <AnimatedProgressBar
+              percent={(readyCount / 4) * 100}
+              colorClass={readyCount === 4 ? 'bg-emerald-500' : 'bg-primary'}
+            />
 
             {/* 2x2 Interactive Core Slots */}
             <div className="grid grid-cols-2 gap-2">
@@ -426,14 +429,14 @@ export const VaultScreen: React.FC = () => {
               }
             />
           ) : (
-            <div className="space-y-2">
+            <StaggerList className="space-y-2">
               {filteredDocs.map((doc) => {
                 const isImage =
                   doc.mime_type?.startsWith('image/') ||
                   /\.(jpg|jpeg|png|webp)$/i.test(doc.name);
                 return (
+                  <StaggerItem key={`${doc.source}-${doc.id}`}>
                   <MobileCard
-                    key={`${doc.source}-${doc.id}`}
                     onClick={() => setPreview(doc)}
                     className={`p-3.5 flex items-center gap-3 ${
                       doc.status === 'rejected'
@@ -491,9 +494,10 @@ export const VaultScreen: React.FC = () => {
                       <ChevronRight className="h-4 w-4 text-muted" />
                     </div>
                   </MobileCard>
+                  </StaggerItem>
                 );
               })}
-            </div>
+            </StaggerList>
           )}
         </>
       )}
@@ -686,6 +690,7 @@ export const VaultScreen: React.FC = () => {
           </div>
         )}
       </BottomSheet>
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };

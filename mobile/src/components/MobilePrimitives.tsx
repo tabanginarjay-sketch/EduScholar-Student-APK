@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import type { StatusTone } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
@@ -57,15 +58,15 @@ export const MobileButton: React.FC<
 }) => {
   const variants = {
     primary:
-      'bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white shadow-[0_6px_18px_-4px_rgba(29,78,216,0.48)] active:scale-[0.98]',
+      'bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white shadow-[0_6px_18px_-4px_rgba(29,78,216,0.48)] active:scale-[0.97]',
     navy:
-      'bg-gradient-to-r from-[#0B1B38] to-[#17356E] text-white shadow-[0_6px_18px_-4px_rgba(11,27,56,0.45)] active:scale-[0.98]',
+      'bg-gradient-to-r from-[#0B1B38] to-[#17356E] text-white shadow-[0_6px_18px_-4px_rgba(11,27,56,0.45)] active:scale-[0.97]',
     secondary:
-      'bg-blue-50 text-primary border border-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/60 active:scale-[0.98]',
+      'bg-blue-50 text-primary border border-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/60 active:scale-[0.97]',
     outline:
-      'bg-surface text-foreground border border-border active:bg-surface-2 active:scale-[0.98]',
+      'bg-surface text-foreground border border-border active:bg-surface-2 active:scale-[0.97]',
     danger:
-      'bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.4)] active:scale-[0.98]',
+      'bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.4)] active:scale-[0.97]',
     ghost:
       'bg-transparent text-muted hover:text-foreground active:bg-surface-2',
   };
@@ -84,7 +85,7 @@ export const MobileButton: React.FC<
         tapHaptic();
         onClick?.(e);
       }}
-      className={`inline-flex items-center justify-center gap-2 font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-bold transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
@@ -106,8 +107,8 @@ export const MobileCard: React.FC<{
           }
         : undefined
     }
-    className={`rounded-2xl bg-surface border border-border/80 card-elevated ${
-      onClick ? 'active:scale-[0.985] transition-transform cursor-pointer' : ''
+    className={`rounded-2xl bg-surface border border-border/80 card-elevated transition-all duration-150 ${
+      onClick ? 'active:scale-[0.98] cursor-pointer' : ''
     } ${className}`}
   >
     {children}
@@ -202,42 +203,58 @@ export const BottomSheet: React.FC<{
   title: string;
   subtitle?: string;
   children: React.ReactNode;
-}> = ({ open, onClose, title, subtitle, children }) => {
-  if (!open) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-[3px]"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="sheet-up w-full max-w-[430px] max-h-[89dvh] bg-surface rounded-t-[28px] border-t border-border/80 shadow-2xl flex flex-col overflow-hidden safe-bottom"
+}> = ({ open, onClose, title, subtitle, children }) => (
+  <AnimatePresence>
+    {open && (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.18 }}
+        className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-[3px]"
+        onClick={onClose}
       >
-        <div className="pt-3 pb-1 flex justify-center shrink-0">
-          <div className="h-1.5 w-11 rounded-full bg-slate-300/90 dark:bg-slate-700" />
-        </div>
-        <div className="px-5 py-3 border-b border-border/70 flex items-start justify-between gap-3 shrink-0">
-          <div className="min-w-0">
-            <h3 className="font-heading font-extrabold text-base text-foreground leading-snug">
-              {title}
-            </h3>
-            {subtitle && <p className="text-xs text-muted mt-0.5 leading-snug">{subtitle}</p>}
+        <motion.div
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }}
+          drag="y"
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0, bottom: 0.35 }}
+          onDragEnd={(_, info) => {
+            if (info.offset.y > 95 || info.velocity.y > 500) {
+              onClose();
+            }
+          }}
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-[430px] max-h-[89dvh] bg-surface rounded-t-[28px] border-t border-border/80 shadow-2xl flex flex-col overflow-hidden safe-bottom"
+        >
+          <div className="pt-3 pb-1 flex justify-center shrink-0 cursor-grab active:cursor-grabbing">
+            <div className="h-1.5 w-11 rounded-full bg-slate-300/90 dark:bg-slate-700" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="h-9 w-9 rounded-full bg-surface-2 text-muted inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="p-5 overflow-y-auto flex-1">{children}</div>
-      </div>
-    </div>
-  );
-};
+          <div className="px-5 py-3 border-b border-border/70 flex items-start justify-between gap-3 shrink-0">
+            <div className="min-w-0">
+              <h3 className="font-heading font-extrabold text-base text-foreground leading-snug">
+                {title}
+              </h3>
+              {subtitle && <p className="text-xs text-muted mt-0.5 leading-snug">{subtitle}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="h-9 w-9 rounded-full bg-surface-2 text-muted inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="p-5 overflow-y-auto flex-1">{children}</div>
+        </motion.div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+);
 
 export const MobileLoading: React.FC<{ label?: string; cards?: number }> = ({
   label = 'Loading...',
@@ -269,14 +286,19 @@ export const MobileEmpty: React.FC<{
   description: string;
   action?: React.ReactNode;
 }> = ({ icon, title, description, action }) => (
-  <div className="py-10 px-6 rounded-3xl bg-surface border border-dashed border-border flex flex-col items-center justify-center text-center gap-2.5">
+  <motion.div
+    initial={{ opacity: 0, scale: 0.97 }}
+    animate={{ opacity: 1, scale: 1 }}
+    transition={{ duration: 0.25 }}
+    className="py-10 px-6 rounded-3xl bg-surface border border-dashed border-border flex flex-col items-center justify-center text-center gap-2.5"
+  >
     <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center">
       {icon}
     </div>
     <p className="font-heading font-extrabold text-[15px] text-foreground mt-1">{title}</p>
     <p className="text-xs text-muted max-w-[260px] leading-relaxed">{description}</p>
     {action && <div className="pt-2 w-full max-w-[240px]">{action}</div>}
-  </div>
+  </motion.div>
 );
 
 export const MobileError: React.FC<{ message: string; onRetry?: () => void }> = ({

@@ -169,6 +169,40 @@
   transform: rotateY(180deg);
 }
 
+/* Subtle Holographic Light Sweep on Official Digital Scholar ID */
+@keyframes holoSweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  40%, 100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.id-holo-shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.id-holo-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 48%,
+    rgba(254, 240, 138, 0.14) 55%,
+    transparent 100%
+  );
+  animation: holoSweep 5.5s ease-in-out infinite;
+}
+
 /* Smartphone-Focused Preview Frame on Wide Desktop Monitors */
 @media (min-width: 520px) {
   body {
