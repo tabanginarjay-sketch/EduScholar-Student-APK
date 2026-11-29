@@ -316,7 +316,7 @@ export const ProfileScreen: React.FC = () => {
             { label: 'Digital Scholar ID & QR Pass', icon: IdCard, to: '/scholar-id' },
             { label: 'QCYDO Schedule & Notices', icon: Calendar, to: '/schedule' },
             { label: 'Messages & Support Desk', icon: MessageSquare, to: '/messages' },
-            { label: 'App Settings & Server Connection', icon: Settings, to: '/settings' },
+            { label: 'App Settings & Security', icon: Settings, to: '/settings' },
           ].map((row) => {
             const Icon = row.icon;
             return (

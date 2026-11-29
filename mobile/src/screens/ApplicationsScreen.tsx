@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { getMyApplications, resubmitApplicationDocument } from '../api/endpoints';
 import type { StudentApplication } from '../types';
 import { resolveSixStageStatus, formatCurrency, formatShortDate } from '../utils/sixStage';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   MobileCard,
   StatusPill,
@@ -50,8 +51,10 @@ export const ApplicationsScreen: React.FC = () => {
     try {
       const res = await getMyApplications();
       setApplications(Array.isArray(res.data) ? res.data : []);
-    } catch {
-      setError('Could not load your scholarship applications.');
+    } catch (err: any) {
+      setError(
+        toFriendlyErrorMessage(err, "We're temporarily unable to retrieve your applications.")
+      );
     } finally {
       setLoading(false);
     }
@@ -85,7 +88,7 @@ export const ApplicationsScreen: React.FC = () => {
       setSelected(null);
       load();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to submit document amendment.');
+      toast.error(toFriendlyErrorMessage(err, 'Could not submit your document right now.'));
     } finally {
       setResubmitting(false);
     }

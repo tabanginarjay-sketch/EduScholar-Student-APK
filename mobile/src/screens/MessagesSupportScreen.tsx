@@ -22,6 +22,7 @@ import {
 } from '../api/endpoints';
 import type { ConversationThread, ChatMessageItem, SupportTicketItem } from '../types';
 import { formatShortDate } from '../utils/sixStage';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   SubScreenHeader,
   MobileCard,
@@ -180,7 +181,7 @@ export const MessagesSupportScreen: React.FC = () => {
       setDraft('');
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Could not send message.');
+      toast.error(toFriendlyErrorMessage(err, 'Could not send your message right now.'));
     } finally {
       setSending(false);
     }
@@ -208,7 +209,7 @@ export const MessagesSupportScreen: React.FC = () => {
       setTicketDesc('');
       await loadTickets();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Could not submit ticket.');
+      toast.error(toFriendlyErrorMessage(err, 'Could not submit your support ticket right now.'));
     } finally {
       setCreatingTicket(false);
     }

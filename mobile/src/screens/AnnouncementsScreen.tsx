@@ -4,6 +4,7 @@ import { Megaphone, Search, RefreshCw, AlertTriangle, Info, Clock } from 'lucide
 import { getAnnouncements } from '../api/endpoints';
 import type { AnnouncementItem } from '../types';
 import { formatShortDate } from '../utils/sixStage';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   SubScreenHeader,
   MobileCard,
@@ -33,8 +34,10 @@ export const AnnouncementsScreen: React.FC = () => {
       const res = await getAnnouncements();
       const list = res.data?.data || [];
       setAnnouncements(Array.isArray(list) ? list : []);
-    } catch {
-      setError('Could not load official QCYDO announcements.');
+    } catch (err: any) {
+      setError(
+        toFriendlyErrorMessage(err, "We're temporarily unable to load official announcements.")
+      );
     } finally {
       setLoading(false);
     }

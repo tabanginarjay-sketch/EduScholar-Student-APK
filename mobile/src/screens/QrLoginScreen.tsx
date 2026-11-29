@@ -36,6 +36,7 @@ import {
   BiometricAuthCancelledError,
 } from '../utils/biometricDeviceAuth';
 import { tapHaptic } from '../utils/serverConfig';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { SubScreenHeader, MobileButton } from '../components/MobilePrimitives';
 import { EASE_SMOOTH } from '../components/MotionPrimitives';
 import { POST_LOGIN_TARGET_KEY } from './LoginScreen';
@@ -157,12 +158,12 @@ export const QrLoginScreen: React.FC = () => {
         if (!err?.response) {
           setUiState('network_unavailable');
           setStatusMessage(
-            'Unable to reach the EduScholar server. Check your Wi-Fi or Server Settings.'
+            'Unable to connect. Please check your internet connection and try again.'
           );
           return;
         }
         const code = err.response?.data?.code;
-        const msg = err.response?.data?.message || 'Unable to validate this QR code.';
+        const msg = toFriendlyErrorMessage(err, 'Unable to validate this QR code.');
         setStatusMessage(msg);
 
         if (code === 'INVALID_QR') {
@@ -377,7 +378,7 @@ export const QrLoginScreen: React.FC = () => {
         return;
       }
       const code = err.response?.data?.code;
-      const msg = err.response?.data?.message || 'Verification failed.';
+      const msg = toFriendlyErrorMessage(err, 'Verification could not be completed.');
       setStatusMessage(msg);
       if (code === 'CHALLENGE_EXPIRED') setUiState('expired_challenge');
       else setUiState('verification_failed');
@@ -428,7 +429,7 @@ export const QrLoginScreen: React.FC = () => {
         return;
       }
       const errCode = err.response?.data?.code;
-      const msg = err.response?.data?.message || 'Invalid verification code.';
+      const msg = toFriendlyErrorMessage(err, 'Invalid or expired verification code.');
       if (errCode === 'CHALLENGE_EXPIRED') {
         setStatusMessage(msg);
         setUiState('expired_challenge');
@@ -450,7 +451,12 @@ export const QrLoginScreen: React.FC = () => {
       toast.success('Biometric QR Quick Login enabled on this device!');
       navigate(resolveDestination(), { replace: true });
     } catch (err: any) {
-      toast.error(err?.message || 'Could not enroll device right now. You can enable it in Settings.');
+      toast.error(
+        toFriendlyErrorMessage(
+          err,
+          'Could not enroll this device right now. You can enable it anytime in Settings.'
+        )
+      );
       navigate(resolveDestination(), { replace: true });
     } finally {
       setEnrolling(false);

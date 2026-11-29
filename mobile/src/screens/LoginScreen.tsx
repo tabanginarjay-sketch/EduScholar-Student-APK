@@ -8,9 +8,10 @@ import {
   EyeOff,
   ArrowRight,
   ShieldCheck,
-  Server,
+  Wifi,
   CheckCircle2,
   XCircle,
+  RefreshCw,
   Sun,
   Moon,
   RotateCcw,
@@ -27,12 +28,12 @@ import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { forgotPassword, checkServerHealth } from '../api/endpoints';
+import { tapHaptic } from '../utils/serverConfig';
 import {
-  getSavedServerOrigin,
-  saveServerOrigin,
-  resolveApiBaseUrl,
-  tapHaptic,
-} from '../utils/serverConfig';
+  toFriendlyErrorMessage,
+  SERVICE_STATUS_META,
+  type ServiceStatus,
+} from '../utils/friendlyError';
 import { MobileButton, BottomSheet } from '../components/MobilePrimitives';
 import { EASE_SMOOTH, StaggerList, StaggerItem } from '../components/MotionPrimitives';
 
@@ -107,8 +108,10 @@ export const LoginScreen: React.FC = () => {
     }
   });
 
-  // Live subtle server health status for top status pill
-  const [serverLive, setServerLive] = useState<'checking' | 'online' | 'offline'>('checking');
+  // Discreet live service status for top status pill (never exposes backend URLs/internals)
+  const [serviceStatus, setServiceStatus] = useState<ServiceStatus>('reconnecting');
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
 
   // OTP state
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
@@ -125,25 +128,43 @@ export const LoginScreen: React.FC = () => {
   const [forgotEmail, setForgotEmail] = useState('');
   const [sendingReset, setSendingReset] = useState(false);
 
-  // Server connection sheet
-  const [serverOpen, setServerOpen] = useState(false);
-  const [serverInput, setServerInput] = useState(getSavedServerOrigin());
-  const [testingHealth, setTestingHealth] = useState(false);
-  const [healthStatus, setHealthStatus] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const runHealthCheck = async (showToast = false) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setServiceStatus('unavailable');
+      if (showToast) {
+        toast.error('Unable to connect. Please check your internet connection and try again.');
+      }
+      return;
+    }
+    setCheckingStatus(true);
+    setServiceStatus('reconnecting');
+    try {
+      const res = await checkServerHealth();
+      const ok = res.data?.status === 'online' || res.data?.status === 'ok' || res.status === 200;
+      setServiceStatus(ok ? 'connected' : 'unavailable');
+      if (showToast) {
+        if (ok) toast.success('Connected to EduScholar services.');
+        else toast.error('Services are temporarily unavailable. Please try again shortly.');
+      }
+    } catch {
+      setServiceStatus('unavailable');
+      if (showToast) {
+        toast.error('Unable to connect. Please check your internet connection and try again.');
+      }
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
 
   useEffect(() => {
-    let active = true;
-    checkServerHealth()
-      .then((res) => {
-        if (!active) return;
-        const ok = res.data?.status === 'online' || res.data?.status === 'ok' || res.status === 200;
-        setServerLive(ok ? 'online' : 'offline');
-      })
-      .catch(() => {
-        if (active) setServerLive('offline');
-      });
+    void runHealthCheck(false);
+    const onOnline = () => void runHealthCheck(false);
+    const onOffline = () => setServiceStatus('unavailable');
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     return () => {
-      active = false;
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
   }, []);
 
@@ -218,11 +239,12 @@ export const LoginScreen: React.FC = () => {
         setTimeout(() => otpRefs.current[0]?.focus(), 160);
       }
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Could not sign in. Check your credentials or Backend Server settings.';
-      setError(msg);
+      setError(
+        toFriendlyErrorMessage(
+          err,
+          'Could not sign in. Please check your email and password and try again.'
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -256,7 +278,7 @@ export const LoginScreen: React.FC = () => {
       const ok = await confirmOtp(email, code);
       if (ok) navigate(resolveDestination(), { replace: true });
     } catch (err: any) {
-      setError(err?.response?.data?.message || err?.message || 'Invalid verification code.');
+      setError(toFriendlyErrorMessage(err, 'Invalid or expired verification code.'));
     } finally {
       setLoading(false);
     }
@@ -283,7 +305,7 @@ export const LoginScreen: React.FC = () => {
         setStage('credentials');
       }
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Could not update password.');
+      setError(toFriendlyErrorMessage(err, 'Could not update your password right now.'));
     } finally {
       setLoading(false);
     }
@@ -298,34 +320,13 @@ export const LoginScreen: React.FC = () => {
       toast.success('Password reset instructions sent to your email.');
       setForgotOpen(false);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Unable to send reset link.');
+      toast.error(toFriendlyErrorMessage(err, 'Unable to send reset instructions right now.'));
     } finally {
       setSendingReset(false);
     }
   };
 
-  const handleTestServer = async () => {
-    saveServerOrigin(serverInput);
-    setTestingHealth(true);
-    setHealthStatus('idle');
-    try {
-      const res = await checkServerHealth();
-      if (res.data?.status === 'online' || res.data?.status === 'ok' || res.status === 200) {
-        setHealthStatus('ok');
-        setServerLive('online');
-        toast.success('Connected to EduScholar Express 5 server!');
-      } else {
-        setHealthStatus('fail');
-        setServerLive('offline');
-      }
-    } catch {
-      setHealthStatus('fail');
-      setServerLive('offline');
-      toast.error('Server unreachable. Check IP/port and Wi-Fi connection.');
-    } finally {
-      setTestingHealth(false);
-    }
-  };
+  const statusMeta = SERVICE_STATUS_META[serviceStatus];
 
   return (
     <div
@@ -369,21 +370,13 @@ export const LoginScreen: React.FC = () => {
               type="button"
               onClick={() => {
                 tapHaptic();
-                setServerOpen(true);
+                setStatusSheetOpen(true);
               }}
-              className="h-8 px-2.5 rounded-full bg-white/[0.10] hover:bg-white/[0.16] active:scale-95 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-blue-100 inline-flex items-center gap-1.5 transition-all cursor-pointer"
+              aria-label={`Service status: ${statusMeta.label}`}
+              className="h-8 px-2.5 rounded-full bg-white/[0.10] hover:bg-white/[0.16] active:scale-95 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-blue-100 inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[175px]"
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  serverLive === 'online'
-                    ? 'bg-emerald-400'
-                    : serverLive === 'offline'
-                    ? 'bg-rose-400'
-                    : 'bg-amber-300 animate-pulse'
-                }`}
-              />
-              <Server className="h-3 w-3 text-blue-200/90" />
-              <span>Server</span>
+              <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusMeta.dotClass}`} />
+              <span className="truncate">{statusMeta.label}</span>
             </button>
 
             <div className="flex items-center gap-1.5">
@@ -893,64 +886,46 @@ export const LoginScreen: React.FC = () => {
         </form>
       </BottomSheet>
 
-      {/* Backend Server Connection Sheet */}
+      {/* Discreet Student-Friendly Service Status Sheet (Zero Internal URLs or Backend Details) */}
       <BottomSheet
-        open={serverOpen}
-        onClose={() => setServerOpen(false)}
-        title="EduScholar Backend Server"
-        subtitle="Connect to your local Wi-Fi server or deployed GovServe API."
+        open={statusSheetOpen}
+        onClose={() => setStatusSheetOpen(false)}
+        title="Service Status"
+        subtitle="EduScholar Quezon City Student Portal"
       >
         <div className="space-y-4">
-          <div className="p-3 rounded-2xl bg-background border border-border text-xs space-y-1">
-            <p className="font-bold text-foreground">Active Endpoint</p>
-            <p className="font-mono text-[11px] text-primary break-all">{resolveApiBaseUrl()}</p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">Server URL</label>
-            <input
-              type="url"
-              value={serverInput}
-              onChange={(e) => setServerInput(e.target.value)}
-              placeholder="http://192.168.100.117:5000"
-              className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/25"
-            />
-            <p className="text-[11px] text-muted leading-relaxed">
-              Phone on same Wi-Fi: use your PC IP (e.g.{' '}
-              <span className="font-mono">http://192.168.100.117:5000</span>). Emulator:{' '}
-              <span className="font-mono">http://10.0.2.2:5000</span>.
-            </p>
-          </div>
-
-          {healthStatus === 'ok' && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              Connected to EduScholar backend!
-            </div>
-          )}
-          {healthStatus === 'fail' && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-bold">
-              <XCircle className="h-4 w-4 shrink-0" />
-              Cannot reach backend server.
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <MobileButton
-              variant="outline"
-              onClick={() => {
-                saveServerOrigin('');
-                setServerInput('');
-                setHealthStatus('idle');
-                toast.info('Reset to default endpoint.');
-              }}
+          <div className="p-4 rounded-2xl bg-background border border-border flex items-start gap-3">
+            <div
+              className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                serviceStatus === 'connected'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
+                  : serviceStatus === 'reconnecting'
+                  ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400'
+                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400'
+              }`}
             >
-              Reset Default
-            </MobileButton>
-            <MobileButton loading={testingHealth} onClick={handleTestServer}>
-              Save &amp; Test
-            </MobileButton>
+              {serviceStatus === 'connected' ? (
+                <CheckCircle2 className="h-5 w-5" />
+              ) : serviceStatus === 'reconnecting' ? (
+                <Wifi className="h-5 w-5 animate-pulse" />
+              ) : (
+                <XCircle className="h-5 w-5" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-sm font-extrabold text-foreground">{statusMeta.label}</p>
+              <p className="text-xs text-muted leading-relaxed">{statusMeta.description}</p>
+            </div>
           </div>
+
+          <MobileButton
+            size="lg"
+            className="w-full"
+            loading={checkingStatus}
+            onClick={() => void runHealthCheck(true)}
+          >
+            <RefreshCw className="h-4 w-4" /> Check Connection
+          </MobileButton>
         </div>
       </BottomSheet>
     </div>

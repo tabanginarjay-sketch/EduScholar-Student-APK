@@ -172,7 +172,7 @@ export const MoreScreen: React.FC = () => {
         {
           id: 'settings',
           label: 'Settings & Biometric Devices',
-          subtitle: 'QR device enrollment, server & sign out',
+          subtitle: 'QR login devices, display & sign out',
           icon: Settings,
           accent: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
           to: '/settings',

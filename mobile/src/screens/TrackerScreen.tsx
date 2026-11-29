@@ -21,6 +21,7 @@ import {
   formatShortDate,
   formatCurrency,
 } from '../utils/sixStage';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   MobileCard,
   StatusPill,
@@ -51,8 +52,10 @@ export const TrackerScreen: React.FC = () => {
     try {
       const res = await getMyApplications();
       setApplications(Array.isArray(res.data) ? res.data : []);
-    } catch {
-      setError('Unable to sync your verification timeline.');
+    } catch (err: any) {
+      setError(
+        toFriendlyErrorMessage(err, "We're temporarily unable to load your verification timeline.")
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);

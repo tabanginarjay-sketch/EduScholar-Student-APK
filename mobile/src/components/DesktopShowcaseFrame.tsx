@@ -173,7 +173,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
               alt="Quezon City"
               className="h-6 w-6 rounded-full bg-white p-0.5 object-contain"
             />
-            <span>Quezon City Youth Development Office • Live Express 5 + PostgreSQL</span>
+            <span>Quezon City Youth Development Office • Official GovServe Student Portal</span>
           </div>
         </aside>
       </div>

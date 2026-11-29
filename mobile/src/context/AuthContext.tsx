@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
-import { TOKEN_KEY } from '../api/client';
+import { TOKEN_KEY, SESSION_EXPIRED_EVENT } from '../api/client';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   getCurrentUser,
   loginRequest as apiLoginRequest,
@@ -59,6 +60,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [isLoading, setIsLoading] = useState<boolean>(Boolean(token));
+  const expiredToastGuardRef = useRef<number>(0);
 
   const persistSession = useCallback((nextToken: string, nextUser: StudentUser) => {
     if (nextUser.role && nextUser.role !== 'student') {
@@ -68,6 +70,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     localStorage.setItem(TOKEN_KEY, nextToken);
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    localStorage.setItem('eduscholar_mobile_onboarded', '1');
     setToken(nextToken);
     setUser(nextUser);
   }, []);
@@ -76,7 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
-    } catch {}
+    } catch { }
     setToken(null);
     setUser(null);
   }, []);
@@ -108,6 +111,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     refreshUser();
   }, [refreshUser]);
+
+  useEffect(() => {
+    const onSessionExpired = () => {
+      try {
+        localStorage.setItem('eduscholar_mobile_onboarded', '1');
+      } catch {}
+      logout();
+      const now = Date.now();
+      if (now - expiredToastGuardRef.current > 3000) {
+        expiredToastGuardRef.current = now;
+        toast.error('Your session has expired. Please sign in again.');
+      }
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, [logout]);
 
   const requestLogin = async (email: string, password: string): Promise<LoginResult> => {
     const res = await apiLoginRequest(email.trim(), password);
@@ -177,7 +196,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       toast.success('Profile updated.');
       return true;
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Could not update profile.');
+      toast.error(toFriendlyErrorMessage(err, 'Could not update your profile right now.'));
       return false;
     }
   };

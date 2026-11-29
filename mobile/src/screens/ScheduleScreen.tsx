@@ -14,6 +14,7 @@ import { getCalendarEvents } from '../api/endpoints';
 import type { CalendarEventItem } from '../types';
 import { formatShortDate, daysUntil } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   SubScreenHeader,
   MobileCard,
@@ -55,8 +56,10 @@ export const ScheduleScreen: React.FC = () => {
       setEvents(
         Array.isArray(list) ? [...list].sort((a, b) => a.date.localeCompare(b.date)) : []
       );
-    } catch {
-      setError('Could not load QCYDO calendar schedule.');
+    } catch (err: any) {
+      setError(
+        toFriendlyErrorMessage(err, "We're temporarily unable to load your scholarship schedule.")
+      );
     } finally {
       setLoading(false);
     }
@@ -225,26 +228,24 @@ export const ScheduleScreen: React.FC = () => {
                       tapHaptic();
                       setSelectedDate((prev) => (prev === cell.ymd ? null : cell.ymd));
                     }}
-                    className={`h-9 rounded-xl flex flex-col items-center justify-center text-xs font-bold relative transition-all cursor-pointer tabular-nums ${
-                      isSelected
-                        ? 'bg-primary text-white shadow-xs'
-                        : isToday
+                    className={`h-9 rounded-xl flex flex-col items-center justify-center text-xs font-bold relative transition-all cursor-pointer tabular-nums ${isSelected
+                      ? 'bg-primary text-white shadow-xs'
+                      : isToday
                         ? 'bg-blue-50 dark:bg-blue-950/70 text-primary ring-1 ring-primary/50'
                         : dayEvents.length > 0
-                        ? 'bg-surface-2/80 text-foreground'
-                        : 'text-foreground/80 hover:bg-surface-2/50'
-                    }`}
+                          ? 'bg-surface-2/80 text-foreground'
+                          : 'text-foreground/80 hover:bg-surface-2/50'
+                      }`}
                   >
                     <span>{cell.day}</span>
                     {dayEvents.length > 0 && (
                       <span
-                        className={`h-1.5 w-1.5 rounded-full mt-0.5 ${
-                          isSelected
-                            ? 'bg-amber-300'
-                            : hasDeadline
+                        className={`h-1.5 w-1.5 rounded-full mt-0.5 ${isSelected
+                          ? 'bg-amber-300'
+                          : hasDeadline
                             ? 'bg-rose-500'
                             : 'bg-primary'
-                        }`}
+                          }`}
                       />
                     )}
                   </button>
@@ -283,11 +284,10 @@ export const ScheduleScreen: React.FC = () => {
                   type="button"
                   data-compact-touch="true"
                   onClick={() => setCategory(cat)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-surface border-border text-muted'
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${active
+                    ? 'bg-primary text-white border-primary'
+                    : 'bg-surface border-border text-muted'
+                    }`}
                 >
                   {cat}
                 </button>
@@ -322,11 +322,10 @@ export const ScheduleScreen: React.FC = () => {
                     className="p-4 flex items-start gap-3.5"
                   >
                     <div
-                      className={`h-12 w-12 rounded-2xl flex flex-col items-center justify-center shrink-0 leading-none ${
-                        isDeadline
-                          ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300'
-                          : 'bg-blue-50 dark:bg-blue-950/60 text-primary'
-                      }`}
+                      className={`h-12 w-12 rounded-2xl flex flex-col items-center justify-center shrink-0 leading-none ${isDeadline
+                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300'
+                        : 'bg-blue-50 dark:bg-blue-950/60 text-primary'
+                        }`}
                     >
                       <span className="text-[10px] font-extrabold uppercase">
                         {new Date(ev.date).toLocaleDateString('en-US', { month: 'short' })}

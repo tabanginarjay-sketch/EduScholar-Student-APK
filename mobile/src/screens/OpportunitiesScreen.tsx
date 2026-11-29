@@ -37,6 +37,7 @@ import type {
   WorkStudyJob,
 } from '../types';
 import { formatCurrency, formatShortDate, daysUntil } from '../utils/sixStage';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   MobileCard,
   StatusPill,
@@ -255,7 +256,7 @@ export const OpportunitiesScreen: React.FC = () => {
       setHasActiveApp(true);
       navigate('/tracker');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Could not submit application.');
+      toast.error(toFriendlyErrorMessage(err, 'Could not submit your application right now.'));
     } finally {
       setApplying(false);
     }

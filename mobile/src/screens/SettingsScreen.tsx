@@ -4,13 +4,11 @@ import {
   Sun,
   Moon,
   Type,
-  Server,
   Wifi,
   FileText,
   LogOut,
   CheckCircle2,
   XCircle,
-  Smartphone,
   Sparkles,
   Fingerprint,
   QrCode,
@@ -23,13 +21,12 @@ import {
 import { toast } from 'sonner';
 import { useTheme, type FontScale } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { tapHaptic } from '../utils/serverConfig';
 import {
-  getSavedServerOrigin,
-  saveServerOrigin,
-  resolveApiBaseUrl,
-  isNativeAndroid,
-  tapHaptic,
-} from '../utils/serverConfig';
+  toFriendlyErrorMessage,
+  SERVICE_STATUS_META,
+  type ServiceStatus,
+} from '../utils/friendlyError';
 import {
   checkServerHealth,
   getTrustedDevices,
@@ -57,9 +54,8 @@ export const SettingsScreen: React.FC = () => {
   const { theme, setTheme, fontScale, setFontScale } = useTheme();
   const { user, logout } = useAuth();
 
-  const [serverInput, setServerInput] = useState(getSavedServerOrigin());
+  const [serviceStatus, setServiceStatus] = useState<ServiceStatus>('reconnecting');
   const [testing, setTesting] = useState(false);
-  const [healthResult, setHealthResult] = useState<'ok' | 'fail' | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Scholar ID QR & Biometric trusted device state
@@ -106,9 +102,7 @@ export const SettingsScreen: React.FC = () => {
       await loadSecurityState();
     } catch (err: any) {
       toast.error(
-        err?.response?.data?.message ||
-          err?.message ||
-          'Could not enroll biometric login on this device.'
+        toFriendlyErrorMessage(err, 'Could not enroll biometric login on this device right now.')
       );
     } finally {
       setEnrollingDevice(false);
@@ -128,40 +122,48 @@ export const SettingsScreen: React.FC = () => {
       setTrustedDevices((prev) => prev.filter((d) => d.device_id !== deviceId));
       toast.success('Trusted device removed. QR login on that device will require Email OTP.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Could not remove device.');
+      toast.error(toFriendlyErrorMessage(err, 'Could not remove device right now.'));
     } finally {
       setRevokingId(null);
     }
   };
 
-  const handleSaveServer = () => {
-    const saved = saveServerOrigin(serverInput);
-    setServerInput(saved);
-    setHealthResult(null);
-    toast.success(
-      saved ? `Server updated to ${saved}` : 'Reset to default EduScholar backend.'
-    );
-  };
-
-  const handleTestHealth = async () => {
+  const handleCheckConnection = useCallback(async (showToast = false) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setServiceStatus('unavailable');
+      if (showToast) {
+        toast.error('Unable to connect. Please check your internet connection and try again.');
+      }
+      return;
+    }
     setTesting(true);
-    setHealthResult(null);
+    setServiceStatus('reconnecting');
     try {
       const res = await checkServerHealth();
       if (res.data?.status === 'online' || res.data?.status === 'ok' || res.status === 200) {
-        setHealthResult('ok');
-        toast.success('Connected to EduScholar backend!');
+        setServiceStatus('connected');
+        if (showToast) toast.success('Connected to EduScholar services.');
       } else {
-        setHealthResult('fail');
-        toast.error('Unexpected backend response.');
+        setServiceStatus('unavailable');
+        if (showToast) {
+          toast.error("We're temporarily unable to reach EduScholar services.");
+        }
       }
     } catch {
-      setHealthResult('fail');
-      toast.error('Cannot reach backend server. Check IP/port or Wi-Fi.');
+      setServiceStatus('unavailable');
+      if (showToast) {
+        toast.error('Unable to connect. Please check your internet connection and try again.');
+      }
     } finally {
       setTesting(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void handleCheckConnection(false);
+  }, [handleCheckConnection]);
+
+  const statusMeta = SERVICE_STATUS_META[serviceStatus];
 
   const handleSignOut = () => {
     logout();
@@ -174,7 +176,7 @@ export const SettingsScreen: React.FC = () => {
     <div className="flex flex-col flex-1">
       <SubScreenHeader
         title="Settings"
-        subtitle="Appearance, server & account"
+        subtitle="Appearance, security & account"
         variant="navy"
         onBack={() => navigate(-1)}
       />
@@ -229,7 +231,7 @@ export const SettingsScreen: React.FC = () => {
           </div>
 
           <p className="text-[11px] text-muted leading-relaxed">
-            Your Scholar ID QR code only identifies your student record. Your Ed25519 private signing key stays hardware-protected on this device and never leaves your phone.
+            Your Scholar ID QR code only identifies your student record. Your device&apos;s encrypted security key stays protected on this phone and never leaves your device.
           </p>
 
           {currentDeviceEnrolledOnServer && localMeta ? (
@@ -385,52 +387,49 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </MobileCard>
 
-        {/* Backend API Server Configuration */}
+        {/* Discreet Service Status (No Internal URLs, IPs, or Backend Details Exposed) */}
         <MobileCard className="p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <Server className="h-4 w-4 text-primary" />
-            <h2 className="font-heading font-extrabold text-sm text-foreground">
-              EduScholar Backend Server
-            </h2>
-          </div>
-
-          <p className="text-xs text-muted leading-relaxed">
-            Active API endpoint:{' '}
-            <span className="font-mono font-bold text-foreground break-all">
-              {resolveApiBaseUrl()}
-            </span>
-          </p>
-
-          <input
-            type="url"
-            value={serverInput}
-            onChange={(e) => setServerInput(e.target.value)}
-            placeholder="http://192.168.x.x:5000 or https://api.eduscholar.qc.gov.ph"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-background border border-border text-xs font-mono text-foreground focus:outline-none focus:border-primary"
-          />
-
-          <div className="grid grid-cols-2 gap-2">
-            <MobileButton variant="primary" size="sm" onClick={handleSaveServer}>
-              Save Server
-            </MobileButton>
-            <MobileButton
-              variant="outline"
-              size="sm"
-              loading={testing}
-              onClick={handleTestHealth}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wifi className="h-4 w-4 text-primary" />
+              <h2 className="font-heading font-extrabold text-sm text-foreground">
+                Service Status
+              </h2>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                serviceStatus === 'connected'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : serviceStatus === 'reconnecting'
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+              }`}
             >
-              <Wifi className="h-3.5 w-3.5" /> Test Health
-            </MobileButton>
+              <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+              {statusMeta.label}
+            </span>
           </div>
 
-          {healthResult === 'ok' && (
+          <p className="text-xs text-muted leading-relaxed">{statusMeta.description}</p>
+
+          <MobileButton
+            variant="outline"
+            size="sm"
+            className="w-full"
+            loading={testing}
+            onClick={() => void handleCheckConnection(true)}
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Check Connection
+          </MobileButton>
+
+          {serviceStatus === 'connected' && (
             <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" /> Backend API is reachable and healthy.
+              <CheckCircle2 className="h-4 w-4 shrink-0" /> Connected to EduScholar services.
             </div>
           )}
-          {healthResult === 'fail' && (
+          {serviceStatus === 'unavailable' && (
             <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-2">
-              <XCircle className="h-4 w-4 shrink-0" /> Could not reach backend API.
+              <XCircle className="h-4 w-4 shrink-0" /> Unable to connect. Check your internet and try again.
             </div>
           )}
         </MobileCard>
@@ -444,7 +443,7 @@ export const SettingsScreen: React.FC = () => {
             </div>
             <div className="min-w-0">
               <p className="font-heading font-extrabold text-sm text-foreground">
-                EduScholar Student Mobile
+                EduScholar Student
               </p>
               <p className="text-[11px] text-muted truncate">
                 Quezon City Youth Development Office • GovServe
@@ -453,18 +452,13 @@ export const SettingsScreen: React.FC = () => {
           </div>
 
           <div className="p-3 rounded-xl bg-background border border-border/70 text-[11px] text-muted space-y-1">
-            <div className="flex items-center justify-between">
-              <span>Package ID</span>
-              <span className="font-mono font-bold text-foreground">
-                ph.gov.qc.eduscholar.student
-              </span>
+            <div className="flex items-center justify-between gap-2">
+              <span>Issuing Office</span>
+              <span className="font-bold text-foreground">QCYDO • Quezon City</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span>Runtime</span>
-              <span className="font-bold text-foreground inline-flex items-center gap-1">
-                <Smartphone className="h-3 w-3 text-primary" />
-                {isNativeAndroid() ? 'Android Native (Capacitor)' : 'Mobile Preview'}
-              </span>
+            <div className="flex items-center justify-between gap-2">
+              <span>App Version</span>
+              <span className="font-bold text-foreground">1.0</span>
             </div>
           </div>
 

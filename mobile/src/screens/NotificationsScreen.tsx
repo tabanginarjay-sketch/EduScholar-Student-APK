@@ -18,6 +18,7 @@ import {
 import { useRealtime } from '../context/RealtimeContext';
 import type { AppNotification } from '../types';
 import { formatShortDate } from '../utils/sixStage';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   SubScreenHeader,
   MobileCard,
@@ -56,7 +57,7 @@ export const NotificationsScreen: React.FC = () => {
       }));
       setItems(normalized);
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Could not load notifications.');
+      setError(toFriendlyErrorMessage(err, "We're temporarily unable to load your notifications."));
     } finally {
       setLoading(false);
     }
@@ -161,11 +162,10 @@ export const NotificationsScreen: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`min-h-[38px] px-4 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                filter === tab.id
-                  ? 'bg-primary text-white shadow-xs'
-                  : 'bg-surface border border-border text-muted'
-              }`}
+              className={`min-h-[38px] px-4 rounded-full text-xs font-bold transition-colors cursor-pointer ${filter === tab.id
+                ? 'bg-primary text-white shadow-xs'
+                : 'bg-surface border border-border text-muted'
+                }`}
             >
               {tab.label}
             </button>
@@ -190,9 +190,8 @@ export const NotificationsScreen: React.FC = () => {
                 <MobileCard
                   key={item.id}
                   onClick={() => handleOpenItem(item)}
-                  className={`p-3.5 flex items-start gap-3 ${
-                    !item.read ? 'border-primary/40 bg-blue-50/35 dark:bg-blue-950/20' : ''
-                  }`}
+                  className={`p-3.5 flex items-start gap-3 ${!item.read ? 'border-primary/40 bg-blue-50/35 dark:bg-blue-950/20' : ''
+                    }`}
                 >
                   <div
                     className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${style.cls}`}

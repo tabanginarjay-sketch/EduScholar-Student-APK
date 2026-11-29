@@ -25,6 +25,7 @@ import {
 import type { VaultDocument } from '../types';
 import { formatShortDate } from '../utils/sixStage';
 import { compressImageToDataUrl } from '../utils/imageCompress';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   MobileCard,
   StatusPill,
@@ -109,7 +110,12 @@ export const VaultScreen: React.FC = () => {
       ]);
 
       if (docsRes.status === 'rejected' && appsRes.status === 'rejected') {
-        setError('Unable to reach Document Vault. Check your server connection.');
+        setError(
+          toFriendlyErrorMessage(
+            docsRes.reason,
+            "We're temporarily unable to load your Document Vault. Please try again."
+          )
+        );
         setLoading(false);
         return;
       }
@@ -252,7 +258,12 @@ export const VaultScreen: React.FC = () => {
       setDocName('');
       await load();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Upload failed. Check file size or server.');
+      toast.error(
+        toFriendlyErrorMessage(
+          err,
+          'Could not upload your document right now. Please check your connection and try again.'
+        )
+      );
     } finally {
       setUploading(false);
     }
@@ -270,7 +281,7 @@ export const VaultScreen: React.FC = () => {
       setPreview(null);
       await load();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Could not remove document.');
+      toast.error(toFriendlyErrorMessage(err, 'Could not remove this document right now.'));
     } finally {
       setDeleting(false);
     }

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { MobileButton, SubScreenHeader } from '../components/MobilePrimitives';
 
 export const RegisterScreen: React.FC = () => {
@@ -58,7 +59,7 @@ export const RegisterScreen: React.FC = () => {
         toast.success('Account created! Check your email to verify.');
       }
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Registration failed. Please try again.');
+      setError(toFriendlyErrorMessage(err, 'Could not complete registration. Please try again.'));
     } finally {
       setLoading(false);
     }

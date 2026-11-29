@@ -74,7 +74,7 @@ function getFriendlyDeviceName(): string {
   }
   if (/Android/i.test(ua)) return 'Android Browser';
   if (/iPhone|iPad/i.test(ua)) return 'iOS Mobile Browser';
-  return 'EduScholar Preview Device';
+  return 'Trusted Browser Device';
 }
 
 function biometryLabel(type: BiometryType): { label: string; code: string } {
@@ -122,7 +122,7 @@ export async function checkBiometricCapability(): Promise<BiometricCapability> {
   return {
     available: true,
     isNative: false,
-    label: 'Trusted Device Key (Web Preview)',
+    label: 'Trusted Device Security',
     biometryType: 'device_passkey',
     supportsFallback: true,
   };
