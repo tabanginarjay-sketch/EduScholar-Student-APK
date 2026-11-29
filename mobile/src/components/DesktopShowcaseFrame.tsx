@@ -169,8 +169,8 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
           {/* Subtle Official Seal Footer */}
           <div className="flex items-center gap-2.5 text-[11px] text-slate-400 px-1">
             <img
-              src="/qc_seal.webp"
-              alt="Quezon City"
+              src="/logo-system.webp"
+              alt="GovServe"
               className="h-6 w-6 rounded-full bg-white p-0.5 object-contain"
             />
             <span>Quezon City Youth Development Office • Official GovServe Student Portal</span>

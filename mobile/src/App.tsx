@@ -31,21 +31,16 @@ import { ScholarshipHistoryScreen } from './screens/ScholarshipHistoryScreen';
 
 const BootSplash: React.FC = () => (
   <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
-    <div className="flex items-center gap-2 bg-white/12 p-3 rounded-3xl border border-white/20">
+    <div className="p-2.5 rounded-3xl bg-white/12 border border-white/22 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.4)]">
       <img
         src="/logo-system.webp"
         alt="GovServe"
-        className="h-12 w-12 rounded-full bg-white object-contain p-0.5"
-      />
-      <img
-        src="/qc_seal.webp"
-        alt="Quezon City"
-        className="h-12 w-12 rounded-full bg-white object-contain p-0.5"
+        className="h-14 w-14 rounded-full bg-white object-contain p-0.5"
       />
     </div>
     <div>
       <p className="font-heading font-extrabold text-xl tracking-tight">EduScholar</p>
-      <p className="text-xs text-blue-200/85 mt-0.5">Quezon City GovServe Student App</p>
+      <p className="text-xs text-blue-200/85 mt-0.5">GovServe • Quezon City Student App</p>
     </div>
     <Loader2 className="h-5 w-5 text-amber-300 animate-spin mt-2" />
   </div>

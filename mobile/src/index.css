@@ -19,25 +19,25 @@
 }
 
 :root {
-  --bg-app: #F3F6FB;
+  --bg-app: #F2F6FC;
   --bg-surface: #FFFFFF;
-  --bg-surface-2: #EEF3FA;
-  --text-primary: #0B162C;
-  --text-muted: #5C6B84;
-  --border-subtle: #E3EAF4;
-  --shadow-card: 0 2px 12px -2px rgba(11, 27, 56, 0.06), 0 1px 3px rgba(11, 27, 56, 0.04);
-  --shadow-elevated: 0 12px 32px -8px rgba(11, 27, 56, 0.16), 0 4px 12px -4px rgba(11, 27, 56, 0.08);
+  --bg-surface-2: #ECF2FA;
+  --text-primary: #0A162E;
+  --text-muted: #566782;
+  --border-subtle: #DFE8F4;
+  --shadow-card: 0 2px 10px -2px rgba(10, 22, 46, 0.055), 0 1px 2px rgba(10, 22, 46, 0.035);
+  --shadow-elevated: 0 14px 34px -10px rgba(10, 22, 46, 0.16), 0 4px 12px -4px rgba(10, 22, 46, 0.07);
 }
 
 .dark {
   --bg-app: #070E1D;
-  --bg-surface: #0F1A2E;
-  --bg-surface-2: #16233C;
+  --bg-surface: #0F1B31;
+  --bg-surface-2: #162540;
   --text-primary: #F8FAFC;
-  --text-muted: #93A4BE;
-  --border-subtle: #1D2E4C;
-  --shadow-card: 0 2px 12px -2px rgba(0, 0, 0, 0.35);
-  --shadow-elevated: 0 16px 36px -8px rgba(0, 0, 0, 0.55);
+  --text-muted: #94A6C2;
+  --border-subtle: #1D3050;
+  --shadow-card: 0 2px 12px -2px rgba(0, 0, 0, 0.36);
+  --shadow-elevated: 0 18px 38px -10px rgba(0, 0, 0, 0.58);
 }
 
 /* Accessibility: High Contrast Mode (WCAG AAA enhanced surfaces & borders) */
@@ -101,18 +101,64 @@
 /* Signature GovServe Navy Ambient Hero Surface */
 .hero-navy-mesh {
   background:
-    radial-gradient(120% 90% at 92% 8%, rgba(56, 189, 248, 0.24) 0%, transparent 52%),
-    radial-gradient(80% 70% at 10% 95%, rgba(245, 158, 11, 0.16) 0%, transparent 55%),
-    linear-gradient(145deg, #09162F 0%, #0F254E 52%, #1A43A8 100%);
+    radial-gradient(115% 88% at 92% 8%, rgba(59, 130, 246, 0.24) 0%, transparent 52%),
+    radial-gradient(78% 68% at 8% 96%, rgba(245, 158, 11, 0.14) 0%, transparent 54%),
+    linear-gradient(148deg, #08142C 0%, #0E234B 52%, #1A42A6 100%);
 }
 
-/* Premium Card Elevation */
+/* Very subtle GPU-composited hero ambient light movement (low contrast so text stays crisp) */
+@keyframes heroAmbientDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(-14px, 8px, 0) scale(1.06);
+    opacity: 0.62;
+  }
+}
+
+.hero-ambient-glow {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(96, 165, 250, 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 18% 82%, rgba(251, 191, 36, 0.12) 0%, transparent 44%);
+  will-change: transform, opacity;
+  animation: heroAmbientDrift 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ambient-glow {
+    animation: none !important;
+    opacity: 0.45 !important;
+  }
+}
+
+:root[data-motion="reduced"] .hero-ambient-glow {
+  animation: none !important;
+  opacity: 0.45 !important;
+}
+
+/* Premium Card Elevation & Tactile Hover/Press Feedback */
 .card-elevated {
   box-shadow: var(--shadow-card);
 }
 
 .card-floating {
   box-shadow: var(--shadow-elevated);
+}
+
+.card-interactive {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
+}
+
+.card-interactive:hover {
+  box-shadow: var(--shadow-elevated);
+}
+
+.card-interactive:active {
+  transform: scale(0.985);
 }
 
 /* Native Safe Area Insets */

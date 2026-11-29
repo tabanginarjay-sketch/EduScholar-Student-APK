@@ -99,6 +99,19 @@ export const MobileCard: React.FC<{
   onClick?: () => void;
 }> = ({ children, className = '', onClick }) => (
   <div
+    role={onClick ? 'button' : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onKeyDown={
+      onClick
+        ? (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              tapHaptic();
+              onClick();
+            }
+          }
+        : undefined
+    }
     onClick={
       onClick
         ? () => {
@@ -107,8 +120,10 @@ export const MobileCard: React.FC<{
           }
         : undefined
     }
-    className={`rounded-2xl bg-surface border border-border/80 card-elevated transition-all duration-150 ${
-      onClick ? 'active:scale-[0.98] cursor-pointer' : ''
+    className={`rounded-2xl bg-surface border border-border/80 card-elevated ${
+      onClick
+        ? 'card-interactive hover:border-primary/30 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
+        : ''
     } ${className}`}
   >
     {children}

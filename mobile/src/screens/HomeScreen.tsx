@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Megaphone,
   ChevronRight,
@@ -13,6 +13,7 @@ import {
   ArrowUpRight,
   Sparkles,
   CheckCircle2,
+  Check,
   Sun,
   Moon,
   QrCode,
@@ -21,6 +22,8 @@ import {
   ClipboardCheck,
   Accessibility,
   ShieldCheck,
+  Award,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
@@ -39,8 +42,8 @@ import type {
   ScholarRegistryRecord,
 } from '../types';
 import {
+  OFFICIAL_SIX_STAGES,
   resolveSixStageStatus,
-  formatCurrency,
   formatShortDate,
   getInitials,
   daysUntil,
@@ -58,7 +61,11 @@ import {
   PullToRefresh,
   StaggerList,
   StaggerItem,
+  AnimatedProgressBar,
+  AnimatedCurrency,
+  NotificationBellButton,
   EASE_SMOOTH,
+  SPRING_GENTLE,
 } from '../components/MotionPrimitives';
 
 const CORE_DOC_SLOTS = [
@@ -84,14 +91,14 @@ const CORE_DOC_SLOTS = [
   },
 ];
 
-const SHORT_STAGES = [
-  'Submitted',
-  'Ack',
-  'Routing',
+const COMPACT_STAGE_LABELS = [
+  'Applied',
+  'Docs',
   'School',
-  'Verdict',
+  'Review',
   'Award',
-];
+  'Payout',
+] as const;
 
 interface ActionItem {
   id: string;
@@ -108,6 +115,7 @@ export const HomeScreen: React.FC = () => {
   const { user } = useAuth();
   const { subscribe, isConnected, unreadCount } = useRealtime();
   const { theme, toggleTheme } = useTheme();
+  const prefersReduced = useReducedMotion();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
@@ -169,22 +177,37 @@ export const HomeScreen: React.FC = () => {
   }, [subscribe, loadData]);
 
   const activeApp = applications[0] || null;
-  const resolved = activeApp ? resolveSixStageStatus(activeApp) : null;
+  const resolved = useMemo(
+    () => (activeApp ? resolveSixStageStatus(activeApp) : null),
+    [activeApp]
+  );
   const latestAnn = announcements[0] || null;
 
-  // Build prioritized, non-cluttered My Action Center strictly from real backend data
+  // Build prioritized, uncluttered My Action Center strictly from real backend data
   const actionItems = useMemo<ActionItem[]>(() => {
     const items: ActionItem[] = [];
 
+    // Respect resubmission replacements so corrected docs don't trigger stale urgent alerts
+    const supersededIds = new Set<string>();
+    rawDocs.forEach((d) => {
+      if (d.resubmission_of_id) supersededIds.add(String(d.resubmission_of_id));
+    });
+
     // 1. Rejected documents needing immediate correction
-    const rejectedDocs = rawDocs.filter((d) => String(d.status || '').toLowerCase() === 'rejected');
+    const rejectedDocs = rawDocs.filter(
+      (d) =>
+        String(d.status || '').toLowerCase() === 'rejected' &&
+        !supersededIds.has(String(d.id))
+    );
     if (rejectedDocs.length > 0) {
       items.push({
         id: 'rejected-docs',
         priority: 'urgent',
         badge: 'Action Required',
         title: `Correct ${rejectedDocs.length} Rejected Document${rejectedDocs.length > 1 ? 's' : ''}`,
-        description: `Replace ${rejectedDocs[0]?.name || 'your flagged document'} within the 5-day QCYDO revision window.`,
+        description:
+          rejectedDocs[0]?.reviewer_feedback ||
+          `Replace ${rejectedDocs[0]?.name || 'your flagged document'} within the 5-day QCYDO revision window.`,
         ctaLabel: 'Fix Now',
         to: '/vault',
         icon: FileWarning,
@@ -222,7 +245,7 @@ export const HomeScreen: React.FC = () => {
             : `Upload ${missingSlots.length} Missing Requirements`,
         description:
           missingSlots.length === 1
-            ? 'Complete your core Document Vault requirements to avoid verification delays.'
+            ? 'Complete your core Document Vault requirements to keep screening on track.'
             : `Missing: ${missingSlots.map((s) => s.label).slice(0, 2).join(', ')}${missingSlots.length > 2 ? '…' : ''}`,
         ctaLabel: 'Open Vault',
         to: '/vault',
@@ -276,7 +299,7 @@ export const HomeScreen: React.FC = () => {
         badge: `${unreadCount} Unread`,
         title: 'Review Official QCYDO Updates',
         description: 'You have unread verification updates or notices in your inbox.',
-        ctaLabel: 'Open Inbox',
+        ctaLabel: 'Inbox',
         to: '/notifications',
         icon: Bell,
       });
@@ -297,25 +320,37 @@ export const HomeScreen: React.FC = () => {
       : user?.gpa != null
       ? Number(user.gpa)
       : null;
+  const studentIdNumber = scholarRecord?.student_id || user?.student_id || null;
+  const grantAmount = activeApp?.amount || scholarRecord?.grant_amount || null;
+  const progressPercent = resolved
+    ? Math.round((resolved.completedStages / 6) * 100)
+    : 0;
+  const currentStageMeta = resolved
+    ? OFFICIAL_SIX_STAGES[Math.max(0, Math.min(5, resolved.currentStage - 1))]
+    : null;
 
   return (
     <PullToRefresh onRefresh={() => loadData(true)}>
       <div className="flex flex-col flex-1">
-        {/* Seamless Curved GovServe Navy Hero with Preserved Campus Backdrop */}
+        {/* Premium Curved GovServe Navy Hero with Subtle Ambient Glow */}
         <div className="hero-navy-mesh text-white px-4 pt-3 pb-16 safe-top rounded-b-[32px] shadow-md relative overflow-hidden">
           <img
             src="/media/hero-campus.jpg"
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover opacity-22 mix-blend-luminosity pointer-events-none scale-105"
+            className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity pointer-events-none scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#09162F]/82 via-[#0F254E]/78 to-[#173D95]/92 pointer-events-none" />
+          <div
+            aria-hidden="true"
+            className="hero-ambient-glow absolute -inset-6 pointer-events-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#08142C]/84 via-[#0E234B]/78 to-[#173D95]/92 pointer-events-none" />
 
           <div className="relative z-10">
-            {/* Top Brand + Controls Row */}
+            {/* Top GovServe Brand + Controls Row (GovServe logo ONLY) */}
             <div className="flex items-center justify-between gap-2 pb-4">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(0,0,0,0.28)] ring-1 ring-amber-300/40">
                   <img
                     src="/logo-system.webp"
                     alt="GovServe"
@@ -324,22 +359,22 @@ export const HomeScreen: React.FC = () => {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-heading font-extrabold text-[15px] leading-none">
+                    <span className="font-heading font-extrabold text-[15px] leading-none tracking-tight whitespace-nowrap">
                       EduScholar
                     </span>
-                    <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-200 text-[9px] font-extrabold uppercase tracking-wider">
-                      QC
+                    <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/30 text-amber-200 text-[8.5px] font-extrabold uppercase tracking-wider shrink-0">
+                      Student
                     </span>
                   </div>
                   <p className="text-[10px] text-blue-200/85 font-medium mt-0.5 truncate">
-                    Quezon City GovServe
+                    GovServe • Quezon City QCYDO
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 min-[380px]:gap-1.5 shrink-0">
                 <motion.button
-                  whileTap={{ scale: 0.9 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
                   type="button"
                   data-compact-touch="true"
                   aria-label="Toggle dark mode"
@@ -347,17 +382,17 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     toggleTheme();
                   }}
-                  className="h-9 w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
+                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 hover:bg-white/20 active:bg-white/25 inline-flex items-center justify-center transition-colors cursor-pointer"
                 >
                   {theme === 'dark' ? (
-                    <Sun className="h-4 w-4 text-amber-300" />
+                    <Sun className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-amber-300" />
                   ) : (
-                    <Moon className="h-4 w-4 text-white" />
+                    <Moon className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-white" />
                   )}
                 </motion.button>
 
                 <motion.button
-                  whileTap={{ scale: 0.9 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
                   type="button"
                   data-compact-touch="true"
                   aria-label="Refresh home"
@@ -365,32 +400,19 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     void loadData(true);
                   }}
-                  className="h-9 w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
+                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 hover:bg-white/20 active:bg-white/25 inline-flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <RefreshCw className={`h-4 w-4 text-white ${refreshing ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-white ${refreshing ? 'animate-spin' : ''}`} />
                 </motion.button>
 
-                <motion.button
-                  whileTap={{ scale: 0.9 }}
-                  type="button"
-                  data-compact-touch="true"
-                  aria-label="Notifications"
-                  onClick={() => {
-                    tapHaptic();
-                    navigate('/notifications');
-                  }}
-                  className="relative h-9 w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
-                >
-                  <Bell className="h-4 w-4 text-white" />
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 ring-2 ring-[#0E244D] text-white text-[9px] font-extrabold flex items-center justify-center">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                </motion.button>
+                <NotificationBellButton
+                  unreadCount={unreadCount}
+                  onClick={() => navigate('/notifications')}
+                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9"
+                />
 
                 <motion.button
-                  whileTap={{ scale: 0.9 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
                   type="button"
                   data-compact-touch="true"
                   aria-label="Student Profile"
@@ -398,7 +420,7 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     navigate('/profile');
                   }}
-                  className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 ring-2 ring-white/40 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer"
+                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 ring-2 ring-white/40 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
                 >
                   {user?.avatar ? (
                     <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
@@ -409,200 +431,285 @@ export const HomeScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Greeting & Verified Scholar Status */}
-            <div className="flex items-end justify-between gap-3 pt-1">
+            {/* Personalized Greeting (Fade + Slide Up Entrance) */}
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.32, ease: EASE_SMOOTH }}
+              className="flex items-end justify-between gap-3 pt-1"
+            >
               <div className="min-w-0">
                 <p className="text-xs font-medium text-blue-200/90">{greeting},</p>
-                <h1 className="font-heading font-extrabold text-[23px] leading-tight tracking-tight truncate">
+                <h1 className="font-heading font-extrabold text-[24px] leading-tight tracking-tight truncate">
                   {firstName}
                 </h1>
+                {(studentIdNumber || user?.barangay) && (
+                  <p className="text-[11px] text-blue-100/80 font-medium mt-0.5 truncate">
+                    {studentIdNumber ? `ID ${studentIdNumber}` : ''}
+                    {studentIdNumber && user?.barangay ? ' • ' : ''}
+                    {user?.barangay ? `Brgy. ${user.barangay}` : ''}
+                  </p>
+                )}
               </div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/14 backdrop-blur-md border border-white/20 text-[10px] font-bold text-blue-50 shrink-0">
+
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/14 backdrop-blur-md border border-white/22 text-[11px] font-bold text-blue-50 shrink-0 shadow-xs">
                 {scholarRecord?.is_verified_scholar ? (
                   <>
-                    <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
-                    <span>QC Scholar</span>
+                    <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                    <span>Verified Scholar</span>
                   </>
                 ) : (
                   <>
                     <span
                       className={`h-2 w-2 rounded-full ${
-                        isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'
+                        isConnected ? 'bg-emerald-400' : 'bg-amber-300'
                       }`}
                     />
                     <span>{isConnected ? 'Live Sync' : 'Synced'}</span>
                   </>
                 )}
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
 
         {/* Main Scrollable Dashboard Content */}
-        <div className="relative z-10 px-4 -mt-11 space-y-5 pb-3">
+        <div className="relative z-10 px-4 -mt-11 space-y-5 pb-4">
           {loading ? (
             <MobileLoading label="Loading your scholar dashboard..." cards={3} />
           ) : (
-            <StaggerList className="space-y-5">
-              {/* 1. SCHOLARSHIP STATUS & VISUAL 6-STAGE APPLICATION TIMELINE */}
-              <StaggerItem>
+            <>
+              {/* 1. CURRENT SCHOLARSHIP STATUS HERO CARD (Fade + Slide Up) */}
+              <motion.section
+                aria-label="Current Scholarship Status"
+                initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.34, delay: 0.04, ease: EASE_SMOOTH }}
+              >
                 {activeApp && resolved ? (
                   <motion.div
-                    whileTap={{ scale: 0.985 }}
+                    whileTap={prefersReduced ? undefined : { scale: 0.988 }}
+                    transition={SPRING_GENTLE}
                     onClick={() => {
                       tapHaptic();
                       navigate('/tracker');
                     }}
                     role="button"
                     tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && navigate('/tracker')}
-                    className="rounded-[24px] bg-surface border border-border/80 card-floating p-4 space-y-3.5 cursor-pointer"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate('/tracker');
+                      }
+                    }}
+                    className="rounded-[26px] bg-surface border border-border/90 card-floating overflow-hidden cursor-pointer transition-shadow hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
-                          Current Scholarship Status
-                        </p>
-                        <h2 className="font-heading font-extrabold text-[16px] text-foreground leading-snug mt-0.5">
-                          {activeApp.program_name ||
-                            activeApp.scholarshipTitle ||
-                            activeApp.title ||
-                            scholarRecord?.program_name ||
-                            'Quezon City Scholarship'}
-                        </h2>
-                        {activeApp.application_code && (
-                          <p className="text-[11px] font-mono text-muted mt-0.5">
-                            {activeApp.application_code}
-                          </p>
-                        )}
-                      </div>
-                      <StatusPill label={resolved.label} tone={resolved.tone} dot />
-                    </div>
+                    {/* Restrained GovTech Royal-to-Gold Top Accent Hairline */}
+                    <div className="h-[3.5px] w-full bg-gradient-to-r from-[#0E234B] via-[#1D4ED8] to-[#F59E0B]" />
 
-                    {/* Visual 6-Stage Milestone Timeline */}
-                    <div className="space-y-2">
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-xs font-bold text-foreground tabular-nums">
-                          Stage {resolved.currentStage} of 6{' '}
-                          <span className="text-muted font-medium">
-                            ({Math.round((resolved.completedStages / 6) * 100)}%)
-                          </span>
-                        </span>
-                        {(activeApp.amount || scholarRecord?.grant_amount) ? (
-                          <span className="font-heading font-extrabold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">
-                            {formatCurrency(activeApp.amount || scholarRecord?.grant_amount)}
-                          </span>
+                    <div className="p-4 space-y-4">
+                      {/* Program Title & Status Pill */}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="min-w-0 flex-1">
+                          <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                            <Award className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                            <span>Current Scholarship Status</span>
+                          </div>
+                          <h2 className="font-heading font-extrabold text-[16.5px] text-foreground leading-snug mt-1">
+                            {activeApp.program_name ||
+                              activeApp.scholarshipTitle ||
+                              activeApp.title ||
+                              scholarRecord?.program_name ||
+                              'Quezon City Scholarship'}
+                          </h2>
+                          {activeApp.application_code && (
+                            <p className="text-[11px] font-mono font-semibold text-muted mt-0.5">
+                              {activeApp.application_code}
+                            </p>
+                          )}
+                        </div>
+                        <StatusPill label={resolved.label} tone={resolved.tone} dot />
+                      </div>
+
+                      {/* Grant Amount Highlight + Stage Summary Row */}
+                      <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-background border border-border/80">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-muted">
+                            Stage {resolved.currentStage} of 6 •{' '}
+                            <span className="font-extrabold text-primary tabular-nums">
+                              {progressPercent}%
+                            </span>
+                          </p>
+                          <p className="font-heading font-extrabold text-[13.5px] text-foreground truncate mt-0.5">
+                            {currentStageMeta?.title || 'In Progress'}
+                          </p>
+                        </div>
+
+                        {grantAmount ? (
+                          <div className="text-right shrink-0 pl-2 border-l border-border/70">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                              Grant Award
+                            </p>
+                            <AnimatedCurrency
+                              amount={grantAmount}
+                              className="font-heading font-extrabold text-[17px] text-emerald-700 dark:text-emerald-400 leading-tight block"
+                            />
+                          </div>
                         ) : null}
                       </div>
 
-                      <div className="grid grid-cols-6 gap-1">
-                        {SHORT_STAGES.map((stageLabel, idx) => {
-                          const step = idx + 1;
-                          const done = step <= resolved.completedStages && !resolved.isRejected;
-                          const current = step === resolved.currentStage;
-                          return (
-                            <div key={stageLabel} className="space-y-1 text-center">
+                      {/* Animated Scholarship Progress Bar & 6-Stage Milestone Nodes */}
+                      <div className="space-y-2.5">
+                        <AnimatedProgressBar
+                          percent={Math.max(8, progressPercent)}
+                          delay={0.12}
+                          className="h-2.5"
+                          colorClass={
+                            resolved.isRejected
+                              ? 'bg-rose-500'
+                              : resolved.needsAction
+                              ? 'bg-amber-500'
+                              : resolved.completedStages >= 5
+                              ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                              : 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]'
+                          }
+                        />
+
+                        <div className="grid grid-cols-6 gap-1">
+                          {OFFICIAL_SIX_STAGES.map((stage) => {
+                            const done =
+                              stage.stage <= resolved.completedStages && !resolved.isRejected;
+                            const current = stage.stage === resolved.currentStage;
+                            const isErr = resolved.isRejected && current;
+                            const isWarn = resolved.needsAction && current;
+
+                            return (
                               <motion.div
-                                initial={{ scaleX: 0 }}
-                                animate={{ scaleX: 1 }}
-                                transition={{ delay: step * 0.04, duration: 0.3, ease: EASE_SMOOTH }}
-                                style={{ originX: 0 }}
-                                className={`h-2 rounded-full ${
-                                  resolved.isRejected && current
-                                    ? 'bg-rose-500'
-                                    : resolved.needsAction && current
-                                    ? 'bg-amber-500'
-                                    : done
-                                    ? 'bg-emerald-500'
-                                    : current
-                                    ? 'bg-primary'
-                                    : 'bg-surface-2'
-                                }`}
-                              />
-                              <p
-                                className={`text-[9px] leading-none truncate ${
-                                  current
-                                    ? 'font-extrabold text-primary'
-                                    : done
-                                    ? 'font-bold text-emerald-600 dark:text-emerald-400'
-                                    : 'font-medium text-muted'
-                                }`}
+                                key={stage.key}
+                                initial={prefersReduced ? false : { opacity: 0, y: 4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{
+                                  delay: prefersReduced ? 0 : 0.1 + stage.stage * 0.035,
+                                  duration: 0.24,
+                                  ease: EASE_SMOOTH,
+                                }}
+                                className="flex flex-col items-center gap-1 text-center"
                               >
-                                {stageLabel}
-                              </p>
-                            </div>
-                          );
-                        })}
+                                <span
+                                  className={`h-5 w-5 rounded-full inline-flex items-center justify-center text-[10px] font-extrabold transition-colors duration-300 ${
+                                    isErr
+                                      ? 'bg-rose-500 text-white ring-2 ring-rose-500/25'
+                                      : isWarn
+                                      ? 'bg-amber-500 text-white ring-2 ring-amber-500/25'
+                                      : done
+                                      ? 'bg-emerald-500 text-white'
+                                      : current
+                                      ? 'bg-primary text-white ring-4 ring-primary/18'
+                                      : 'bg-surface-2 text-muted border border-border'
+                                  }`}
+                                >
+                                  {done ? (
+                                    <Check className="h-3 w-3 stroke-[3]" />
+                                  ) : (
+                                    stage.stage
+                                  )}
+                                </span>
+                                <span
+                                  className={`text-[10px] leading-tight whitespace-nowrap ${
+                                    isErr
+                                      ? 'font-extrabold text-rose-600 dark:text-rose-400'
+                                      : isWarn
+                                      ? 'font-extrabold text-amber-700 dark:text-amber-300'
+                                      : current
+                                      ? 'font-extrabold text-primary'
+                                      : done
+                                      ? 'font-bold text-emerald-700 dark:text-emerald-400'
+                                      : 'font-medium text-muted'
+                                  }`}
+                                >
+                                  {COMPACT_STAGE_LABELS[stage.stage - 1] || stage.shortTitle}
+                                </span>
+                              </motion.div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="p-3 rounded-2xl bg-background border border-border/70 flex items-center justify-between gap-2.5">
-                      <p className="text-xs text-muted leading-snug line-clamp-2 flex-1">
-                        {resolved.nextAction}
-                      </p>
-                      <span className="h-8 w-8 rounded-xl bg-primary/10 text-primary inline-flex items-center justify-center shrink-0">
-                        <ArrowUpRight className="h-4 w-4" />
-                      </span>
-                    </div>
-
-                    {/* Verified Scholar Snapshot Strip */}
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/70">
-                      <div className="min-w-0">
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
-                          GWA
-                        </p>
-                        <p className="font-heading font-extrabold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
-                          {verifiedGwa != null ? verifiedGwa.toFixed(2) : '—'}
-                        </p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
-                          School
-                        </p>
-                        <p className="font-bold text-xs text-foreground truncate mt-0.5">
-                          {verifiedSchool}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        data-compact-touch="true"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          tapHaptic();
-                          navigate('/scholar-id');
-                        }}
-                        className="text-left min-w-0 cursor-pointer"
+                      {/* Application Status Feedback & Tracker Shortcut */}
+                      <div
+                        className={`p-3 rounded-2xl border flex items-center justify-between gap-2.5 ${
+                          resolved.needsAction
+                            ? 'bg-amber-50/75 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60'
+                            : resolved.isRejected
+                            ? 'bg-rose-50/75 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/60'
+                            : 'bg-blue-50/55 dark:bg-blue-950/30 border-blue-200/60 dark:border-blue-900/50'
+                        }`}
                       >
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
-                          Digital ID
+                        <p className="text-xs font-medium text-foreground/90 leading-snug line-clamp-2 flex-1">
+                          {resolved.nextAction}
                         </p>
-                        <p className="font-extrabold text-xs text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 mt-0.5">
-                          <QrCode className="h-3 w-3 shrink-0" />
-                          <span className="truncate">Open Pass →</span>
-                        </p>
-                      </button>
+                        <span className="h-8 w-8 rounded-xl bg-surface border border-border/80 text-primary inline-flex items-center justify-center shrink-0 shadow-xs">
+                          <ArrowUpRight className="h-4 w-4" />
+                        </span>
+                      </div>
+
+                      {/* Verified Scholar Snapshot Strip: GWA, School & Digital Scholar ID Shortcut */}
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 pt-3 border-t border-border/75 items-center">
+                        <div className="shrink-0 pr-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                            GWA
+                          </p>
+                          <p className="font-heading font-extrabold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+                            {verifiedGwa != null ? verifiedGwa.toFixed(2) : '—'}
+                          </p>
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted inline-flex items-center gap-1">
+                            <Building2 className="h-3 w-3 shrink-0" /> School
+                          </p>
+                          <p className="font-bold text-xs text-foreground truncate mt-0.5">
+                            {verifiedSchool}
+                          </p>
+                        </div>
+
+                        <motion.button
+                          whileTap={prefersReduced ? undefined : { scale: 0.94 }}
+                          type="button"
+                          data-compact-touch="true"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            tapHaptic();
+                            navigate('/scholar-id');
+                          }}
+                          className="h-10 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-300/80 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors hover:bg-amber-100/80 dark:hover:bg-amber-950/70"
+                        >
+                          <QrCode className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300 shrink-0" />
+                          <span>Scholar ID</span>
+                        </motion.button>
+                      </div>
                     </div>
                   </motion.div>
                 ) : (
-                  <div className="rounded-[24px] bg-surface border border-border/80 card-floating overflow-hidden">
-                    <div className="h-28 relative">
+                  <div className="rounded-[26px] bg-surface border border-border/80 card-floating overflow-hidden">
+                    <div className="h-32 relative">
                       <img
                         src="/media/program-tertiary.jpg"
-                        alt="QC Scholarships"
+                        alt="Quezon City Scholarships"
                         className="w-full h-full object-cover"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#09162F]/85 via-[#09162F]/25 to-transparent" />
-                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold inline-flex items-center gap-1">
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#08142C]/88 via-[#08142C]/30 to-transparent" />
+                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10.5px] font-extrabold inline-flex items-center gap-1 shadow-xs">
                         <Sparkles className="h-3 w-3" /> AY 2026-2027 Open
                       </span>
                     </div>
                     <div className="p-4 space-y-3 text-center">
                       <div className="space-y-1">
                         <h2 className="font-heading font-extrabold text-base text-foreground">
-                          Ready for Your QC Scholarship?
+                          Ready for Your Scholarship?
                         </h2>
                         <p className="text-xs text-muted leading-relaxed">
-                          Discover Quezon City scholarship tracks matching your GWA and apply right from your phone.
+                          Explore official Quezon City scholarship tracks matching your GWA and apply right from your phone.
                         </p>
                       </div>
                       <MobileButton className="w-full" onClick={() => navigate('/opportunities')}>
@@ -611,88 +718,106 @@ export const HomeScreen: React.FC = () => {
                     </div>
                   </div>
                 )}
-              </StaggerItem>
+              </motion.section>
 
-              {/* 2. MY ACTION CENTER (Prioritized Student Tasks) */}
-              <StaggerItem className="space-y-2.5">
+              {/* 2. MY ACTION CENTER (Short Staggered Entrance) */}
+              <section aria-label="My Action Center" className="space-y-2.5">
                 <SectionHeading
                   title="My Action Center"
                   subtitle={
                     actionItems.length > 0
-                      ? `${actionItems.length} task${actionItems.length > 1 ? 's' : ''} needing your attention`
+                      ? `${actionItems.length} priority item${actionItems.length > 1 ? 's' : ''} for your scholarship`
                       : 'All requirements up to date'
                   }
                 />
 
                 {actionItems.length === 0 ? (
-                  <MobileCard className="p-4 flex items-center gap-3 border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25">
-                    <div className="h-10 w-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                      <ClipboardCheck className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
-                        You&apos;re All Caught Up!
-                      </p>
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300/90 mt-0.5 leading-snug">
-                        No missing core documents or urgent deadlines right now.
-                      </p>
-                    </div>
-                    <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
-                  </MobileCard>
+                  <motion.div
+                    initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, delay: 0.08, ease: EASE_SMOOTH }}
+                  >
+                    <MobileCard className="p-4 flex items-center gap-3 border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25">
+                      <div className="h-10 w-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                        <ClipboardCheck className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-extrabold text-emerald-950 dark:text-emerald-200">
+                          You&apos;re All Caught Up!
+                        </p>
+                        <p className="text-[11.5px] text-emerald-800 dark:text-emerald-300/90 mt-0.5 leading-snug">
+                          No missing core documents or urgent deadlines right now.
+                        </p>
+                      </div>
+                      <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    </MobileCard>
+                  </motion.div>
                 ) : (
-                  <div className="space-y-2">
+                  <StaggerList staggerDelay={0.045} className="space-y-2">
                     {actionItems.map((task) => {
                       const Icon = task.icon;
                       const isUrgent = task.priority === 'urgent';
                       const isHigh = task.priority === 'high';
                       return (
-                        <MobileCard
-                          key={task.id}
-                          onClick={() => navigate(task.to)}
-                          className={`p-3.5 flex items-center gap-3 ${
-                            isUrgent
-                              ? 'border-amber-300/85 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/25'
-                              : ''
-                          }`}
-                        >
-                          <div
-                            className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        <StaggerItem key={task.id}>
+                          <MobileCard
+                            onClick={() => navigate(task.to)}
+                            className={`p-3.5 flex items-center gap-3 relative overflow-hidden ${
                               isUrgent
-                                ? 'bg-amber-500 text-white'
-                                : isHigh
-                                ? 'bg-blue-50 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300'
-                                : 'bg-surface-2 text-foreground'
+                                ? 'border-amber-300/90 dark:border-amber-800/70 bg-amber-50/55 dark:bg-amber-950/25'
+                                : ''
                             }`}
                           >
-                            <Icon className="h-4.5 w-4.5" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <StatusPill
-                                label={task.badge}
-                                tone={isUrgent ? 'warning' : isHigh ? 'info' : 'neutral'}
-                              />
+                            {/* Subtle Left Priority Strip */}
+                            <span
+                              aria-hidden="true"
+                              className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-full ${
+                                isUrgent
+                                  ? 'bg-amber-500'
+                                  : isHigh
+                                  ? 'bg-primary'
+                                  : 'bg-slate-300 dark:bg-slate-600'
+                              }`}
+                            />
+                            <div
+                              className={`h-10 w-10 ml-1 rounded-xl flex items-center justify-center shrink-0 ${
+                                isUrgent
+                                  ? 'bg-amber-500 text-white shadow-xs'
+                                  : isHigh
+                                  ? 'bg-blue-50 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300'
+                                  : 'bg-surface-2 text-foreground'
+                              }`}
+                            >
+                              <Icon className="h-4.5 w-4.5" />
                             </div>
-                            <p className="text-xs font-extrabold text-foreground leading-snug mt-1">
-                              {task.title}
-                            </p>
-                            <p className="text-[11px] text-muted leading-snug line-clamp-2 mt-0.5">
-                              {task.description}
-                            </p>
-                          </div>
-                          <span className="text-[11px] font-extrabold text-primary inline-flex items-center gap-0.5 shrink-0">
-                            {task.ctaLabel}
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          </span>
-                        </MobileCard>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <StatusPill
+                                  label={task.badge}
+                                  tone={isUrgent ? 'warning' : isHigh ? 'info' : 'neutral'}
+                                />
+                              </div>
+                              <p className="text-[13px] font-extrabold text-foreground leading-snug mt-1">
+                                {task.title}
+                              </p>
+                              <p className="text-[11.5px] text-muted leading-snug line-clamp-2 mt-0.5">
+                                {task.description}
+                              </p>
+                            </div>
+                            <span className="text-[11.5px] font-extrabold text-primary inline-flex items-center gap-0.5 shrink-0">
+                              {task.ctaLabel}
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </span>
+                          </MobileCard>
+                        </StaggerItem>
                       );
                     })}
-                  </div>
+                  </StaggerList>
                 )}
-              </StaggerItem>
+              </section>
 
-              {/* 3. CLEAN QUICK ACTIONS (Zero Excessive Statistics) */}
-              <StaggerItem className="grid grid-cols-4 gap-2">
+              {/* 3. QUICK SHORTCUTS (4 Clean GovTech Tiles) */}
+              <StaggerList staggerDelay={0.035} className="grid grid-cols-4 gap-2">
                 {[
                   {
                     label: 'Programs',
@@ -704,7 +829,7 @@ export const HomeScreen: React.FC = () => {
                     label: 'Calendar',
                     icon: Calendar,
                     to: '/schedule',
-                    cls: 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300',
+                    cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
                   },
                   {
                     label: 'Notices',
@@ -721,25 +846,28 @@ export const HomeScreen: React.FC = () => {
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
-                    <MobileCard
-                      key={item.label}
-                      onClick={() => navigate(item.to)}
-                      className="py-3 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center"
-                    >
-                      <div className={`h-10 w-10 rounded-2xl flex items-center justify-center ${item.cls}`}>
-                        <Icon className="h-4.5 w-4.5" />
-                      </div>
-                      <span className="text-[11px] font-bold text-foreground leading-none">
-                        {item.label}
-                      </span>
-                    </MobileCard>
+                    <StaggerItem key={item.label}>
+                      <MobileCard
+                        onClick={() => navigate(item.to)}
+                        className="py-3 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center"
+                      >
+                        <div
+                          className={`h-10 w-10 rounded-2xl flex items-center justify-center ${item.cls}`}
+                        >
+                          <Icon className="h-4.5 w-4.5" />
+                        </div>
+                        <span className="text-[11.5px] font-bold text-foreground leading-none">
+                          {item.label}
+                        </span>
+                      </MobileCard>
+                    </StaggerItem>
                   );
                 })}
-              </StaggerItem>
+              </StaggerList>
 
               {/* 4. OFFICIAL ANNOUNCEMENTS */}
               {latestAnn && (
-                <StaggerItem className="space-y-2.5">
+                <section aria-label="Official Announcements" className="space-y-2.5">
                   <SectionHeading
                     title="Official Announcements"
                     actionLabel="View All"
@@ -747,35 +875,35 @@ export const HomeScreen: React.FC = () => {
                   />
                   <MobileCard
                     onClick={() => setOpenAnnouncement(latestAnn)}
-                    className="p-3.5 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 dark:from-blue-950/40 dark:to-indigo-950/25 border-blue-200/70 dark:border-blue-900/60 flex items-center gap-3"
+                    className="p-3.5 bg-gradient-to-r from-blue-50/75 to-surface dark:from-blue-950/35 dark:to-surface border-blue-200/75 dark:border-blue-900/60 flex items-center gap-3"
                   >
                     <div className="h-10 w-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
                       <Megaphone className="h-4.5 w-4.5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                        <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-primary">
                           {latestAnn.sent_by || 'QCYDO'}
                         </span>
-                        <span className="text-[10px] text-muted">
+                        <span className="text-[10.5px] text-muted">
                           • {formatShortDate(latestAnn.created_at)}
                         </span>
                       </div>
-                      <p className="text-xs font-extrabold text-foreground truncate mt-0.5">
+                      <p className="text-[13px] font-extrabold text-foreground truncate mt-0.5">
                         {latestAnn.title}
                       </p>
-                      <p className="text-[11px] text-muted line-clamp-1 mt-0.5">
+                      <p className="text-[11.5px] text-muted line-clamp-1 mt-0.5">
                         {latestAnn.message}
                       </p>
                     </div>
                     <ChevronRight className="h-4 w-4 text-primary shrink-0" />
                   </MobileCard>
-                </StaggerItem>
+                </section>
               )}
 
               {/* 5. SMART UPCOMING DEADLINES */}
               {deadlines.length > 0 && (
-                <StaggerItem className="space-y-2.5">
+                <section aria-label="Upcoming Deadlines" className="space-y-2.5">
                   <SectionHeading
                     title="Upcoming Deadlines"
                     actionLabel="Smart Calendar"
@@ -790,8 +918,8 @@ export const HomeScreen: React.FC = () => {
                           onClick={() => navigate('/schedule')}
                           className="p-3.5 flex items-center gap-3"
                         >
-                          <div className="h-11 w-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex flex-col items-center justify-center shrink-0 leading-none">
-                            <span className="text-[9px] font-extrabold uppercase">
+                          <div className="h-11 w-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex flex-col items-center justify-center shrink-0 leading-none border border-blue-100/80 dark:border-blue-900/50">
+                            <span className="text-[10px] font-extrabold uppercase">
                               {new Date(ev.date).toLocaleDateString('en-US', { month: 'short' })}
                             </span>
                             <span className="font-heading font-extrabold text-sm mt-0.5 tabular-nums">
@@ -799,10 +927,10 @@ export const HomeScreen: React.FC = () => {
                             </span>
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-extrabold text-foreground truncate">
+                            <p className="text-[13px] font-extrabold text-foreground truncate">
                               {ev.title}
                             </p>
-                            <p className="text-[11px] text-muted mt-0.5">
+                            <p className="text-[11.5px] text-muted mt-0.5">
                               {ev.category}
                               {ev.time ? ` • ${ev.time}` : ''}
                             </p>
@@ -817,9 +945,18 @@ export const HomeScreen: React.FC = () => {
                       );
                     })}
                   </div>
-                </StaggerItem>
+                </section>
               )}
-            </StaggerList>
+
+              {/* Official Legal & Data Privacy Notice (Preserved) */}
+              <footer className="pt-1 pb-2 text-center">
+                <p className="text-[11px] text-muted leading-relaxed">
+                  Official Quezon City Youth Development Office • GovServe Student Portal
+                  <br />
+                  Protected under RA 10173 (Data Privacy Act of 2012)
+                </p>
+              </footer>
+            </>
           )}
         </div>
 

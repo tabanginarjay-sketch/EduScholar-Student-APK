@@ -437,9 +437,8 @@ export const SettingsScreen: React.FC = () => {
         {/* Official Resources & App Identity */}
         <MobileCard className="p-4 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1 bg-surface-2 p-1.5 rounded-xl shrink-0">
-              <img src="/logo-system.webp" alt="GovServe" className="h-8 w-8 object-contain" />
-              <img src="/qc_seal.webp" alt="Quezon City" className="h-8 w-8 object-contain" />
+            <div className="flex items-center justify-center bg-surface-2 p-1.5 rounded-xl shrink-0">
+              <img src="/logo-system.webp" alt="GovServe" className="h-9 w-9 object-contain rounded-full" />
             </div>
             <div className="min-w-0">
               <p className="font-heading font-extrabold text-sm text-foreground">

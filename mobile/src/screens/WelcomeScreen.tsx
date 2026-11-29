@@ -80,16 +80,11 @@ export const WelcomeScreen: React.FC = () => {
       {/* Top Bar */}
       <div className="flex items-center justify-between z-10">
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/12 border border-white/18 backdrop-blur-sm">
+          <div className="flex items-center justify-center p-1 rounded-full bg-white/14 border border-white/22 backdrop-blur-sm">
             <img
               src="/logo-system.webp"
               alt="GovServe"
-              className="h-6 w-6 rounded-full bg-white object-contain p-0.5"
-            />
-            <img
-              src="/qc_seal.webp"
-              alt="Quezon City"
-              className="h-6 w-6 rounded-full bg-white object-contain p-0.5"
+              className="h-7 w-7 rounded-full bg-white object-contain p-0.5"
             />
           </div>
           <span className="font-heading font-extrabold text-sm tracking-tight">EduScholar</span>

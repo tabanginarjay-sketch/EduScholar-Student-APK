@@ -1,13 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { WifiOff, RefreshCw } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { WifiOff, RefreshCw, Bell } from 'lucide-react';
 import { tapHaptic } from '../utils/serverConfig';
 
 export const SPRING_SNAPPY = {
   type: 'spring' as const,
   stiffness: 420,
-  damping: 32,
+  damping: 34,
   mass: 0.8,
+};
+
+export const SPRING_GENTLE = {
+  type: 'spring' as const,
+  stiffness: 340,
+  damping: 32,
+  mass: 0.9,
 };
 
 export const EASE_SMOOTH = [0.22, 1, 0.36, 1] as const;
@@ -15,58 +22,237 @@ export const EASE_SMOOTH = [0.22, 1, 0.36, 1] as const;
 export const StaggerList: React.FC<{
   children: React.ReactNode;
   className?: string;
-}> = ({ children, className = '' }) => (
-  <motion.div
-    initial="hidden"
-    animate="show"
-    variants={{
-      hidden: {},
-      show: {
-        transition: {
-          staggerChildren: 0.045,
+  staggerDelay?: number;
+}> = ({ children, className = '', staggerDelay = 0.045 }) => {
+  const prefersReduced = useReducedMotion();
+  return (
+    <motion.div
+      initial={prefersReduced ? false : 'hidden'}
+      animate="show"
+      variants={{
+        hidden: {},
+        show: {
+          transition: {
+            staggerChildren: prefersReduced ? 0 : staggerDelay,
+          },
         },
-      },
-    }}
-    className={className}
-  >
-    {children}
-  </motion.div>
-);
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
 
 export const StaggerItem: React.FC<{
   children: React.ReactNode;
   className?: string;
-}> = ({ children, className = '' }) => (
-  <motion.div
-    variants={{
-      hidden: { opacity: 0, y: 12 },
-      show: {
-        opacity: 1,
-        y: 0,
-        transition: { duration: 0.28, ease: EASE_SMOOTH },
-      },
-    }}
-    className={className}
-  >
-    {children}
-  </motion.div>
-);
+}> = ({ children, className = '' }) => {
+  const prefersReduced = useReducedMotion();
+  return (
+    <motion.div
+      variants={{
+        hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 },
+        show: {
+          opacity: 1,
+          y: 0,
+          transition: { duration: prefersReduced ? 0 : 0.28, ease: EASE_SMOOTH },
+        },
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
 
 export const AnimatedProgressBar: React.FC<{
   percent: number;
   colorClass?: string;
+  trackClass?: string;
   className?: string;
-}> = ({ percent, colorClass = 'bg-primary', className = '' }) => {
-  const clamped = Math.max(6, Math.min(100, percent));
+  delay?: number;
+}> = ({
+  percent,
+  colorClass = 'bg-primary',
+  trackClass = 'bg-surface-2',
+  className = '',
+  delay = 0.08,
+}) => {
+  const prefersReduced = useReducedMotion();
+  const clamped = Math.max(0, Math.min(100, percent));
   return (
-    <div className={`h-2 w-full rounded-full bg-surface-2 overflow-hidden ${className}`}>
+    <div className={`h-2 w-full rounded-full ${trackClass} overflow-hidden ${className}`}>
       <motion.div
-        initial={{ width: 0 }}
+        initial={prefersReduced ? { width: `${clamped}%` } : { width: '0%' }}
         animate={{ width: `${clamped}%` }}
-        transition={{ duration: 0.7, ease: EASE_SMOOTH }}
+        transition={
+          prefersReduced
+            ? { duration: 0 }
+            : { duration: 0.72, delay, ease: EASE_SMOOTH }
+        }
         className={`h-full rounded-full ${colorClass}`}
       />
     </div>
+  );
+};
+
+/**
+ * Lightweight, reduced-motion-safe count-up display for real PHP scholarship grant figures.
+ * Runs a single smooth cubic ease-out animation without delaying content visibility.
+ */
+export const AnimatedCurrency: React.FC<{
+  amount: number | string | null | undefined;
+  className?: string;
+  durationMs?: number;
+}> = ({ amount, className = '', durationMs = 620 }) => {
+  const prefersReduced = useReducedMotion();
+  const numericTarget = useMemoNumeric(amount);
+  const [displayValue, setDisplayValue] = useState<number>(() =>
+    prefersReduced ? numericTarget : 0
+  );
+  const lastTargetRef = useRef<number>(-1);
+
+  useEffect(() => {
+    if (numericTarget <= 0) {
+      setDisplayValue(0);
+      lastTargetRef.current = 0;
+      return;
+    }
+
+    if (prefersReduced) {
+      setDisplayValue(numericTarget);
+      lastTargetRef.current = numericTarget;
+      return;
+    }
+
+    // Avoid re-running the count-up if the exact same figure was already animated
+    if (lastTargetRef.current === numericTarget) {
+      setDisplayValue(numericTarget);
+      return;
+    }
+
+    const startVal = lastTargetRef.current > 0 ? lastTargetRef.current : 0;
+    lastTargetRef.current = numericTarget;
+    let rafId = 0;
+    const startTime = performance.now();
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      // Cubic ease-out
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(startVal + (numericTarget - startVal) * eased);
+      setDisplayValue(next);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setDisplayValue(numericTarget);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [numericTarget, prefersReduced, durationMs]);
+
+  return (
+    <span className={`tabular-nums ${className}`}>
+      ₱{displayValue.toLocaleString('en-PH', { maximumFractionDigits: 0 })}
+    </span>
+  );
+};
+
+function useMemoNumeric(val: number | string | null | undefined): number {
+  const n = typeof val === 'string' ? parseFloat(val) : Number(val ?? 0);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+const SEEN_UNREAD_SESSION_KEY = 'eduscholar_seen_unread_count';
+
+function getSessionSeenUnread(): number {
+  try {
+    const raw = sessionStorage.getItem(SEEN_UNREAD_SESSION_KEY);
+    const parsed = raw !== null ? parseInt(raw, 10) : -1;
+    return Number.isFinite(parsed) ? parsed : -1;
+  } catch {
+    return -1;
+  }
+}
+
+function setSessionSeenUnread(count: number): void {
+  try {
+    sessionStorage.setItem(SEEN_UNREAD_SESSION_KEY, String(count));
+  } catch {}
+}
+
+/**
+ * Notification bell button that plays a single tasteful chime animation ONLY when
+ * genuinely new unread notifications arrive — never replaying on dashboard reopen.
+ */
+export const NotificationBellButton: React.FC<{
+  unreadCount: number;
+  onClick: () => void;
+  className?: string;
+}> = ({ unreadCount, onClick, className = '' }) => {
+  const prefersReduced = useReducedMotion();
+  const [chimeNonce, setChimeNonce] = useState(0);
+
+  useEffect(() => {
+    const seen = getSessionSeenUnread();
+    if (unreadCount <= 0) {
+      setSessionSeenUnread(0);
+      return;
+    }
+    if (seen === -1) {
+      // First load in this session with unread notices -> gentle one-time chime
+      setSessionSeenUnread(unreadCount);
+      if (!prefersReduced) setChimeNonce((n) => n + 1);
+    } else if (unreadCount > seen) {
+      // Genuine new notification arrived -> tasteful chime
+      setSessionSeenUnread(unreadCount);
+      if (!prefersReduced) setChimeNonce((n) => n + 1);
+    } else if (unreadCount < seen) {
+      // User read notifications -> sync lowered baseline without animating
+      setSessionSeenUnread(unreadCount);
+    }
+  }, [unreadCount, prefersReduced]);
+
+  return (
+    <motion.button
+      whileTap={prefersReduced ? undefined : { scale: 0.92 }}
+      type="button"
+      data-compact-touch="true"
+      aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+      onClick={() => {
+        tapHaptic();
+        onClick();
+      }}
+      className={`relative rounded-full bg-white/12 backdrop-blur-md border border-white/18 hover:bg-white/20 active:bg-white/25 inline-flex items-center justify-center transition-colors cursor-pointer ${className || 'h-9 w-9'}`}
+    >
+      <motion.span
+        key={`bell-${chimeNonce}`}
+        initial={false}
+        animate={
+          chimeNonce > 0 && !prefersReduced
+            ? { rotate: [0, -14, 12, -7, 4, 0] }
+            : { rotate: 0 }
+        }
+        transition={{ duration: 0.52, ease: EASE_SMOOTH }}
+        className="inline-flex items-center justify-center"
+      >
+        <Bell className="h-4 w-4 text-white" />
+      </motion.span>
+      {unreadCount > 0 && (
+        <motion.span
+          key={`badge-${chimeNonce}`}
+          initial={chimeNonce > 0 && !prefersReduced ? { scale: 0.6 } : false}
+          animate={{ scale: 1 }}
+          transition={SPRING_GENTLE}
+          className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 ring-2 ring-[#0C2047] text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums"
+        >
+          {unreadCount > 9 ? '9+' : unreadCount}
+        </motion.span>
+      )}
+    </motion.button>
   );
 };
 

@@ -391,8 +391,7 @@ export const ScholarIdScreen: React.FC = () => {
             </div>
 
             <div className="w-full p-3 rounded-2xl bg-background border border-border text-[11px] text-muted flex items-center justify-center gap-2">
-              <img src="/logo-system.webp" alt="GovServe" className="h-5 w-5 object-contain" />
-              <img src="/qc_seal.webp" alt="QC" className="h-5 w-5 object-contain" />
+              <img src="/logo-system.webp" alt="GovServe" className="h-5 w-5 object-contain rounded-full" />
               <span>Verified via Quezon City GovServe Registry</span>
             </div>
 

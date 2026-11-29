@@ -410,18 +410,13 @@ export const LoginScreen: React.FC = () => {
             </div>
           </div>
 
-          {/* Prominent Official GovServe × Quezon City Brand Lockup */}
+          {/* Prominent Official GovServe Brand Lockup */}
           <div className="flex items-center gap-3.5 pt-0.5">
-            <div className="flex items-center gap-1.5 p-1.5 rounded-[20px] bg-white/[0.14] backdrop-blur-md border border-white/25 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.45)] shrink-0">
+            <div className="p-1.5 rounded-[20px] bg-white/[0.14] backdrop-blur-md border border-white/25 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.45)] shrink-0">
               <img
                 src="/logo-system.webp"
                 alt="GovServe Official Seal"
-                className="h-11 w-11 rounded-full bg-white object-contain p-0.5 shadow-xs"
-              />
-              <img
-                src="/qc_seal.webp"
-                alt="Quezon City Official Seal"
-                className="h-11 w-11 rounded-full bg-white object-contain p-0.5 shadow-xs"
+                className="h-12 w-12 rounded-full bg-white object-contain p-0.5 shadow-xs"
               />
             </div>
 
