@@ -171,11 +171,7 @@ export interface VaultDocument {
   status: 'verified' | 'pending' | 'rejected';
   size: string;
   file_path?: string;
-  file_data?: string;
-  mime_type?: string;
   expiryDate?: string;
-  remarks?: string;
-  source?: 'vault' | 'application';
 }
 
 export interface AppNotification {

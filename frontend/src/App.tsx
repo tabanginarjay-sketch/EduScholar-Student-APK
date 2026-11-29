@@ -11,6 +11,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 
 // Public Phase 6 Pages
 import { LandingPage } from './pages/public/LandingPage';
+import { QCeServicesHomePage } from './pages/public/QCeServicesHomePage';
 import { PublicServicesPortalPage } from './pages/public/PublicServicesPortalPage';
 import { EScholarPage } from './pages/public/EScholarPage';
 import { ScholarEguidePage } from './pages/public/ScholarEguidePage';
@@ -91,7 +92,6 @@ import { RefundPolicyPage } from './pages/public/RefundPolicyPage';
 import { CookiePolicyPage } from './pages/public/CookiePolicyPage';
 import { SchoolVerificationPage } from './pages/public/SchoolVerificationPage';
 import { SessionLockModal } from './components/common/SessionLockModal';
-import { NativeAppBridge, NativeEntryGate } from './components/mobile/NativeAppBridge';
 
 export function App() {
   return (
@@ -100,14 +100,13 @@ export function App() {
         <AuthProvider>
           <WebSocketProvider>
             <BrowserRouter>
-              <NativeAppBridge />
               <SessionLockModal />
               <ResponsiveToaster />
               <CookieConsentBanner />
               <Routes>
           {/* Public Unauthenticated Routes */}
-          <Route path="/" element={<NativeEntryGate />} />
-          <Route path="/home" element={<NativeEntryGate />} />
+          <Route path="/" element={<QCeServicesHomePage />} />
+          <Route path="/home" element={<QCeServicesHomePage />} />
           <Route path="/education-scholarship" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
           <Route path="/scholar-eguide" element={<ScholarEguidePage />} />

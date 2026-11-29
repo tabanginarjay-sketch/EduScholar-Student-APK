@@ -14,19 +14,9 @@ import {
   KeyRound,
   AlertCircle,
   Sparkles,
-  Sun,
-  Moon,
-  Server,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
-import {
-  isNativeMobileApp,
-  getSavedNativeApiOrigin,
-  setSavedNativeApiOrigin,
-  resolveApiBaseUrl,
-} from '../../utils/nativeMobile';
 import * as authApi from '../../api/auth';
 import { AuthBrandPanel } from '../../components/shared/AuthBrandPanel';
 import { Button } from '../../components/ui/Button';
@@ -101,13 +91,7 @@ export function LoginPage({ defaultView }: LoginPageProps = {}) {
   });
 
   const { loginRequest, verifyOtp, resendOtp, updateLegacyPassword, resetPassword, login } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const isNativeApp = isNativeMobileApp();
-  const [showServerPanel, setShowServerPanel] = useState(false);
-  const [serverOriginInput, setServerOriginInput] = useState(
-    () => getSavedNativeApiOrigin() || resolveApiBaseUrl().replace(/\/api$/i, '')
-  );
 
   // Active Lockout countdown timer
   useEffect(() => {
@@ -205,10 +189,6 @@ export function LoginPage({ defaultView }: LoginPageProps = {}) {
   };
 
   const navigateAfterLogin = (roleToUse: UserRole) => {
-    if (isNativeApp) {
-      navigate('/dashboard', { replace: true });
-      return;
-    }
     if (redirectParam && redirectParam !== '/login' && redirectParam !== '/') {
       navigate(redirectParam, { replace: true });
     } else if (roleToUse === 'student') {
@@ -533,94 +513,25 @@ export function LoginPage({ defaultView }: LoginPageProps = {}) {
   };
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground font-sans relative transition-colors duration-200">
+    <div className="flex min-h-screen bg-slate-50 font-sans relative">
       <AuthBrandPanel />
-
+      
       {/* Right Side Container */}
-      <div className="flex w-full flex-col items-center justify-center p-4 sm:p-6 md:w-1/2 lg:w-[54%] md:p-10">
-        {/* Top Back to Home Navigation & Theme Toggle */}
-        <div className="w-full max-w-md mb-4 flex items-center justify-between gap-2">
-          {isNativeApp ? (
-            <button
-              type="button"
-              onClick={() => setShowServerPanel((v) => !v)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card text-foreground hover:text-primary text-xs font-semibold border border-border transition-colors cursor-pointer"
-            >
-              <Server className="h-3.5 w-3.5 text-primary" />
-              <span>Backend Server</span>
-            </button>
-          ) : (
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card text-foreground hover:text-primary text-xs font-semibold border border-border transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Back to Home</span>
-            </Link>
-          )}
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+      <div className="flex w-full flex-col items-center justify-center p-4 sm:p-6 md:w-1/2 md:p-10">
+        
+        {/* Top Back to Home Navigation */}
+        <div className="w-full max-w-md mb-3 flex items-center justify-between">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white text-slate-700 hover:text-blue-600 hover:bg-blue-50 text-xs font-extrabold shadow-sm border border-slate-200/80 transition-all cursor-pointer group"
           >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-400" />
-            ) : (
-              <Moon className="h-4 w-4 text-slate-600" />
-            )}
-          </button>
-        </div>
-
-        {/* Native APK Backend Server URL Drawer */}
-        {isNativeApp && showServerPanel && (
-          <div className="w-full max-w-md mb-4 p-4 rounded-2xl bg-card border border-border shadow-xs space-y-2.5 text-xs">
-            <div>
-              <p className="font-bold text-foreground">EduScholar Backend URL</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Enter your Express 5 server address (e.g. http://192.168.100.117:5000 or your deployed HTTPS domain).
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={serverOriginInput}
-                onChange={(e) => setServerOriginInput(e.target.value)}
-                placeholder="http://192.168.100.117:5000"
-                className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-border bg-slate-50 dark:bg-slate-800 text-foreground font-mono text-xs focus:outline-none focus:ring-2 focus:ring-primary/25"
-              />
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  const saved = setSavedNativeApiOrigin(serverOriginInput);
-                  toast.success(
-                    saved
-                      ? `Connected target saved: ${saved}`
-                      : 'Reset to default backend server.'
-                  );
-                  setShowServerPanel(false);
-                }}
-              >
-                Save
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Mobile Official Brand Strip */}
-        <div className="md:hidden w-full max-w-md mb-4 flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#0D1F3F] text-white">
-          <img src="/logo-system.webp" alt="EduScholar Logo" className="h-8 w-8 object-contain" />
-          <div className="min-w-0">
-            <p className="font-heading font-bold text-sm leading-tight">EduScholar Student Portal</p>
-            <p className="text-[11px] text-blue-200/80">Quezon City GovServe • QCYDO</p>
-          </div>
+            <ArrowLeft className="h-4 w-4 text-slate-400 group-hover:text-blue-600 transition-colors" />
+            <span>Back to Home</span>
+          </Link>
         </div>
 
         {/* Card */}
-        <div className="w-full max-w-md rounded-3xl bg-card p-6 sm:p-8 shadow-soft border border-border space-y-6">
+        <div className="w-full max-w-md rounded-2xl bg-white p-6 sm:p-8 md:p-10 shadow-xl border border-slate-100/50 space-y-6">
           
           {/* Post-Registration Banner */}
           {registeredParam && stage === 'credentials' && (
@@ -642,9 +553,9 @@ export function LoginPage({ defaultView }: LoginPageProps = {}) {
             <>
               {/* Header */}
               <div className="space-y-1">
-                <h1 className="font-heading text-2xl font-bold text-foreground">Welcome Back</h1>
-                <p className="text-xs text-muted-foreground">
-                  Sign in to access your EduScholar student portal or staff workspace.
+                <h2 className="font-heading text-2xl font-bold text-slate-900">Welcome Back</h2>
+                <p className="text-xs text-slate-500">
+                  Sign in to access your student portal or coordinator workspace
                 </p>
               </div>
 
@@ -698,7 +609,7 @@ export function LoginPage({ defaultView }: LoginPageProps = {}) {
                     autoComplete="off"
                     data-lpignore="true"
                     leftIcon={<Mail className="h-4 w-4 text-slate-400" />}
-                    className="bg-slate-50 dark:bg-slate-800/80 border-border focus:bg-card focus:ring-2 focus:ring-primary/20 text-foreground rounded-xl h-11 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="bg-[#EEF2F6] border-none shadow-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 text-slate-800 rounded-xl h-11 disabled:opacity-60 disabled:cursor-not-allowed"
                     required
                   />
                 </div>
@@ -734,7 +645,7 @@ export function LoginPage({ defaultView }: LoginPageProps = {}) {
                       data-lpignore="true"
                       data-form-type="other"
                       leftIcon={<Lock className="h-4 w-4 text-slate-400" />}
-                      className="bg-slate-50 dark:bg-slate-800/80 border-border focus:bg-card focus:ring-2 focus:ring-primary/20 text-foreground rounded-xl h-11 pr-11 disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="bg-[#EEF2F6] border-none shadow-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 text-slate-800 rounded-xl h-11 pr-11 disabled:opacity-60 disabled:cursor-not-allowed"
                       required
                     />
                     <button
@@ -929,7 +840,7 @@ export function LoginPage({ defaultView }: LoginPageProps = {}) {
                       onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                       onPaste={idx === 0 ? handleOtpPaste : undefined}
-                      className="h-12 w-10 sm:w-12 text-center text-xl font-bold rounded-xl border border-border bg-slate-50 dark:bg-slate-800 text-foreground focus:bg-card focus:border-primary focus:ring-4 focus:ring-primary/15 outline-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="h-12 w-11 sm:w-12 text-center text-xl font-bold rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-500/15 outline-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       autoComplete="one-time-code"
                       autoFocus={idx === 0}
                     />

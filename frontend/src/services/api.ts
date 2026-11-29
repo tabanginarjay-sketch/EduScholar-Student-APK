@@ -1,9 +1,8 @@
 // frontend/src/services/api.ts
 
 import axios from 'axios';
-import { isNativeMobileApp, resolveApiBaseUrl } from '../utils/nativeMobile';
 
-const apiBaseUrl = resolveApiBaseUrl();
+const apiBaseUrl = (import.meta as any).env?.VITE_API_URL || '/api';
 
 export const api = axios.create({
   baseURL: apiBaseUrl,
@@ -12,12 +11,9 @@ export const api = axios.create({
   },
 });
 
-// Interceptor for dynamic native server baseURL & Auth token
+// Interceptor for Auth token
 api.interceptors.request.use((config) => {
-  if (isNativeMobileApp()) {
-    config.baseURL = resolveApiBaseUrl();
-  }
-  const token = sessionStorage.getItem('token') || localStorage.getItem('token');
+  const token = localStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

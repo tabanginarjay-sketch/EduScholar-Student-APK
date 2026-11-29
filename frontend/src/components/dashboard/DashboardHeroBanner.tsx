@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays } from 'lucide-react';
+import { CloudSun } from 'lucide-react';
 import type { UserRole } from '../../types';
 
 export interface TabOption {
@@ -16,13 +16,6 @@ interface DashboardHeroBannerProps {
   onTabChange?: (tabId: string) => void;
 }
 
-function getGreetingPrefix(): string {
-  const hr = new Date().getHours();
-  if (hr < 12) return 'Good morning';
-  if (hr < 18) return 'Good afternoon';
-  return 'Good evening';
-}
-
 export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
   role,
   userName,
@@ -30,41 +23,32 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
   onTabChange,
 }) => {
   const navigate = useNavigate();
-  const [internalActiveTab, setInternalActiveTab] = useState(
-    role === 'student' ? 'applications' : 'all'
-  );
+  const [internalActiveTab, setInternalActiveTab] = useState(role === 'student' ? 'applications' : 'all');
   const activeTab = externalActiveTab || internalActiveTab;
 
-  const trimmedName = userName && userName.trim() !== '' ? userName.trim() : '';
-  const firstName = trimmedName ? trimmedName.split(/\s+/)[0] : '';
-  const displayName = trimmedName || (role === 'student' ? 'Scholar' : 'User');
+  // Display name formatted cleanly
+  const displayName = userName && userName.trim() !== '' ? userName : 'Vinzel James Maraño';
 
-  const todayFormatted = new Intl.DateTimeFormat('en-PH', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date());
-
+  // Role Configurations
   const getRoleConfig = () => {
     switch (role) {
       case 'treasury':
         return {
-          welcome: `Welcome, ${displayName}`,
+          welcome: `Welcome, ${displayName}!`,
           subtitle:
             'Authorize funding tranches, review incoming Admin Grant Drawdown Requests, and reconcile beneficiary payouts.',
           tabs: [
             { id: 'all', label: 'Fiscal Overview', link: '/treasury/dashboard' },
             { id: 'budget', label: 'Budget & Fund Pools', link: '/treasury/budget' },
             { id: 'reconciliation', label: 'Disbursement Reconciliation', link: '/treasury/reconciliation' },
-            { id: 'payroll', label: 'Payroll Authorization', link: '/treasury/payroll' },
+            { id: 'payroll', label: 'Payroll Authorization', link: '/treasury/payroll-authorization' },
             { id: 'messages', label: 'Inter-Agency Hotline', link: '/messages' },
           ],
         };
 
       case 'supervisor':
         return {
-          welcome: `Welcome, ${displayName}`,
+          welcome: `Welcome, ${displayName}!`,
           subtitle:
             'Perform student performance evaluations, monitor assigned scholars, and verify university enrollment status.',
           tabs: [
@@ -78,7 +62,7 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
 
       case 'school_coordinator':
         return {
-          welcome: `Welcome, ${displayName}`,
+          welcome: `Welcome, ${displayName}!`,
           subtitle:
             'Batch verify enrolled scholars, certify university masterlists, monitor academic records, and track retention.',
           tabs: [
@@ -87,14 +71,14 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
             { id: 'batch', label: 'Batch Verification', link: '/school/batch-verification' },
             { id: 'academic', label: 'Academic Monitoring', link: '/school/academic-monitoring' },
             { id: 'reports', label: 'Education Reports', link: '/admin/education-reports' },
-            { id: 'contact', label: 'Help Desk', link: '/support' },
+            { id: 'contact', label: 'Help Desk', link: '/contact' },
           ],
         };
 
       case 'admin':
       case 'system_admin':
         return {
-          welcome: `Welcome, ${displayName}`,
+          welcome: `Welcome, ${displayName}!`,
           subtitle:
             'Monitor active scholarship review queues, financial disbursement batches, partner school compliance, and budget metrics.',
           tabs: [
@@ -103,21 +87,20 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
             { id: 'schools', label: 'Partner Schools', link: '/admin/partner-schools' },
             { id: 'distribution', label: 'School Aid Distribution', link: '/admin/school-aid-distribution' },
             { id: 'registry', label: 'Student Registry', link: '/admin/student-registry' },
-            { id: 'analytics', label: 'Advanced Analytics', link: '/analytics' },
+            { id: 'analytics', label: 'Advanced Analytics', link: '/admin/analytics' },
           ],
         };
 
       case 'student':
       default:
         return {
-          welcome: firstName ? `${getGreetingPrefix()}, ${firstName}` : `${getGreetingPrefix()}`,
+          welcome: `Welcome, ${displayName}!`,
           subtitle:
-            'Track your scholarship status, manage required documents, and stay updated on Quezon City educational grants.',
+            'Track your scholarship applications, review educational grant disbursements, and discover financial aid programs.',
           tabs: [
-            { id: 'applications', label: 'Application Status', link: '/dashboard' },
-            { id: 'programs', label: 'Scholarship Programs', link: '/scholarships' },
+            { id: 'applications', label: 'Scholarship Applications', link: '/dashboard' },
+            { id: 'registry', label: 'Student Registry', link: '/student/registry' },
             { id: 'documents', label: 'Document Vault', link: '/documents' },
-            { id: 'registry', label: 'Digital Scholar ID', link: '/student/registry' },
           ],
         };
     }
@@ -127,10 +110,24 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
 
   const handleTabClick = (tab: TabOption) => {
     setInternalActiveTab(tab.id);
-    if (onTabChange) onTabChange(tab.id);
-    if (tab.id === 'applications' && window.location.pathname === '/dashboard') {
-      const el = document.getElementById('application-milestones');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (onTabChange) {
+      onTabChange(tab.id);
+    }
+    if (tab.id === 'applications') {
+      if (window.location.pathname === '/dashboard') {
+        const el = document.getElementById('application-milestones');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else {
+        navigate('/dashboard');
+        setTimeout(() => {
+          const el = document.getElementById('application-milestones');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 150);
+      }
       return;
     }
     if (tab.link && tab.link !== window.location.pathname) {
@@ -139,69 +136,69 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
   };
 
   return (
-    <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0d1f3f] via-[#132b56] to-[#1b3c75] p-5 sm:p-7 text-white shadow-medium border border-white/10">
-      {/* Subtle Official QC Seal Watermark */}
-      <img
-        src="/lgu_qc_seal.webp"
-        onError={(e) => {
-          (e.currentTarget as HTMLImageElement).src = '/lgu_qc_seal.png';
-        }}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-10 -bottom-10 h-48 w-48 sm:h-56 sm:w-56 object-contain opacity-[0.10] select-none"
-      />
+    <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-r from-[#0d1f3f] via-[#152e5a] to-[#1c3b73] p-6 sm:p-8 md:p-10 text-white shadow-2xl border border-white/10 transition-all duration-300">
+      {/* Background Seal Watermark Graphic */}
+      <div className="pointer-events-none absolute right-[-40px] top-1/2 -translate-y-1/2 h-[150%] w-auto opacity-15 mix-blend-screen select-none hidden md:block">
+        <img
+          src="/lgu_qc_seal.webp"
+          alt="Quezon City Seal"
+          className="h-full w-auto object-contain filter drop-shadow-md"
+          onError={(e) => {
+            // Fallback if image fails to load
+            (e.target as HTMLImageElement).style.display = 'none';
+          }}
+        />
+      </div>
 
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-2 text-[11px] font-semibold text-blue-200">
-          <img
-            src="/logo-system.webp"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = '/logo-system.png';
-            }}
-            alt="GovServe"
-            className="h-5 w-5 rounded-full bg-white p-0.5 shrink-0"
-          />
-          <span className="uppercase tracking-wider font-bold text-white/95">
-            GovServe · EduScholar
-          </span>
-          <span className="text-white/40">•</span>
-          <span>Quezon City QCYDO</span>
-        </div>
+      {/* Decorative Gradient Glow Orbs */}
+      <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-blue-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl" />
 
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-blue-100 w-fit">
-          <CalendarDays className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-          <span>{todayFormatted}</span>
+      {/* Banner Top Row */}
+      <div className="relative z-10 flex items-center justify-end">
+        {/* Top Right Weather & Location Card */}
+        <div className="inline-flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-white backdrop-blur-md shadow-sm w-fit">
+          <CloudSun className="h-5 w-5 text-amber-300 shrink-0 animate-pulse" />
+          <div className="text-left">
+            <div className="text-[10px] font-extrabold tracking-widest text-blue-200 uppercase">
+              QUEZON CITY
+            </div>
+            <div className="text-xs font-semibold text-white">
+              Partly Cloudy • 28°C
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="relative z-10 mt-4">
-        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+      {/* Welcome Heading & Subtitle */}
+      <div className="relative z-10 mt-6 sm:mt-8">
+        <h1 className="font-heading text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight drop-shadow-sm">
           {config.welcome}
         </h1>
-        <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-blue-100/85 leading-relaxed">
+        <p className="mt-2.5 max-w-3xl text-sm sm:text-base font-normal leading-relaxed text-blue-100/90">
           {config.subtitle}
         </p>
       </div>
 
-      {/* Responsive Quick Navigation Rail */}
-      <div className="relative z-10 mt-5 -mx-1 flex items-center gap-2 overflow-x-auto no-scrollbar px-1 pb-0.5">
+      {/* Bottom Filter & Quick Navigation Pills */}
+      <div className="relative z-10 mt-6 sm:mt-8 flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
         {config.tabs.map((tab) => {
           const isSelected = activeTab === tab.id;
           return (
             <button
               key={tab.id}
-              type="button"
               onClick={() => handleTabClick(tab)}
-              className={`shrink-0 inline-flex items-center rounded-xl px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer min-h-[38px] ${isSelected
-                  ? 'bg-white text-[#0d1f3f] shadow-xs font-bold'
-                  : 'bg-white/10 hover:bg-white/20 text-blue-100 border border-white/15'
-                }`}
+              className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                isSelected
+                  ? 'bg-[#09152b] text-white border border-white/30 shadow-lg scale-105 ring-2 ring-white/10'
+                  : 'bg-white/10 hover:bg-white/20 text-blue-100 hover:text-white border border-white/15 backdrop-blur-md'
+              }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
             </button>
           );
         })}
       </div>
-    </section>
+    </div>
   );
 };

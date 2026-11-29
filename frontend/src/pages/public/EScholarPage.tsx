@@ -11,10 +11,7 @@ import {
   Moon,
   ChevronDown,
   X,
-  AlertTriangle,
-  BookOpen,
-  FileText,
-  Menu,
+  AlertTriangle
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
@@ -32,30 +29,24 @@ import {
 import { getMyApplications } from '../../api/applications';
 import { useWebSocket } from '../../context/WebSocketContext';
 
-function getInitials(name?: string): string {
-  const parts = (name || '').trim().split(/\s+/).filter((w) => w && !w.endsWith('.'));
-  if (parts.length === 0) return 'QC';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
-
 export const EScholarPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const { t } = useLanguage();
+  const { t, isTagalog } = useLanguage();
   const { subscribeToTable } = useWebSocket();
   const location = useLocation();
   const [isAlumniModalOpen, setIsAlumniModalOpen] = useState(false);
   const [eservicesOpen, setEservicesOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [blockedModalOpen, setBlockedModalOpen] = useState(false);
+  // Auto pop-up announcement modal state
   const [showPopup, setShowPopup] = useState(true);
 
   const [activeApp, setActiveApp] = useState<any | null>(null);
   const [isCheckingApp, setIsCheckingApp] = useState(false);
 
+  // Ground-truth database sync for active application record
   const syncApplicationFromDb = React.useCallback(async () => {
     if (!user) {
       setActiveApp(null);
@@ -80,6 +71,7 @@ export const EScholarPage: React.FC = () => {
         saveActiveStudentApplication(unified);
         setActiveApp(unified);
       } else {
+        // No record of applicant in database -> purge stale browser cache
         clearActiveStudentApplication(user.email);
         setActiveApp(null);
       }
@@ -92,6 +84,7 @@ export const EScholarPage: React.FC = () => {
     syncApplicationFromDb();
   }, [syncApplicationFromDb]);
 
+  // Real-time listener for database updates & resets (WebSocket & Cross-Tab Broadcast)
   useEffect(() => {
     const unsub = subscribeToTable('applications', () => {
       syncApplicationFromDb();
@@ -140,6 +133,7 @@ export const EScholarPage: React.FC = () => {
         return;
       }
 
+      // No record in database -> Link them directly to scholar-prog-available so they choose their scholarship track first
       clearActiveStudentApplication(user.email);
       setActiveApp(null);
       navigate('/scholar-prog-available');
@@ -192,161 +186,146 @@ export const EScholarPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20 transition-colors duration-200">
-      {/* Frosted Top Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-border/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 sm:gap-6 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label="Toggle Menu"
-              className="lg:hidden h-10 w-10 inline-flex items-center justify-center rounded-xl border border-border text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-
-            <Link to="/" className="flex items-center gap-2.5 min-w-0">
-              <img
-                src="/logo-system.webp"
-                alt="GovServe Logo"
-                className="h-9 w-9 object-contain bg-blue-50 dark:bg-slate-800 p-1 rounded-full border border-border shrink-0"
-              />
-              <div className="min-w-0">
-                <span className="font-heading font-extrabold text-base text-foreground leading-none block truncate">
-                  GovServe
-                </span>
-                <span className="text-[10px] text-muted-foreground font-semibold block truncate mt-0.5">
-                  E-SCHOLAR Hub
-                </span>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-primary/20 transition-colors duration-200">
+      {/* Top Header Navbar - Edge to Edge like Home */}
+      <header className="w-full bg-white dark:bg-slate-900 shadow-md shadow-slate-200/80 dark:shadow-slate-950/50 border-b border-slate-200 dark:border-slate-800 relative z-30 transition-colors duration-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link to="/" className="flex items-center gap-3">
+              <img src="/logo-system.webp" alt="GovServe Logo" className="h-9 w-9 object-contain bg-blue-50 dark:bg-slate-800 p-1 rounded-full border border-blue-200 dark:border-slate-700 shadow-xs" />
+              <div>
+                <span className="font-heading font-extrabold text-lg text-slate-900 dark:text-white leading-none block">GovServe</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Campus Aid Hub Portal</span>
               </div>
             </Link>
 
-            <nav className="hidden lg:flex items-center gap-1">
+            {/* Header Navigation: HOME, eSERVICES, CITIZEN'S CHARTER, CONTACT US */}
+            <nav className="flex items-center gap-1 sm:gap-2">
               <Link
                 to="/"
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="flex items-center px-3 py-2 rounded-xl text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
               >
-                {t('nav.home')}
+                <span>{t('nav.home')}</span>
               </Link>
 
+              {/* eSERVICES Dropdown */}
               <div className="relative escholar-eservices-dropdown">
                 <button
-                  type="button"
-                  onClick={() => setEservicesOpen((v) => !v)}
-                  className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-primary cursor-pointer"
+                  onClick={() => setEservicesOpen(!eservicesOpen)}
+                  className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
                 >
                   <span>{t('nav.eservices')}</span>
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                 </button>
 
                 {eservicesOpen && (
-                  <div className="absolute left-0 top-12 w-72 rounded-2xl border border-border bg-card shadow-xl z-50 p-2 space-y-1">
+                  <div className="absolute left-0 top-11 w-72 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl overflow-hidden z-50 p-2 animate-in fade-in duration-150">
+                    <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 rounded-xl mb-1">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">{t('nav.available')}</p>
+                    </div>
+
+                    {/* FIRST OPTION: Education and Scholarship */}
                     <Link
                       to="/education-scholarship"
                       onClick={() => setEservicesOpen(false)}
-                      className="block p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-900/40 transition-colors"
+                      className="block p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/80 hover:bg-blue-100/80 dark:hover:bg-blue-900/40 transition-all mb-1 group"
                     >
-                      <p className="text-xs font-bold text-primary">{t('nav.eduScholarTitle')}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        E-SCHOLAR Hub, LGU QC Grants &amp; E-Guide
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs font-extrabold text-blue-900 dark:text-blue-200 group-hover:text-blue-700 dark:group-hover:text-blue-300">{t('nav.eduScholarTitle')}</p>
+                        <span className="bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full">{t('nav.primary')}</span>
+                      </div>
+                      <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium mt-0.5">E-SCHOLAR Hub, LGU QC Grants, Alumni Sheet, QCU Portal</p>
                     </Link>
+
                     <a
                       href="https://govservedrrm.up.railway.app/"
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => setEservicesOpen(false)}
-                      className="block p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      className="block p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 hover:bg-amber-100/80 dark:hover:bg-amber-900/40 transition-all mb-1 group"
                     >
-                      <p className="text-xs font-semibold text-foreground">
-                        Disaster Risk Reduction (DRRM)
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        Emergency Response &amp; Monitoring
-                      </p>
+                      <p className="text-xs font-extrabold text-amber-900 dark:text-amber-300 group-hover:text-amber-700 dark:group-hover:text-amber-200">Disaster Risk Reduction (DRRM)</p>
+                      <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium mt-0.5">Emergency Response, Weather & Evacuation Center Monitoring</p>
                     </a>
                   </div>
                 )}
               </div>
 
+              {/* CITIZEN'S CHARTER Link */}
               <a
                 href="/citizens_charter.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="flex items-center px-3 py-2 rounded-xl text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
               >
-                {t('nav.charter')}
+                <span className="hidden md:inline">{t('nav.charter')}</span>
+                <span className="md:hidden">{isTagalog ? 'KARTA' : 'CHARTER'}</span>
               </a>
 
+              {/* CONTACT US Link */}
               <Link
                 to="/contact"
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="flex items-center px-3 py-2 rounded-xl text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
               >
-                {t('nav.contact')}
+                <span className="hidden md:inline">{t('nav.contact')}</span>
+                <span className="md:hidden">{isTagalog ? 'KONTAK' : 'CONTACT'}</span>
               </Link>
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            {/* Language Switcher */}
             <LanguageSwitcher />
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4 text-slate-600" />
-              )}
-            </button>
 
+            <button
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-700 dark:text-slate-200 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 transition-all cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-600" />}
+            </button>
             {user ? (
               <div className="relative escholar-user-dropdown">
                 <button
-                  type="button"
-                  onClick={() => setUserDropdownOpen((v) => !v)}
-                  className="flex items-center gap-2 rounded-full border border-border bg-card p-1 pr-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  className="flex items-center gap-2.5 rounded-2xl p-1.5 pl-2.5 pr-2 transition-all cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 group"
                 >
-                  <div className="h-8 w-8 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0">
-                    {getInitials(user.name)}
-                  </div>
-                  <div className="hidden md:block text-left leading-tight">
-                    <p className="text-xs font-bold text-foreground truncate max-w-[140px]">
-                      {user.name || 'Account'}
+                  <div className="text-right hidden md:block leading-tight">
+                    <p className="text-xs font-black tracking-tight text-slate-900 dark:text-white uppercase font-heading">
+                      {user.name || 'PIA MARIE FANER'}
                     </p>
-                    <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[140px]">
-                      {user.application_code || user.student_id || 'Student Account'}
+                    <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                      {user.role === 'student'
+                        ? (user.application_code || user.reference_id || user.applicationId || user.application_id || (user.id ? `APP-2026-${String(user.id).padStart(4, '0')}` : 'APP-2026-0001'))
+                        : (user.role ? user.role.replace('_', ' ') : 'Administrator')}
                     </p>
                   </div>
-                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 font-extrabold text-xs text-white shadow-xs ring-2 ring-blue-600/20 shrink-0">
+                    {user.name ? (user.name.split(/\s+/).filter(w => !w.endsWith('.')).length >= 2 ? (user.name.split(/\s+/).filter(w => !w.endsWith('.'))[0][0] + user.name.split(/\s+/).filter(w => !w.endsWith('.'))[1][0]).toUpperCase() : user.name.substring(0, 2).toUpperCase()) : 'PM'}
+                  </div>
+
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 transition-colors shrink-0" />
                 </button>
                 {userDropdownOpen && (
-                  <div className="absolute right-0 top-12 w-52 rounded-2xl border border-border bg-card p-2 shadow-xl z-50 space-y-1">
-                    <div className="px-3 py-2 border-b border-border/70">
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {user.name || 'Account'}
+                  <div className="absolute right-0 top-12 w-52 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-xl z-50 animate-in fade-in duration-150">
+                    <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
+                      <p className="text-xs font-black uppercase truncate">{user.name}</p>
+                      <p className="text-[10px] text-slate-400 font-semibold font-mono">
+                        {user.role === 'student'
+                          ? `Application ID: ${user.application_code || user.reference_id || user.applicationId || user.application_id || (user.id ? `APP-2026-${String(user.id).padStart(4, '0')}` : 'APP-2026-0001')}`
+                          : user.role?.replace('_', ' ')}
                       </p>
                       {user.email && (
-                        <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
+                        <p className="text-[10px] text-slate-400 truncate mt-0.5">{user.email}</p>
                       )}
                     </div>
-                    <Link
-                      to="/dashboard"
-                      onClick={() => setUserDropdownOpen(false)}
-                      className="block rounded-xl px-3 py-2 text-xs font-semibold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Scholar Dashboard
-                    </Link>
                     <button
-                      type="button"
                       onClick={() => {
                         setUserDropdownOpen(false);
                         logout();
                       }}
-                      className="w-full text-left rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                      className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-extrabold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                     >
                       {t('nav.signout')}
                     </button>
@@ -356,12 +335,12 @@ export const EScholarPage: React.FC = () => {
             ) : (
               <div className="flex items-center gap-2">
                 <Link to="/signup" className="hidden sm:inline-flex">
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" className="font-bold border-slate-300 dark:border-slate-700 text-xs">
                     {t('nav.signup')}
                   </Button>
                 </Link>
                 <Link to="/login">
-                  <Button variant="primary" size="sm">
+                  <Button variant="primary" size="sm" className="font-extrabold shadow-md shadow-blue-600/30 text-xs">
                     {t('nav.signin')}
                   </Button>
                 </Link>
@@ -369,351 +348,282 @@ export const EScholarPage: React.FC = () => {
             )}
           </div>
         </div>
-
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-border bg-card px-4 py-4 space-y-2 shadow-lg">
-            <Link
-              to="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {t('nav.home')}
-            </Link>
-            <Link
-              to="/education-scholarship"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {t('nav.eduScholarTitle')}
-            </Link>
-            <Link
-              to="/scholar-prog-available"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              Available Programs
-            </Link>
-            <a
-              href="/citizens_charter.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {t('nav.charter')}
-            </a>
-            <Link
-              to="/contact"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {t('nav.contact')}
-            </Link>
-          </div>
-        )}
       </header>
 
-      {/* Hero preserving official Lightmode/Darkmode backdrop with clean framing */}
-      <section className="relative overflow-hidden border-b border-border text-white">
-        <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{
-            backgroundImage: theme === 'dark' ? "url('/Darkmode.webp')" : "url('/Lightmode.webp')",
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0D1F3F]/90 via-[#0D1F3F]/80 to-[#1D4ED8]/70" />
+      {/* Full-Width Hero Banner Section */}
+      <div
+        className="w-full relative overflow-hidden bg-center bg-no-repeat shadow-lg border-b border-slate-700/40 text-white py-12 sm:py-16 lg:py-20 transition-all duration-300"
+        style={{
+          backgroundImage: theme === 'dark' ? "url('/Darkmode.webp')" : "url('/Lightmode.webp')",
+          backgroundSize: '100% 100%'
+        }}
+      >
+        {/* Subtle overlay for optimal text contrast across theme modes */}
+        <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${theme === 'dark' ? 'bg-slate-950/40' : 'bg-slate-950/20'}`} />
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 relative z-10 space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-4">
+          {/* Breadcrumb Navigation */}
+          <div className="flex items-center gap-2">
             <Link
               to="/education-scholarship"
-              className="font-semibold text-blue-200 hover:text-white inline-flex items-center gap-1 transition-colors"
+              className="text-xs font-extrabold text-blue-300 hover:text-white flex items-center gap-1 transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> {t('nav.eduScholarTitle')}
             </Link>
-            <span className="text-blue-300/60">/</span>
-            <span className="font-semibold text-white">E-SCHOLAR Hub</span>
+            <span className="text-slate-400 text-xs">/</span>
+            <span className="text-xs font-bold text-slate-200">
+              E-SCHOLAR Hub
+            </span>
           </div>
 
-          <h1 className="font-heading font-extrabold text-2xl sm:text-4xl tracking-tight text-white leading-tight max-w-3xl">
-            E-SCHOLAR: Education &amp; Scholarship Services
+          <h1 className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-5xl text-white tracking-tight leading-snug drop-shadow-md">
+            E-SCHOLAR: Education & Scholarship Services
           </h1>
 
-          <p className="text-sm sm:text-base text-blue-100/90 leading-relaxed max-w-2xl">
-            Start a scholarship application, track your six-stage verification progress, renew your active grant, or inspect official QCYDO guidelines.
+          <p className="text-base sm:text-lg text-slate-100 leading-relaxed font-semibold max-w-3xl drop-shadow-sm">
+            The Quezon City Local Government Unit (LGU QC) Scholarship Program provides ₱5,000 educational fund grant along with ₱5,000 semestral stipend allowance for eligible Quezon City resident scholars.
           </p>
         </div>
-      </section>
+      </div>
 
-      {/* Main E-Services Action Grid */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8 pb-16">
-        <div className="space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
-            Student Service Gateway
-          </p>
-          <h2 className="font-heading font-bold text-xl sm:text-2xl text-foreground">
-            Choose a Service
-          </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Manage your scholarship application, browse open tracks, or access your student portal.
-          </p>
-        </div>
+      {/* Main Page Container */}
+      <main className="max-w-7xl mx-auto space-y-8 py-6 sm:py-8 px-4 sm:px-6 lg:px-8 animate-in fade-in duration-300 pb-16">
+        {/* Main E-Services Action Grid (6 Modules from TODO) */}
+        <section className="space-y-6 pt-4">
+          <div>
+            <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white flex items-center gap-3">
+              E-SCHOLAR Core Services & Applications
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
+              Select a service to start your scholarship journey, submit tracer forms, or link university accounts
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {/* Card 1: Scholar Dashboard */}
-          <Card hoverEffect className="flex flex-col justify-between">
-            <CardHeader className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="h-11 w-11 rounded-2xl bg-primary text-white flex items-center justify-center shrink-0">
-                  <LayoutDashboard className="h-5 w-5" />
-                </div>
-                <Badge variant="primary" size="sm">
-                  Scholar Portal
-                </Badge>
-              </div>
-              <CardTitle className="text-lg">Scholar Dashboard</CardTitle>
-              <CardDescription className="text-xs sm:text-sm leading-relaxed">
-                View your application progress timeline, upload vault documents, check deadlines, and open your Digital Scholar ID.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <Link to="/dashboard">
-                <Button
-                  variant="primary"
-                  size="md"
-                  rightIcon={<ArrowRight className="h-4 w-4" />}
-                  className="w-full"
-                >
-                  Open Student Dashboard
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Card 2: New Application */}
-          {!activeApp && (
-            <Card hoverEffect className="flex flex-col justify-between">
-              <CardHeader className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="h-11 w-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary border border-blue-200/70 dark:border-blue-900 flex items-center justify-center shrink-0">
-                    <Sparkles className="h-5 w-5" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {/* Card 1: Scholar Dashboard */}
+            <Card hoverEffect className="bg-gradient-to-br from-blue-50/90 via-slate-50 to-indigo-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/40 border border-blue-200 dark:border-blue-900/60 shadow-soft flex flex-col justify-between p-2 rounded-3xl">
+              <CardHeader className="space-y-3 p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="h-12 w-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shrink-0">
+                    <LayoutDashboard className="h-6 w-6" />
                   </div>
-                  <Badge variant="info" size="sm">
-                    New Applicants
-                  </Badge>
+                  <Badge variant="primary" className="bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-bold px-3 py-1 text-xs">Scholar Portal</Badge>
                 </div>
-                <CardTitle className="text-lg">New Application</CardTitle>
-                <CardDescription className="text-xs sm:text-sm leading-relaxed">
-                  Apply for Academic Year 2026–2027 scholarship tracks. Review eligibility criteria and submit your required documents online.
+                <CardTitle className="text-xl font-extrabold">Scholar Dashboard</CardTitle>
+                <CardDescription className="text-xs sm:text-sm leading-relaxed font-medium">
+                  Access your personal scholar dashboard to track application status, view disbursement schedules, and manage student profile.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="pt-0 space-y-2.5">
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={handleStartNewApplication}
-                  isLoading={isCheckingApp}
-                  rightIcon={<ArrowRight className="h-4 w-4" />}
-                  className="w-full"
-                >
-                  {isCheckingApp ? 'Checking Records...' : 'Start New Application'}
-                </Button>
-                <Link
-                  to="/scholar-prog-available"
-                  className="block text-center text-xs font-semibold text-primary hover:underline"
-                >
-                  Browse Available Programs →
-                </Link>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Card 3: Renewal Application */}
-          {isRenewalWindowOpen && (
-            <Card hoverEffect className="flex flex-col justify-between">
-              <CardHeader className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="h-11 w-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-900 flex items-center justify-center shrink-0">
-                    <RotateCw className="h-5 w-5" />
-                  </div>
-                  <Badge variant="success" size="sm">
-                    Renewal Open
-                  </Badge>
-                </div>
-                <CardTitle className="text-lg">Renewal Application</CardTitle>
-                <CardDescription className="text-xs sm:text-sm leading-relaxed">
-                  Submit semestral renewal with your updated GWA transcript and Certificate of Registration (COR).
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <Link to="/renewal">
+              <CardContent className="px-6 pb-6 pt-0">
+                <Link to="/dashboard">
                   <Button
                     variant="primary"
-                    size="md"
-                    leftIcon={<RotateCw className="h-4 w-4" />}
-                    className="w-full"
+                    size="lg"
+                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                    className="w-full font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 py-3 text-sm cursor-pointer"
                   >
-                    Submit Renewal
+                    Go to Scholar Dashboard →
                   </Button>
                 </Link>
               </CardContent>
             </Card>
-          )}
 
-          {/* Card 4: Alumni Info Sheet */}
-          {isConfirmedGraduate && (
-            <Card hoverEffect className="flex flex-col justify-between">
-              <CardHeader className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="h-11 w-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-900 flex items-center justify-center shrink-0">
-                    <Users className="h-5 w-5" />
+            {/* Card 2: New Application (Only visible if student has NEVER applied before) */}
+            {!activeApp && (
+              <Card hoverEffect className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-soft flex flex-col justify-between p-2 rounded-3xl">
+                <CardHeader className="space-y-3 p-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="h-12 w-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shrink-0">
+                      <Sparkles className="h-6 w-6" />
+                    </div>
+                    <Badge variant="primary" className="bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-bold px-3 py-1 text-xs">First-Time Applicants</Badge>
                   </div>
-                  <Badge variant="secondary" size="sm">
-                    Graduates
-                  </Badge>
-                </div>
-                <CardTitle className="text-lg">QCSP Alumni Info Sheet</CardTitle>
-                <CardDescription className="text-xs sm:text-sm leading-relaxed">
-                  Official graduate tracer sheet for QCSP alumni to share employment and career updates.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => setIsAlumniModalOpen(true)}
-                  leftIcon={<UserCheck className="h-4 w-4" />}
-                  className="w-full"
-                >
-                  Open Alumni Sheet
-                </Button>
-              </CardContent>
-            </Card>
-          )}
+                  <CardTitle className="text-xl font-extrabold">New Application</CardTitle>
+                  <CardDescription className="text-xs sm:text-sm leading-relaxed font-medium">
+                    Start a fresh scholarship application for Academic Year 2026-2027. Fill out personal details and COR.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="px-6 pb-6 pt-0">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={handleStartNewApplication}
+                    disabled={isCheckingApp}
+                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                    className="w-full font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 py-3 text-sm cursor-pointer disabled:opacity-70"
+                  >
+                    {isCheckingApp ? 'Verifying Records...' : 'Start New Application'}
+                  </Button>
+                  <div className="text-center pt-2">
+                    <Link
+                      to="/scholar-prog-available"
+                      className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>Need to choose a track? Browse Available Programs</span>
+                      <span>→</span>
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
-          {/* Card 5: Official Scholar E-Guide */}
-          <Card hoverEffect className="flex flex-col justify-between">
-            <CardHeader className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="h-11 w-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-foreground flex items-center justify-center shrink-0">
-                  <BookOpen className="h-5 w-5 text-primary" />
-                </div>
-                <Badge variant="outline" size="sm">
-                  Guidelines
-                </Badge>
-              </div>
-              <CardTitle className="text-lg">Scholar E-Guide &amp; Programs</CardTitle>
-              <CardDescription className="text-xs sm:text-sm leading-relaxed">
-                Check grant amounts, GWA requirements, and official documentary checklists before applying.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-0 flex flex-col sm:flex-row gap-2">
-              <Link to="/scholar-eguide" className="flex-1">
-                <Button variant="outline" size="md" leftIcon={<FileText className="h-4 w-4" />} className="w-full">
-                  E-Guide
-                </Button>
-              </Link>
-              <Link to="/scholar-prog-available" className="flex-1">
-                <Button variant="secondary" size="md" className="w-full">
-                  Programs
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </div>
+            {/* Card 3: Renewal Application (Visible for active scholars during semestral renewal window) */}
+            {isRenewalWindowOpen && (
+              <Card hoverEffect className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-soft flex flex-col justify-between p-2 rounded-3xl">
+                <CardHeader className="space-y-3 p-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="h-12 w-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shrink-0">
+                      <RotateCw className="h-6 w-6" />
+                    </div>
+                    <Badge variant="primary" className="bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-bold px-3 py-1 text-xs">Existing Scholars</Badge>
+                  </div>
+                  <CardTitle className="text-xl font-extrabold">Renewal Application</CardTitle>
+                  <CardDescription className="text-xs sm:text-sm leading-relaxed font-medium">
+                    One-click semestral renewal for existing QCSP scholars. Submit latest GWA transcript and enrollment COR.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="px-6 pb-6 pt-0">
+                  <Link to="/renewal">
+                    <Button variant="primary" size="lg" leftIcon={<RotateCw className="h-4 w-4" />} className="w-full font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 py-3 text-sm cursor-pointer">
+                      Submit Renewal Application
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Card 4: QCSP Alumni Information Sheet (Visible for confirmed graduates) */}
+            {isConfirmedGraduate && (
+              <Card hoverEffect className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-soft flex flex-col justify-between p-2 rounded-3xl">
+                <CardHeader className="space-y-3 p-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="h-12 w-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shrink-0">
+                      <Users className="h-6 w-6" />
+                    </div>
+                    <Badge variant="primary" className="bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-bold px-3 py-1 text-xs">Graduates & Alumni</Badge>
+                  </div>
+                  <CardTitle className="text-xl font-extrabold">QCSP Alumni Info Sheet</CardTitle>
+                  <CardDescription className="text-xs sm:text-sm leading-relaxed font-medium">
+                    Official graduate tracer sheet for QCSP alumni to record current employment, career updates, and testimonials.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="px-6 pb-6 pt-0">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={() => setIsAlumniModalOpen(true)}
+                    leftIcon={<UserCheck className="h-4 w-4" />}
+                    className="w-full font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 py-3 text-sm cursor-pointer"
+                  >
+                    Fill Out Alumni Info Sheet
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </section>
       </main>
 
-      {/* Official Pop-up Announcement Modal (preserved /pop-up.webp asset) */}
+      {/* Auto Pop-up Announcement Modal (Frameless Animated Overlay) */}
       {showPopup && (
         <div
           onClick={() => setShowPopup(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-md cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/85 backdrop-blur-lg animate-fade-in-backdrop cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-3xl max-h-[88vh] flex items-center justify-center cursor-default"
+            className="relative max-w-4xl max-h-[92vh] flex items-center justify-center cursor-default animate-popup-slide-in transform transition-all"
           >
+            {/* Floating Animated Close Button */}
             <button
-              type="button"
               onClick={() => setShowPopup(false)}
-              aria-label="Close Announcement"
-              className="absolute -top-3 -right-3 z-20 h-10 w-10 rounded-full bg-slate-900 text-white hover:bg-rose-600 border-2 border-white shadow-xl flex items-center justify-center cursor-pointer transition-colors"
+              className="absolute -top-4 -right-4 z-20 p-3 rounded-full bg-slate-900/90 text-white hover:bg-rose-600 border-2 border-white shadow-2xl transition-all duration-300 cursor-pointer transform hover:scale-115 hover:rotate-90 animate-scale-in"
+              title="Close Announcement"
             >
               <X className="h-5 w-5" />
             </button>
 
+            {/* Pop-out Animated Announcement Image */}
             <img
               src="/pop-up.webp"
               alt="QCSP Scholarship Announcement"
-              className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-white/20"
+              className="max-w-full max-h-[88vh] w-auto h-auto object-contain rounded-3xl shadow-[0_25px_60px_-15px_rgba(37,99,235,0.5)] border-2 border-white/20 transition-transform duration-300 hover:scale-[1.03] cursor-pointer"
             />
           </div>
         </div>
       )}
 
-      <QCSPAlumniModal isOpen={isAlumniModalOpen} onClose={() => setIsAlumniModalOpen(false)} />
+      {/* QCSP Alumni Tracer Modal Component */}
+      <QCSPAlumniModal
+        isOpen={isAlumniModalOpen}
+        onClose={() => setIsAlumniModalOpen(false)}
+      />
 
       {/* Active Application Warning Modal */}
       {blockedModalOpen && activeApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-          <div className="bg-card border border-border rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-lg animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-200 dark:border-amber-800">
-                  <AlertTriangle className="h-5 w-5" />
+                <div className="h-12 w-12 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold shrink-0 border border-amber-200 dark:border-amber-800">
+                  <AlertTriangle className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-heading font-bold text-base text-foreground leading-snug">
-                    Active Scholarship Application Found
+                  <h3 className="font-heading font-black text-lg text-slate-900 dark:text-white leading-snug">
+                    Active Scholarship Application Detected
                   </h3>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                     Quezon City Scholarship Program (QCSP) Policy
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                aria-label="Close"
                 onClick={() => setBlockedModalOpen(false)}
-                className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="p-4 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-2xl space-y-2 text-xs text-amber-900 dark:text-amber-200">
-              <p className="font-semibold">You currently have an active application on file:</p>
-              <div className="bg-card p-3 rounded-xl border border-border space-y-1">
-                <p className="font-bold text-foreground text-xs">
-                  {activeApp.program_name ||
-                    activeApp.scholarshipTitle ||
-                    'Quezon City Scholarship Program (QCSP)'}
+            <div className="p-4 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-2xl space-y-2 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+              <p className="font-bold">
+                You currently have an active submitted application on record:
+              </p>
+              <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-amber-200/80 dark:border-amber-800/80 space-y-1">
+                <p className="font-extrabold text-slate-900 dark:text-white text-xs">
+                  {activeApp.program_name || activeApp.scholarshipTitle || 'Quezon City Scholarship Program (QCSP)'}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                   <span>Status:</span>
-                  <span className="font-semibold text-primary capitalize">
+                  <span className="font-bold text-blue-600 dark:text-blue-400 capitalize">
                     {activeApp.status || 'Under Review'}
                   </span>
                   <span>•</span>
-                  <span className="font-mono">{activeApp.id}</span>
+                  <span>ID: {activeApp.id || activeApp.scholarshipId || 'QCSP-2026-REF'}</span>
                 </div>
               </div>
-              <p className="text-[11px] leading-relaxed">
-                Applicants may only hold one active scholarship application at a time while evaluation is in progress.
+              <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                *In accordance with QCSP Committee Governance, applicants may only hold <strong>one (1) active scholarship program application</strong> at a time. Duplicate submissions to other programs are disabled while this application is in process.
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setBlockedModalOpen(false)}>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setBlockedModalOpen(false)}
+                className="font-bold"
+              >
                 Close
               </Button>
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => navigate('/dashboard')}
-                rightIcon={<ArrowRight className="h-4 w-4" />}
+                className="font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-md"
               >
-                Track My Application
+                Track My Application →
               </Button>
             </div>
           </div>

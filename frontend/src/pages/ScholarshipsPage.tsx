@@ -5,6 +5,7 @@ import {
   GraduationCap,
   ShieldCheck,
   Sparkles,
+  FileText,
   CheckCircle2,
   Plus,
   Trash2,
@@ -36,7 +37,6 @@ import { getPortalSettings, updatePortalSettings, type PortalSettingsData } from
 
 import {
   ALL_SCHOLARSHIP_PROGRAMS,
-  getProgramById,
   getActiveStudentApplication,
   saveActiveStudentApplication,
   clearActiveStudentApplication,
@@ -431,23 +431,21 @@ export const ScholarshipsPage: React.FC = () => {
 
       {/* Header Banner - Only shown on Programs & Catalog for Admin, or for Students */}
       {(!isAdminOrStaff || adminActiveTab === 'programs') && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-5 sm:p-6 rounded-3xl border border-border shadow-soft">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-heading font-bold text-xl sm:text-2xl text-foreground tracking-tight">
-                {isAdminOrStaff ? 'Scholarship Application Portal' : 'Scholarship Programs'}
-              </h1>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-soft">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white">Scholarship Application Portal</h1>
               {!isAdminOrStaff && (
                 <Badge variant="primary" size="md">
                   <GraduationCap className="h-3.5 w-3.5 mr-1" />
-                  QCYDO Grants
+                  Unified Grants & Aid
                 </Badge>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-1">
               {isAdminOrStaff
                 ? 'Configure city-sponsored scholarships, manage slots & criteria, and review active applicant pools.'
-                : 'Explore Quezon City institutional scholarships, review eligibility & required documents, and submit your application.'}
+                : 'Browse and apply for all Quezon City institutional scholarships, bursaries, and merit awards in one portal.'}
             </p>
           </div>
 
@@ -555,27 +553,27 @@ export const ScholarshipsPage: React.FC = () => {
           )}
 
           {/* Unified Compact Search & Filters Toolbar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-card p-3 rounded-2xl border border-border shadow-soft">
-            <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-soft">
+            <div className="relative flex-1 w-full">
+              <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 placeholder="Search programs by title, eligibility, or category..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full h-10 pl-9 pr-4 text-xs bg-slate-50 dark:bg-slate-800 border border-border text-foreground rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
+                className="w-full h-9 pl-9 pr-4 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl focus:outline-none focus:border-blue-600 transition-all placeholder:text-slate-400"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
               {/* Category Select Dropdown */}
-              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-border rounded-xl px-3 h-10 text-xs min-w-0">
-                <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 h-9 text-xs">
+                <Filter className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   aria-label="Filter by category"
-                  className="w-full bg-transparent font-medium text-foreground focus:outline-none cursor-pointer pr-1"
+                  className="bg-transparent font-medium text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer pr-1"
                 >
                   <option value="All" className="dark:bg-slate-900 dark:text-white">All Categories</option>
                   <option value="Need-Based" className="dark:bg-slate-900 dark:text-white">Need-Based</option>
@@ -586,13 +584,13 @@ export const ScholarshipsPage: React.FC = () => {
               </div>
 
               {/* Status Select Dropdown */}
-              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-border rounded-xl px-3 h-10 text-xs min-w-0">
-                <span className="text-muted-foreground font-medium shrink-0">Status:</span>
+              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 h-9 text-xs">
+                <span className="text-slate-400 font-medium">Status:</span>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as any)}
                   aria-label="Filter by status"
-                  className="w-full bg-transparent font-medium text-foreground focus:outline-none cursor-pointer pr-1"
+                  className="bg-transparent font-medium text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer pr-1"
                 >
                   <option value="all" className="dark:bg-slate-900 dark:text-white">All Statuses</option>
                   <option value="ongoing" className="dark:bg-slate-900 dark:text-white">Active / Ongoing</option>
@@ -891,95 +889,57 @@ export const ScholarshipsPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* Modal for Program Details (Student View — Authentic Qualifications & Required Docs) */}
-      {activeModalScholarship && (() => {
-        const spec = getProgramById(activeModalScholarship.id);
-        return (
-          <Modal
-            isOpen={!!activeModalScholarship}
-            onClose={() => setActiveModalScholarship(null)}
-            title={activeModalScholarship.title}
-            description={`Grant Award: ${formatCurrency(activeModalScholarship.amount)} · ${activeModalScholarship.category}`}
-            maxWidth="lg"
-            footer={
-              <>
-                <Button variant="outline" size="sm" onClick={() => setActiveModalScholarship(null)}>
-                  Close
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => handleStartApplication(activeModalScholarship)}
-                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                >
-                  Apply for Program
-                </Button>
-              </>
-            }
-          >
-            <div className="space-y-4 text-xs sm:text-sm">
-              <div>
-                <h4 className="font-bold text-slate-900 dark:text-white mb-1">Program Overview</h4>
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {activeModalScholarship.description}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400 block">Tuition Grant</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {spec?.tuitionGrant || formatCurrency(activeModalScholarship.amount)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400 block">Stipend</span>
-                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                    {spec?.stipend || 'Included in package'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200/80 dark:border-blue-800/70 space-y-1.5 text-xs">
-                <h4 className="font-bold text-blue-950 dark:text-blue-200">
-                  Eligibility & Qualifications
-                </h4>
-                {spec?.qualifications && spec.qualifications.length > 0 ? (
-                  <ul className="space-y-1 text-blue-900 dark:text-blue-200/90 list-disc pl-4">
-                    {spec.qualifications.map((q, idx) => (
-                      <li key={idx}>{q}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-blue-900 dark:text-blue-200">{activeModalScholarship.eligibility}</p>
-                )}
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <h4 className="font-bold text-slate-900 dark:text-white">
-                  Required Documents ({spec?.requiredDocuments?.length || 0})
-                </h4>
-                <ul className="space-y-2 text-slate-700 dark:text-slate-300">
-                  {(spec?.requiredDocuments || []).map((doc) => (
-                    <li
-                      key={doc.id}
-                      className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800"
-                    >
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-slate-900 dark:text-white">{doc.label}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          {doc.description}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+      {/* Modal for Program Details (Student View) */}
+      {activeModalScholarship && (
+        <Modal
+          isOpen={!!activeModalScholarship}
+          onClose={() => setActiveModalScholarship(null)}
+          title={activeModalScholarship.title}
+          description={`Grant Award: ${formatCurrency(activeModalScholarship.amount)} | Category: ${activeModalScholarship.category}`}
+          footer={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setActiveModalScholarship(null)}>
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => handleStartApplication(activeModalScholarship)}
+                className="font-bold bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Fill Application Form
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4 text-xs">
+            <div>
+              <h4 className="font-bold text-slate-900 mb-1">Program Overview</h4>
+              <p className="text-slate-600 leading-relaxed">{activeModalScholarship.description}</p>
             </div>
-          </Modal>
-        );
-      })()}
+
+            <div className="p-3.5 bg-blue-50/70 rounded-xl border border-blue-200 space-y-1">
+              <h4 className="font-bold text-blue-950">Eligibility & Qualifications</h4>
+              <p className="text-blue-900 font-medium">{activeModalScholarship.eligibility}</p>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="font-bold text-slate-900">Required Vault Documents:</h4>
+              <ul className="space-y-1.5 text-slate-700">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" /> Certificate of Indigency / Proof of Income
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" /> Official Transcript of Records (GPA 3.5+)
+                </li>
+                <li className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-blue-600 shrink-0" /> Statement of Financial Need Essay
+                </li>
+              </ul>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

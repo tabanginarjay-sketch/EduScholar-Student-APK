@@ -4,6 +4,7 @@ import {
   Building2,
   ShieldCheck,
   BarChart3,
+  FileText,
   Calendar,
   HelpCircle,
   WalletCards,
@@ -16,11 +17,11 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ApplicationProgressTracker } from '../components/student/ApplicationProgressTracker';
 import { Card, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { useAuth } from '../context/AuthContext';
 import { DashboardHeroBanner } from '../components/dashboard/DashboardHeroBanner';
-import { StudentDashboardView } from '../components/student/StudentDashboardView';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -337,5 +338,68 @@ export function DashboardPage() {
   // =========================================================================
   // 5. STUDENT DASHBOARD VIEW
   // =========================================================================
-  return <StudentDashboardView />;
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 animate-fade-in-up">
+      {/* Student Hero Banner */}
+      <DashboardHeroBanner role="student" userName={user?.name} />
+
+      {/* Student Portal Exclusive: Application Progress Status Tracker */}
+      <ApplicationProgressTracker />
+
+      {/* Student Utilities & Communication Services */}
+      <div className="space-y-3 pt-2">
+        <div className="flex items-center justify-between">
+          <h3 className="font-heading font-extrabold text-lg text-slate-900 dark:text-white">
+            Utilities & Services
+          </h3>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Quick Communication & Tools
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Link to="/messages" className="block group">
+            <Card hoverEffect className="h-full border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-900 group-hover:border-blue-300 dark:group-hover:border-blue-700 group-hover:shadow-md transition-all">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="h-12 w-12 rounded-2xl bg-blue-50 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                  <FileText className="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 className="font-heading font-bold text-sm text-slate-900 dark:text-white">Messages</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">System advisories & notices</p>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link to="/calendar" className="block group">
+            <Card hoverEffect className="h-full border-emerald-100 dark:border-slate-800 bg-white dark:bg-slate-900 group-hover:border-emerald-300 dark:group-hover:border-emerald-700 group-hover:shadow-md transition-all">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="h-12 w-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                  <Calendar className="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 className="font-heading font-bold text-sm text-slate-900 dark:text-white">Calendar</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Disbursement dates & deadlines</p>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link to="/contact" className="block group">
+            <Card hoverEffect className="h-full border-purple-100 dark:border-slate-800 bg-white dark:bg-slate-900 group-hover:border-purple-300 dark:group-hover:border-purple-700 group-hover:shadow-md transition-all">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="h-12 w-12 rounded-2xl bg-purple-50 dark:bg-purple-950/80 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                  <HelpCircle className="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 className="font-heading font-bold text-sm text-slate-900 dark:text-white">Help Desk & Support</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Citizen charter & inquiries</p>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
 }

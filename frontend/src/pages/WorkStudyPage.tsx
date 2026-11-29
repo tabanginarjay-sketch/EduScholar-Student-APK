@@ -1,40 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Briefcase,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  Search,
-  Plus,
-  MapPin,
+import { 
+  Briefcase, Clock, CheckCircle2, XCircle, AlertCircle, 
+  Search, Plus, MapPin
 } from 'lucide-react';
-import {
-  getWorkStudyJobs,
-  getWorkStudyLogs,
-  submitWorkStudyLog,
-  updateWorkStudyLogStatus,
+import { 
+  getWorkStudyJobs, getWorkStudyLogs, submitWorkStudyLog, 
+  updateWorkStudyLogStatus 
 } from '../api/workStudy';
 import type { WorkStudyJob, WorkStudyLog } from '../api/workStudy';
 import { useAuth } from '../context/AuthContext';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from '../components/ui/Card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { formatCurrency, formatDate } from '../utils/cn';
-import { PageHeader } from '../components/student/ui/PageHeader';
-import { EmptyState, LoadingState } from '../components/student/ui/StateFeedback';
 
 export const WorkStudyPage: React.FC = () => {
   const { user } = useAuth();
-  const isSupervisor =
-    user?.role === 'supervisor' || user?.role === 'admin' || user?.role === 'system_admin';
+  const isSupervisor = user?.role === 'supervisor' || user?.role === 'admin' || user?.role === 'system_admin';
 
   const [activeTab, setActiveTab] = useState<'jobs' | 'logs'>('jobs');
   const [jobs, setJobs] = useState<WorkStudyJob[]>([]);
@@ -43,7 +26,10 @@ export const WorkStudyPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
 
+  // Job Detail & Application Modal
   const [selectedJob, setSelectedJob] = useState<WorkStudyJob | null>(null);
+  
+  // New Time Log Modal
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [logForm, setLogForm] = useState({
     job_id: '',
@@ -56,9 +42,14 @@ export const WorkStudyPage: React.FC = () => {
   const [submittingLog, setSubmittingLog] = useState(false);
   const [logSuccessMessage, setLogSuccessMessage] = useState('');
 
+  // Supervisor Action Modal
   const [selectedLog, setSelectedLog] = useState<WorkStudyLog | null>(null);
   const [supervisorRemarks, setSupervisorRemarks] = useState('');
   const [updatingLog, setUpdatingLog] = useState(false);
+
+  useEffect(() => {
+    loadData();
+  }, [activeTab]);
 
   const loadData = async () => {
     setLoading(true);
@@ -67,8 +58,8 @@ export const WorkStudyPage: React.FC = () => {
         getWorkStudyJobs(),
         getWorkStudyLogs(),
       ]);
-      setJobs(Array.isArray(jobsData) ? jobsData : []);
-      setLogs(Array.isArray(logsData) ? logsData : []);
+      setJobs(jobsData || []);
+      setLogs(logsData || []);
     } catch (err) {
       console.error('Failed to load work-study data:', err);
     } finally {
@@ -76,17 +67,18 @@ export const WorkStudyPage: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, [activeTab]);
-
+  // Compute calculated hours automatically when clock_in or clock_out changes
   const handleTimeChange = (field: 'clock_in' | 'clock_out', value: string) => {
     const updated = { ...logForm, [field]: value };
     if (updated.clock_in && updated.clock_out) {
       const [h1, m1] = updated.clock_in.split(':').map(Number);
       const [h2, m2] = updated.clock_out.split(':').map(Number);
-      const diff = (h2 * 60 + m2 - (h1 * 60 + m1)) / 60;
-      if (diff > 0) updated.hours_logged = Number(diff.toFixed(2));
+      const start = h1 * 60 + m1;
+      const end = h2 * 60 + m2;
+      if (end > start) {
+        const diff = (end - start) / 60;
+        updated.hours_logged = Number(diff.toFixed(2));
+      }
     }
     setLogForm(updated);
   };
@@ -105,7 +97,7 @@ export const WorkStudyPage: React.FC = () => {
         hours_logged: logForm.hours_logged,
         tasks_completed: logForm.tasks_completed,
       });
-      setLogSuccessMessage('Work-study time log submitted for supervisor verification.');
+      setLogSuccessMessage('Work-study time log submitted successfully for supervisor approval!');
       setIsLogModalOpen(false);
       setLogForm({
         job_id: '',
@@ -139,6 +131,7 @@ export const WorkStudyPage: React.FC = () => {
   };
 
   const departments = ['All', ...Array.from(new Set(jobs.map((j) => j.department)))];
+
   const filteredJobs = jobs.filter((j) => {
     const matchesDept = selectedDept === 'All' || j.department === selectedDept;
     const matchesSearch =
@@ -151,185 +144,182 @@ export const WorkStudyPage: React.FC = () => {
   const totalApprovedHours = logs
     .filter((l) => l.status === 'Approved')
     .reduce((sum, l) => sum + Number(l.hours_logged || 0), 0);
+
   const totalApprovedPayroll = logs
     .filter((l) => l.status === 'Approved')
     .reduce((sum, l) => sum + Number(l.hours_logged || 0) * Number(l.hourly_rate || 120), 0);
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Campus Aid Work-Study"
-        title="Work-Study & Time Logs"
-        description="Browse on-campus student positions and submit your daily hours for supervisor approval and stipend payout."
-        actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsLogModalOpen(true)}
-            leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Log Work Hours
-          </Button>
-        }
-      />
+      {/* Header & Stats Banner */}
+      <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl p-6 text-white shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-xs font-semibold mb-2">
+              <Briefcase className="w-3.5 h-3.5" /> QC Campus Aid Work-Study Program
+            </div>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Work-Study Opportunities & Time Logs</h1>
+            <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
+              Earn competitive hourly stipends while building hands-on professional experience on campus. Log your daily work hours for supervisor verification.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={() => setIsLogModalOpen(true)}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium shadow-lg hover:shadow-emerald-900/40"
+            >
+              <Plus className="w-4 h-4 mr-2" /> Log Work Hours
+            </Button>
+          </div>
+        </div>
 
-      {/* Concise Student Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <Card className="p-4">
-          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            Open Positions
-          </p>
-          <p className="mt-1 font-heading text-xl font-extrabold text-slate-900 dark:text-white">
-            {jobs.length}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            Approved Hours
-          </p>
-          <p className="mt-1 font-heading text-xl font-extrabold text-blue-600 dark:text-blue-400">
-            {totalApprovedHours.toFixed(1)} hrs
-          </p>
-        </Card>
-        <Card className="p-4 col-span-2 sm:col-span-1">
-          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            Earned Stipend
-          </p>
-          <p className="mt-1 font-heading text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
-            {formatCurrency(totalApprovedPayroll)}
-          </p>
-        </Card>
+        {/* Stats Grid */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-white/10">
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+            <div className="text-xs text-blue-200 font-medium">Available Positions</div>
+            <div className="text-2xl font-bold text-white mt-1">{jobs.length} Positions</div>
+          </div>
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+            <div className="text-xs text-blue-200 font-medium">Avg Hourly Rate</div>
+            <div className="text-2xl font-bold text-amber-300 mt-1">₱120.00 / hr</div>
+          </div>
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+            <div className="text-xs text-blue-200 font-medium">Approved Student Hours</div>
+            <div className="text-2xl font-bold text-emerald-300 mt-1">{totalApprovedHours.toFixed(1)} hrs</div>
+          </div>
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+            <div className="text-xs text-blue-200 font-medium">Total Earned Payroll</div>
+            <div className="text-2xl font-bold text-cyan-300 mt-1">{formatCurrency(totalApprovedPayroll)}</div>
+          </div>
+        </div>
       </div>
 
       {logSuccessMessage && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 flex items-center gap-3 text-xs sm:text-sm font-medium">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>{logSuccessMessage}</span>
+        <div className="p-4 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span className="text-sm font-medium">{logSuccessMessage}</span>
         </div>
       )}
 
-      {/* Segmented Tabs */}
-      <div className="grid grid-cols-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1">
+      {/* Tabs */}
+      <div className="flex border-b border-gray-200 bg-white rounded-xl p-1 shadow-sm">
         <button
-          type="button"
           onClick={() => setActiveTab('jobs')}
-          className={`min-h-[42px] px-3 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 py-3 px-4 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-2 ${
             activeTab === 'jobs'
-              ? 'bg-primary text-white'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
           }`}
         >
-          <Briefcase className="w-4 h-4 shrink-0" />
-          <span>Campus Jobs ({jobs.length})</span>
+          <Briefcase className="w-4 h-4" /> Available Campus Jobs ({jobs.length})
         </button>
         <button
-          type="button"
           onClick={() => setActiveTab('logs')}
-          className={`min-h-[42px] px-3 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 py-3 px-4 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-2 ${
             activeTab === 'logs'
-              ? 'bg-primary text-white'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
           }`}
         >
-          <Clock className="w-4 h-4 shrink-0" />
-          <span>Time Logs ({logs.length})</span>
+          <Clock className="w-4 h-4" /> Time Logs & Payroll Verification ({logs.length})
         </button>
       </div>
 
       {/* TAB 1: AVAILABLE JOBS */}
       {activeTab === 'jobs' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="space-y-6">
+          {/* Filters */}
+          <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 absolute left-3 top-3 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search position title or department..."
+                placeholder="Search job title, department..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full h-11 pl-10 pr-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-            <select
-              aria-label="Filter by department"
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className="h-11 px-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
-            >
-              {departments.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <span className="text-xs font-semibold text-gray-500 uppercase">Department:</span>
+              <select
+                value={selectedDept}
+                onChange={(e) => setSelectedDept(e.target.value)}
+                className="py-2 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {departments.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
+          {/* Job Grid */}
           {loading ? (
-            <LoadingState label="Loading work-study positions..." rows={3} />
+            <div className="p-12 text-center text-gray-500">Loading available positions...</div>
           ) : filteredJobs.length === 0 ? (
-            <EmptyState
-              icon={<Briefcase className="h-6 w-6 text-blue-600" />}
-              title="No Work-Study Positions Found"
-              description="No open campus positions match your search filter right now."
-            />
+            <div className="p-12 text-center bg-white rounded-xl border border-gray-100">
+              <Briefcase className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+              <p className="text-gray-500 text-sm font-medium">No work-study positions found matching your filter.</p>
+            </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {filteredJobs.map((job) => (
-                <Card key={job.id} hoverEffect className="flex flex-col justify-between">
-                  <CardHeader className="pb-2">
+                <Card key={job.id} className="hover:shadow-lg transition-shadow border-gray-200 flex flex-col justify-between">
+                  <CardHeader>
                     <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1.5 min-w-0">
-                        <Badge variant="primary" size="sm">
+                      <div>
+                        <Badge variant="outline" className="mb-2 bg-blue-50 text-blue-700 border-blue-200">
                           {job.department}
                         </Badge>
-                        <CardTitle className="text-base leading-snug">{job.title}</CardTitle>
+                        <CardTitle className="text-lg font-bold text-gray-900">{job.title}</CardTitle>
                       </div>
-                      <span className="shrink-0 font-heading text-sm font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 rounded-xl border border-emerald-200/80 dark:border-emerald-800/70">
-                        ₱{Number(job.hourly_rate).toFixed(0)}/hr
+                      <span className="text-lg font-extrabold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200">
+                        ₱{Number(job.hourly_rate).toFixed(2)}/hr
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 pt-1">
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5" /> {job.location}
+                    <CardDescription className="text-xs text-gray-500 flex items-center gap-4 mt-2">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-gray-400" /> {job.location}
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" /> Max {job.max_hours_per_week} hrs/wk
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-gray-400" /> Max {job.max_hours_per_week} hrs/wk
                       </span>
-                    </div>
+                    </CardDescription>
                   </CardHeader>
 
-                  <CardContent className="space-y-3 pt-1">
-                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                      {job.description}
-                    </p>
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs flex items-center justify-between text-slate-500 dark:text-slate-400">
-                      <span className="truncate pr-2">
-                        Supervisor:{' '}
-                        <strong className="text-slate-800 dark:text-slate-200">
-                          {job.supervisor_name}
-                        </strong>
-                      </span>
-                      <span className="shrink-0 font-semibold text-blue-600 dark:text-blue-400">
-                        {job.slots_filled}/{job.slots_available} filled
+                  <CardContent className="space-y-3">
+                    <p className="text-xs text-gray-600 line-clamp-3 leading-relaxed">{job.description}</p>
+                    
+                    <div className="pt-2 border-t border-gray-100 text-xs flex items-center justify-between text-gray-500">
+                      <span>Supervisor: <strong className="text-gray-700">{job.supervisor_name}</strong></span>
+                      <span className="font-semibold text-blue-600">
+                        {job.slots_filled} / {job.slots_available} Slots Filled
                       </span>
                     </div>
                   </CardContent>
 
-                  <CardFooter className="pt-2 gap-2 justify-between">
-                    <Button variant="outline" size="sm" onClick={() => setSelectedJob(job)}>
-                      Details
+                  <div className="p-4 bg-gray-50 border-t border-gray-100 rounded-b-xl flex items-center justify-between">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelectedJob(job)}
+                    >
+                      View Position Details
                     </Button>
                     <Button
-                      variant="primary"
                       size="sm"
+                      className="bg-blue-600 hover:bg-blue-500 text-white"
                       onClick={() => {
                         setLogForm({ ...logForm, job_id: String(job.id) });
                         setIsLogModalOpen(true);
                       }}
                     >
-                      Log Hours
+                      Log Hours for this Job
                     </Button>
-                  </CardFooter>
+                  </div>
                 </Card>
               ))}
             </div>
@@ -337,199 +327,123 @@ export const WorkStudyPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: TIME LOGS (Responsive Mobile Cards + Desktop Table) */}
+      {/* TAB 2: TIME LOGS & PAYROLL VERIFICATION */}
       {activeTab === 'logs' && (
-        <div className="space-y-3">
-          {loading ? (
-            <LoadingState label="Loading work-study logs..." rows={3} />
-          ) : logs.length === 0 ? (
-            <EmptyState
-              icon={<Clock className="h-6 w-6 text-blue-600" />}
-              title="No Time Logs Recorded Yet"
-              description="Submit your daily work hours so your department supervisor can verify and authorize your stipend."
-              action={
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsLogModalOpen(true)}
-                  leftIcon={<Plus className="h-4 w-4" />}
-                >
-                  Submit Time Log
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              {/* Mobile Card Stack (< md) */}
-              <div className="space-y-3 md:hidden">
-                {logs.map((log) => {
-                  const pay = Number(log.hours_logged || 0) * Number(log.hourly_rate || 120);
-                  return (
-                    <Card key={log.id} className="p-4 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                            {log.log_code || `#${log.id}`}
-                          </span>
-                          <p className="font-heading text-sm font-bold text-slate-900 dark:text-white truncate">
-                            {log.job_title || 'Work-Study Position'}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {formatDate(log.work_date)} · {log.clock_in} – {log.clock_out}
-                          </p>
-                        </div>
-                        <Badge
-                          variant={
-                            log.status === 'Approved'
-                              ? 'success'
-                              : log.status === 'Rejected'
-                                ? 'destructive'
-                                : 'warning'
-                          }
-                          size="sm"
-                        >
-                          {log.status}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                        <span className="font-bold text-slate-800 dark:text-slate-200">
-                          {log.hours_logged} hrs
-                        </span>
-                        <span className="font-extrabold text-emerald-700 dark:text-emerald-400">
-                          {formatCurrency(pay)}
-                        </span>
-                      </div>
-                      {isSupervisor && log.status === 'Pending Approval' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="w-full"
-                          onClick={() => setSelectedLog(log)}
-                        >
-                          Verify & Approve
-                        </Button>
-                      )}
-                    </Card>
-                  );
-                })}
+        <Card className="shadow-sm border-gray-200">
+          <CardHeader>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-lg font-bold text-gray-900">Student Work Hours Audit Trail</CardTitle>
+                <CardDescription className="text-xs text-gray-500 mt-0.5">
+                  Real-time clock-in records verified by department supervisors for bi-weekly stipend payout.
+                </CardDescription>
               </div>
+              <Button
+                onClick={() => setIsLogModalOpen(true)}
+                className="bg-blue-600 hover:bg-blue-500 text-white text-xs"
+              >
+                <Plus className="w-3.5 h-3.5 mr-1.5" /> Submit New Time Log
+              </Button>
+            </div>
+          </CardHeader>
 
-              {/* Desktop Table (md+) */}
-              <Card className="hidden md:block overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300 border-collapse">
-                    <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800 uppercase text-[10px] tracking-wider">
-                      <tr>
-                        <th className="py-3 px-4">Ref</th>
-                        <th className="py-3 px-4">Position</th>
-                        <th className="py-3 px-4">Date & Time</th>
-                        <th className="py-3 px-4">Hours</th>
-                        <th className="py-3 px-4">Est. Stipend</th>
-                        <th className="py-3 px-4">Status</th>
-                        {isSupervisor && <th className="py-3 px-4 text-right">Action</th>}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {logs.map((log) => {
-                        const pay = Number(log.hours_logged || 0) * Number(log.hourly_rate || 120);
-                        return (
-                          <tr
-                            key={log.id}
-                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
-                          >
-                            <td className="py-3 px-4 font-mono font-bold text-blue-600 dark:text-blue-400">
-                              {log.log_code || `#${log.id}`}
-                            </td>
-                            <td className="py-3 px-4">
-                              <div className="font-semibold text-slate-900 dark:text-white">
-                                {log.job_title || 'Work-Study Position'}
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                {log.job_department || ''}
-                              </div>
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <div className="font-medium text-slate-800 dark:text-slate-200">
-                                {formatDate(log.work_date)}
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                {log.clock_in} – {log.clock_out}
-                              </div>
-                            </td>
-                            <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
-                              {log.hours_logged} hrs
-                            </td>
-                            <td className="py-3 px-4 font-bold text-emerald-700 dark:text-emerald-400">
-                              {formatCurrency(pay)}
-                            </td>
-                            <td className="py-3 px-4">
-                              <Badge
-                                variant={
-                                  log.status === 'Approved'
-                                    ? 'success'
-                                    : log.status === 'Rejected'
-                                      ? 'destructive'
-                                      : 'warning'
-                                }
-                                size="sm"
-                              >
-                                {log.status === 'Approved' ? (
-                                  <CheckCircle2 className="w-3 h-3" />
-                                ) : log.status === 'Rejected' ? (
-                                  <XCircle className="w-3 h-3" />
-                                ) : (
-                                  <AlertCircle className="w-3 h-3" />
-                                )}
-                                {log.status}
+          <CardContent className="p-0">
+            {loading ? (
+              <div className="p-12 text-center text-gray-500 text-sm">Loading work logs...</div>
+            ) : logs.length === 0 ? (
+              <div className="p-12 text-center text-gray-500 text-sm">
+                No time logs recorded yet. Click "Submit New Time Log" above to record your work hours.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-gray-600 border-collapse">
+                  <thead className="bg-gray-50 text-gray-700 font-semibold border-b border-gray-200 uppercase text-[10px] tracking-wider">
+                    <tr>
+                      <th className="py-3 px-4">Log Ref</th>
+                      <th className="py-3 px-4">Student</th>
+                      <th className="py-3 px-4">Job Title & Dept</th>
+                      <th className="py-3 px-4">Work Date</th>
+                      <th className="py-3 px-4">Hours</th>
+                      <th className="py-3 px-4">Est. Pay</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {logs.map((log) => {
+                      const pay = Number(log.hours_logged || 0) * Number(log.hourly_rate || 120);
+                      return (
+                        <tr key={log.id} className="hover:bg-gray-50/80 transition-colors">
+                          <td className="py-3 px-4 font-mono font-bold text-blue-700">{log.log_code || `#${log.id}`}</td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-gray-900">{log.student_name || user?.name}</div>
+                            <div className="text-[10px] text-gray-400">{log.student_email || user?.email}</div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-medium text-gray-800">{log.job_title || 'Campus Technical Assistant'}</div>
+                            <div className="text-[10px] text-gray-400">{log.job_department || 'University Library'}</div>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <div className="font-medium">{formatDate(log.work_date)}</div>
+                            <div className="text-[10px] text-gray-400">{log.clock_in} - {log.clock_out}</div>
+                          </td>
+                          <td className="py-3 px-4 font-bold text-gray-900">{log.hours_logged} hrs</td>
+                          <td className="py-3 px-4 font-extrabold text-emerald-700">{formatCurrency(pay)}</td>
+                          <td className="py-3 px-4">
+                            {log.status === 'Approved' ? (
+                              <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300">
+                                <CheckCircle2 className="w-3 h-3 mr-1" /> Approved
                               </Badge>
-                            </td>
-                            {isSupervisor && (
-                              <td className="py-3 px-4 text-right">
-                                {log.status === 'Pending Approval' ? (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => setSelectedLog(log)}
-                                  >
-                                    Verify
-                                  </Button>
-                                ) : (
-                                  <span className="text-[11px] text-slate-400">Reviewed</span>
-                                )}
-                              </td>
+                            ) : log.status === 'Rejected' ? (
+                              <Badge className="bg-rose-100 text-rose-800 border-rose-300">
+                                <XCircle className="w-3 h-3 mr-1" /> Rejected
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-amber-100 text-amber-800 border-amber-300">
+                                <AlertCircle className="w-3 h-3 mr-1" /> Pending Verification
+                              </Badge>
                             )}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            </>
-          )}
-        </div>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            {isSupervisor && log.status === 'Pending Approval' ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-xs border-blue-300 text-blue-700 hover:bg-blue-50"
+                                onClick={() => setSelectedLog(log)}
+                              >
+                                Verify & Approve
+                              </Button>
+                            ) : (
+                              <span className="text-[11px] text-gray-400 italic">
+                                {log.status === 'Approved' ? 'Verified' : 'Under Review'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* MODAL 1: SUBMIT TIME LOG */}
       {isLogModalOpen && (
-        <Modal
-          isOpen={isLogModalOpen}
-          onClose={() => setIsLogModalOpen(false)}
-          title="Log Work-Study Hours"
-          description="Submit your daily shift for supervisor review."
-        >
+        <Modal isOpen={isLogModalOpen} onClose={() => setIsLogModalOpen(false)} title="Log Work-Study Hours">
           <form onSubmit={handleLogSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Work Position *
-              </label>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Select Work Position</label>
               <select
                 required
                 value={logForm.job_id}
                 onChange={(e) => setLogForm({ ...logForm, job_id: e.target.value })}
-                className="w-full h-11 px-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                className="w-full p-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500"
               >
-                <option value="">Choose a work-study position</option>
+                <option value="">-- Choose Job --</option>
                 {jobs.map((j) => (
                   <option key={j.id} value={j.id}>
                     {j.title} ({j.department}) — ₱{j.hourly_rate}/hr
@@ -538,74 +452,62 @@ export const WorkStudyPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  Date
-                </label>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Date</label>
                 <input
                   type="date"
                   required
                   value={logForm.work_date}
                   onChange={(e) => setLogForm({ ...logForm, work_date: e.target.value })}
-                  className="w-full h-11 px-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  Clock In
-                </label>
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Clock In</label>
                 <input
                   type="time"
                   required
                   value={logForm.clock_in}
                   onChange={(e) => handleTimeChange('clock_in', e.target.value)}
-                  className="w-full h-11 px-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  Clock Out
-                </label>
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Clock Out</label>
                 <input
                   type="time"
                   required
                   value={logForm.clock_out}
                   onChange={(e) => handleTimeChange('clock_out', e.target.value)}
-                  className="w-full h-11 px-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm"
                 />
               </div>
             </div>
 
-            <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200/80 dark:border-blue-800/70 text-xs flex justify-between items-center text-blue-900 dark:text-blue-200 font-medium">
-              <span>
-                Net Hours: <strong>{logForm.hours_logged} hrs</strong>
-              </span>
-              <span>
-                Est. Payout: <strong>₱{(logForm.hours_logged * 120).toFixed(2)}</strong>
-              </span>
+            <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 text-xs flex justify-between items-center text-blue-900 font-medium">
+              <span>Calculated Net Hours: <strong>{logForm.hours_logged} hrs</strong></span>
+              <span>Est. Payout: <strong>₱{(logForm.hours_logged * 120).toFixed(2)}</strong></span>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Tasks Completed *
-              </label>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Tasks Completed / Deliverables</label>
               <textarea
                 required
                 rows={3}
-                placeholder="Briefly describe the tasks you completed during this shift..."
+                placeholder="Describe work completed (e.g. cataloged 45 new library reference books, assisted lab students with C++ setup)..."
                 value={logForm.tasks_completed}
                 onChange={(e) => setLogForm({ ...logForm, tasks_completed: e.target.value })}
-                className="w-full p-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                className="w-full p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Button variant="outline" size="sm" onClick={() => setIsLogModalOpen(false)}>
+            <div className="flex justify-end gap-2 pt-2 border-t">
+              <Button variant="outline" type="button" onClick={() => setIsLogModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm" isLoading={submittingLog}>
-                Submit Log
+              <Button type="submit" disabled={submittingLog} className="bg-blue-600 hover:bg-blue-500 text-white">
+                {submittingLog ? 'Submitting...' : 'Submit Log for Verification'}
               </Button>
             </div>
           </form>
@@ -614,19 +516,35 @@ export const WorkStudyPage: React.FC = () => {
 
       {/* MODAL 2: JOB DETAILS */}
       {selectedJob && (
-        <Modal
-          isOpen={Boolean(selectedJob)}
-          onClose={() => setSelectedJob(null)}
-          title={selectedJob.title}
-          description={`${selectedJob.department} · ${selectedJob.location}`}
-          footer={
-            <>
-              <Button variant="outline" size="sm" onClick={() => setSelectedJob(null)}>
+        <Modal isOpen={Boolean(selectedJob)} onClose={() => setSelectedJob(null)} title={selectedJob.title}>
+          <div className="space-y-4 text-xs text-gray-700">
+            <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 flex justify-between items-center">
+              <div>
+                <span className="font-semibold text-gray-900">{selectedJob.department}</span>
+                <div className="text-gray-500">{selectedJob.location}</div>
+              </div>
+              <div className="text-right">
+                <span className="text-lg font-extrabold text-emerald-600">₱{selectedJob.hourly_rate}/hr</span>
+                <div className="text-gray-500">Max {selectedJob.max_hours_per_week} hrs/wk</div>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-gray-900 uppercase tracking-wider mb-1 text-[11px]">Position Description</h4>
+              <p className="leading-relaxed bg-gray-50 p-3 rounded-lg border border-gray-100">{selectedJob.description}</p>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-gray-900 uppercase tracking-wider mb-1 text-[11px]">Supervisor Contact</h4>
+              <p className="font-medium text-gray-800">{selectedJob.supervisor_name} ({selectedJob.supervisor_email})</p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <Button variant="outline" onClick={() => setSelectedJob(null)}>
                 Close
               </Button>
               <Button
-                variant="primary"
-                size="sm"
+                className="bg-blue-600 hover:bg-blue-500 text-white"
                 onClick={() => {
                   const jobToLog = selectedJob;
                   setSelectedJob(null);
@@ -636,87 +554,55 @@ export const WorkStudyPage: React.FC = () => {
               >
                 Log Work Hours
               </Button>
-            </>
-          }
-        >
-          <div className="space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex justify-between items-center">
-              <div>
-                <p className="font-bold text-slate-900 dark:text-white">
-                  {selectedJob.supervisor_name}
-                </p>
-                <p className="text-xs text-slate-500">{selectedJob.supervisor_email}</p>
-              </div>
-              <div className="text-right">
-                <p className="font-heading text-base font-extrabold text-emerald-700 dark:text-emerald-400">
-                  ₱{selectedJob.hourly_rate}/hr
-                </p>
-                <p className="text-xs text-slate-500">Max {selectedJob.max_hours_per_week} hrs/wk</p>
-              </div>
             </div>
-            <p className="leading-relaxed">{selectedJob.description}</p>
           </div>
         </Modal>
       )}
 
-      {/* MODAL 3: SUPERVISOR APPROVAL (Preserved intact) */}
+      {/* MODAL 3: SUPERVISOR APPROVAL */}
       {selectedLog && (
-        <Modal
-          isOpen={Boolean(selectedLog)}
-          onClose={() => setSelectedLog(null)}
-          title="Supervisor Time Log Verification"
-          footer={
-            <>
+        <Modal isOpen={Boolean(selectedLog)} onClose={() => setSelectedLog(null)} title="Supervisor Time Log Verification">
+          <div className="space-y-4 text-xs">
+            <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+              <div className="font-bold text-gray-900 text-sm">{selectedLog.student_name || 'Student'}</div>
+              <div className="text-gray-500">{selectedLog.job_title} — {selectedLog.job_department}</div>
+              <div className="mt-2 text-blue-700 font-semibold">
+                Date: {formatDate(selectedLog.work_date)} ({selectedLog.clock_in} - {selectedLog.clock_out}) — <strong>{selectedLog.hours_logged} hrs</strong>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Tasks Completed</label>
+              <p className="p-2.5 bg-white border border-gray-200 rounded-lg text-gray-700">{selectedLog.tasks_completed}</p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Supervisor Remarks / Verification Notes</label>
+              <textarea
+                rows={2}
+                placeholder="Optional comments for student or payroll record..."
+                value={supervisorRemarks}
+                onChange={(e) => setSupervisorRemarks(e.target.value)}
+                className="w-full p-2.5 border border-gray-300 rounded-lg text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t">
               <Button
                 variant="outline"
-                size="sm"
+                className="border-rose-300 text-rose-700 hover:bg-rose-50"
                 disabled={updatingLog}
                 onClick={() => handleStatusUpdate('Rejected')}
               >
-                Reject
+                Reject Log
               </Button>
               <Button
-                variant="primary"
-                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-500 text-white"
                 disabled={updatingLog}
                 onClick={() => handleStatusUpdate('Approved')}
               >
-                Approve Hours
+                Approve Hours & Payout
               </Button>
-            </>
-          }
-        >
-          <div className="space-y-4 text-xs">
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-              <p className="font-bold text-slate-900 dark:text-white text-sm">
-                {selectedLog.student_name || 'Student'}
-              </p>
-              <p className="text-slate-500">
-                {selectedLog.job_title} — {selectedLog.job_department}
-              </p>
-              <p className="mt-1.5 text-blue-600 dark:text-blue-400 font-semibold">
-                {formatDate(selectedLog.work_date)} ({selectedLog.clock_in} –{' '}
-                {selectedLog.clock_out}) · {selectedLog.hours_logged} hrs
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                Tasks Completed
-              </p>
-              <p className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl">
-                {selectedLog.tasks_completed}
-              </p>
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                Supervisor Remarks
-              </label>
-              <textarea
-                rows={2}
-                value={supervisorRemarks}
-                onChange={(e) => setSupervisorRemarks(e.target.value)}
-                className="w-full p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs"
-              />
             </div>
           </div>
         </Modal>

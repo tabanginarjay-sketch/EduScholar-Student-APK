@@ -1,7 +1,6 @@
 // frontend/src/context/WebSocketContext.tsx
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
-import { resolveWebSocketUrl } from '../utils/nativeMobile';
 
 export interface DatabaseEvent {
   type: 'DB_EVENT';
@@ -28,7 +27,9 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const connect = useCallback(() => {
     try {
-      const wsUrl = resolveWebSocketUrl();
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const host = window.location.hostname === 'localhost' ? 'localhost:5000' : window.location.host;
+      const wsUrl = `${protocol}//${host}/ws`;
 
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;

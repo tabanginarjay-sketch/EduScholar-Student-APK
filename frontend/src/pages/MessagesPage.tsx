@@ -106,7 +106,6 @@ export const MessagesPage: React.FC = () => {
   const [messageInput, setMessageInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTabFilter, setActiveTabFilter] = useState<'all' | 'active'>('all');
-  const [mobileChatPane, setMobileChatPane] = useState<'list' | 'chat'>('chat');
   const [isSending, setIsSending] = useState(false);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -377,96 +376,39 @@ export const MessagesPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-300">
-      {/* Header & Live Desk Operating Status */}
-      <div className="rounded-3xl bg-card border border-border shadow-soft p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 text-xs">
-              <Link
-                to={backNav.path}
-                className="font-semibold text-primary hover:underline inline-flex items-center gap-1"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" /> {backNav.label}
-              </Link>
-              <span className="text-muted-foreground">/</span>
-              <span className="text-muted-foreground font-medium">Messages &amp; Support</span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-heading font-bold text-xl sm:text-2xl text-foreground tracking-tight">
-                {isTreasury
-                  ? 'Treasury Communications & Inter-Agency Hotlines'
-                  : isSupervisor
-                  ? 'Academic Evaluation & Supervisor Hotlines'
-                  : isSchoolCoordinator
-                  ? 'School Coordinator & Institutional Communications'
-                  : isScholarshipAdmin
-                  ? 'Official Live Support Desk & Communications'
-                  : 'Messages & Live Support'}
-              </h1>
-              <Badge variant={phtInfo.isOpen ? 'success' : 'destructive'} size="sm">
-                {phtInfo.isOpen ? 'Desk Online' : 'Desk Closed'}
-              </Badge>
-            </div>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              {isTreasury
-                ? 'Direct coordination hotlines with the Scholarship Board Administration, COA Audit Office, and University Bursars.'
-                : isSupervisor
-                ? 'Direct coordination hotlines with Scholarship Administration, School Registrars, and Evaluation Advisory Desks.'
-                : isSchoolCoordinator
-                ? 'Direct coordination hotlines with Scholarship Administration and City Treasury for certified masterlists and billing.'
-                : isScholarshipAdmin
-                ? 'Manage live applicant inquiries, answer real-time student messages, and broadcast citywide advisories.'
-                : 'Message the Quezon City Scholarship Helpdesk directly during operating hours (8:00 AM – 5:00 PM PHT) and view official advisories.'}
-            </p>
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Live Support Operating Schedule Banner */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-soft flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div
+            className={`h-11 w-11 rounded-xl flex items-center justify-center font-bold text-lg shrink-0 ${
+              phtInfo.isOpen
+                ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-rose-50 dark:bg-rose-950 text-rose-600 border border-rose-200 dark:border-rose-800'
+            }`}
+          >
+            {phtInfo.isOpen ? '🟢' : '🛑'}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {isScholarshipAdmin && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setShowBulkModal(true)}
-                leftIcon={<Megaphone className="h-4 w-4" />}
-              >
-                Post Announcement
-              </Button>
-            )}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                loadAnnouncements();
-                loadConversations();
-              }}
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            >
-              Refresh
-            </Button>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-extrabold text-sm text-slate-900 dark:text-white">
+                {phtInfo.isOpen ? 'Live Support Chat is ONLINE' : 'Live Support Chat is CLOSED'}
+              </span>
+              <Badge variant={phtInfo.isOpen ? 'success' : 'destructive'} size="sm">
+                {phtInfo.isOpen ? 'Live Desk Active (8:00 AM – 5:00 PM)' : 'Closed • Reopens 8:00 AM PHT'}
+              </Badge>
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                🕒 PHT: {phtInfo.formattedTime}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Live Support Operating Hours: <strong>8:00 AM to 5:00 PM Philippine Standard Time (PHT)</strong>. Channels automatically close at 5:00 PM and reopen at 8:00 AM PHT.
+            </p>
           </div>
         </div>
 
-        {/* Compact Live Operating Hours & WebSocket Sync Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/70 text-[11px]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 font-semibold px-2.5 py-1 rounded-lg border ${
-                phtInfo.isOpen
-                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5 shrink-0" />
-              {phtInfo.isOpen ? '8:00 AM – 5:00 PM PHT' : 'Reopens 8:00 AM PHT'}
-            </span>
-            <span className="font-mono font-semibold text-muted-foreground bg-slate-100/80 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
-              PHT: {phtInfo.formattedTime}
-            </span>
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
             <span
               className={`h-2 w-2 rounded-full ${
                 isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
@@ -477,30 +419,110 @@ export const MessagesPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Header Banner */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-soft">
+        <div>
+          {/* Breadcrumb Navigation */}
+          <div className="flex items-center gap-2 mb-1.5">
+            <Link
+              to={backNav.path}
+              className="text-xs font-extrabold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center gap-1 transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> {backNav.label}
+            </Link>
+            <span className="text-slate-400 text-xs">/</span>
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              Live Support Chat
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 mb-1">
+            <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white">
+              {isTreasury
+                ? 'Treasury Communications & Inter-Agency Hotlines'
+                : isSupervisor
+                ? 'Academic Evaluation & Supervisor Hotlines'
+                : isSchoolCoordinator
+                ? 'School Coordinator & Institutional Communications'
+                : isScholarshipAdmin
+                ? 'Official Live Support Desk & Communications'
+                : 'Help Desk & Live Support Chat'}
+            </h1>
+            <Badge variant="primary" size="sm">
+              {isTreasury
+                ? 'Treasury Desk'
+                : isSupervisor
+                ? 'Supervisor Desk'
+                : isSchoolCoordinator
+                ? 'Coordinator Desk'
+                : isScholarshipAdmin
+                ? 'Live Helpdesk'
+                : 'Live Support'}
+            </Badge>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">
+            {isTreasury
+              ? 'Direct coordination hotlines with the Scholarship Board Administration, COA Audit Office, and University Bursars regarding budget drawdowns and disbursement reconciliations.'
+              : isSupervisor
+              ? 'Direct coordination hotlines with Scholarship Administration, School Registrars, and Evaluation Advisory Desks.'
+              : isSchoolCoordinator
+              ? 'Direct coordination hotlines with Scholarship Administration and City Treasury for certified masterlists and institutional billing.'
+              : isScholarshipAdmin
+              ? 'Manage live applicant inquiries, answer real-time student messages, and broadcast citywide scholarship advisories.'
+              : 'Direct real-time communication hotline with the Quezon City Scholarship Helpdesk and financial aid counselors.'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {isScholarshipAdmin && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setShowBulkModal(true)}
+              className="bg-blue-600 hover:bg-blue-700 font-bold text-xs shadow-xs"
+              leftIcon={<Megaphone className="h-4 w-4" />}
+            >
+              Post Announcement
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              loadAnnouncements();
+              loadConversations();
+            }}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5 text-slate-500" />}
+            className="font-bold text-xs cursor-pointer"
+          >
+            Refresh
+          </Button>
+        </div>
+      </div>
+
       {/* View Switcher Tabs for Admin/Staff */}
       {isAdminOrStaff && (
         <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-200/60 dark:bg-slate-800/80 rounded-2xl w-fit text-xs font-bold">
           <button
-            type="button"
             onClick={() => setMainTab('live_dashboard')}
             className={`px-4 py-2 rounded-xl transition-all cursor-pointer ${
               mainTab === 'live_dashboard'
-                ? 'bg-primary text-white shadow-sm'
-                : 'text-slate-700 dark:text-slate-300 hover:text-foreground'
+                ? 'bg-blue-600 text-white shadow-md font-extrabold'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Live Chat Queue &amp; Statuses
+            🟢 Live Chat Queue & Statuses
           </button>
           <button
-            type="button"
             onClick={() => setMainTab('direct_chat')}
             className={`px-4 py-2 rounded-xl transition-all cursor-pointer ${
               mainTab === 'direct_chat'
-                ? 'bg-primary text-white shadow-sm'
-                : 'text-slate-700 dark:text-slate-300 hover:text-foreground'
+                ? 'bg-blue-600 text-white shadow-md font-extrabold'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Inter-Agency Channels &amp; Announcements
+            💬 Inter-Agency Channels & Announcements
           </button>
         </div>
       )}
@@ -509,55 +531,46 @@ export const MessagesPage: React.FC = () => {
         <AdminLiveChatDashboard />
       ) : (
         <>
-      <Card className="border-blue-200/80 dark:border-blue-900/50 bg-blue-50/30 dark:bg-blue-950/20">
-        <CardHeader
-          className="flex flex-row items-center justify-between gap-3 py-4 cursor-pointer"
-          onClick={() => setShowAnnouncements(!showAnnouncements)}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+      <Card className="border border-blue-200 dark:border-blue-900/50 bg-gradient-to-br from-blue-50/50 via-white to-indigo-50/30 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/20">
+        <CardHeader className="flex flex-row items-center justify-between pb-3 cursor-pointer" onClick={() => setShowAnnouncements(!showAnnouncements)}>
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
               <Megaphone className="h-4 w-4" />
             </div>
-            <div className="min-w-0">
-              <CardTitle className="text-sm flex flex-wrap items-center gap-2">
-                <span className="truncate">Official Advisories &amp; Announcements</span>
-                <Badge variant="primary" size="sm">
+            <div>
+              <CardTitle className="text-sm font-extrabold text-blue-950 dark:text-blue-200 flex items-center gap-2">
+                Citywide Scholarship Announcements & Advisories
+                <Badge variant="primary" size="sm" className="text-[10px]">
                   {announcements.length} Active
                 </Badge>
               </CardTitle>
-              <CardDescription className="truncate">
-                Notices regarding payouts, evaluation schedules, and renewal cycles
+              <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                Official notices regarding payouts, evaluation updates, and renewal cycles
               </CardDescription>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label={showAnnouncements ? 'Collapse announcements' : 'Expand announcements'}
-            className="text-muted-foreground hover:text-foreground p-1.5 shrink-0 cursor-pointer"
-          >
+          <button className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
             {showAnnouncements ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
         </CardHeader>
 
         {showAnnouncements && (
-          <CardContent className="pt-0 border-t border-border/60">
+          <CardContent className="pt-0 border-t border-blue-100 dark:border-blue-900/30">
             {announcements.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">
-                No active announcements currently posted.
-              </p>
+              <p className="text-xs text-slate-400 py-3 text-center">No active announcements currently posted.</p>
             ) : (
               <div className="space-y-3 pt-3">
                 {announcements.map((anc) => (
                   <div
                     key={anc.id}
-                    className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5"
+                    className="p-3 rounded-2xl bg-white dark:bg-slate-800/80 border border-blue-100 dark:border-blue-900/40 space-y-1.5 shadow-xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="font-mono text-[11px] font-bold text-primary">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
                           {anc.announcement_code}
                         </span>
-                        <h4 className="font-bold text-sm text-foreground">{anc.title}</h4>
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-white">{anc.title}</h4>
                         {anc.priority === 'urgent' && (
                           <Badge variant="destructive" size="sm">
                             Urgent
@@ -569,12 +582,12 @@ export const MessagesPage: React.FC = () => {
                           </Badge>
                         )}
                       </div>
-                      <Badge variant="outline" size="sm">
+                      <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-800">
                         To: {anc.target_group}
-                      </Badge>
+                      </span>
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{anc.message}</p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-foreground">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">{anc.message}</p>
+                    <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400 font-medium">
                       <span>Sent by: {anc.sent_by}</span>
                       <span>{formatDate(anc.created_at)}</span>
                     </div>
@@ -586,16 +599,12 @@ export const MessagesPage: React.FC = () => {
         )}
       </Card>
 
-      {/* Main Direct Live Chat Interface — Responsive two-pane switcher on mobile, side-by-side on md+ */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:h-[580px]">
+      {/* Main Direct Live Chat Interface */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[580px]">
         {/* Left Sidebar: Live Communication Channels List */}
-        <Card
-          className={`p-3.5 space-y-3 flex-col h-[520px] md:h-full ${
-            mobileChatPane === 'list' ? 'flex' : 'hidden md:flex'
-          }`}
-        >
+        <Card className="p-3.5 space-y-3 flex flex-col border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
               {isTreasury
                 ? 'Treasury Hotlines'
                 : isSupervisor
@@ -604,21 +613,22 @@ export const MessagesPage: React.FC = () => {
                 ? 'Institutional Hotlines'
                 : isScholarshipAdmin
                 ? 'Live Student Inquiries'
-                : 'Support Desks'}
+                : 'Live Support Desks'}
             </span>
             <Badge variant="primary" size="sm">
               {conversations.length} Desks
             </Badge>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-semibold">
+          {/* Quick Filter Tabs */}
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setActiveTabFilter('all')}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 py-1 rounded-lg transition-all ${
                 activeTabFilter === 'all'
-                  ? 'bg-card text-primary shadow-xs font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               All Channels
@@ -626,10 +636,10 @@ export const MessagesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTabFilter('active')}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 py-1 rounded-lg transition-all ${
                 activeTabFilter === 'active'
-                  ? 'bg-card text-emerald-600 dark:text-emerald-400 shadow-xs font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               Active
@@ -637,22 +647,22 @@ export const MessagesPage: React.FC = () => {
           </div>
 
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
               id="messages-search-query"
               name="searchQuery"
               type="text"
-              placeholder={isScholarshipAdmin ? 'Search student name or ID...' : 'Search channels...'}
+              placeholder={isScholarshipAdmin ? 'Search student name or ID...' : 'Search channels & messages...'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-border text-foreground rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
+              className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl focus:outline-none focus:border-blue-600 font-medium placeholder:text-slate-400"
             />
           </div>
 
           <div className="space-y-1.5 flex-1 overflow-y-auto pr-1">
             {filteredConversations.length === 0 ? (
-              <div className="p-6 text-center text-xs text-muted-foreground space-y-2">
-                <MessageSquare className="h-6 w-6 mx-auto opacity-50" />
+              <div className="p-6 text-center text-xs text-slate-400 space-y-2">
+                <MessageSquare className="h-6 w-6 mx-auto text-slate-300 opacity-60" />
                 <p>No communication channels match your search.</p>
               </div>
             ) : (
@@ -660,24 +670,22 @@ export const MessagesPage: React.FC = () => {
                 const isSelected = selectedConv?.conversation_id === c.conversation_id;
 
                 return (
-                  <button
-                    type="button"
+                  <div
                     key={c.conversation_id}
                     onClick={() => {
                       setSelectedConv(c);
-                      setMobileChatPane('chat');
                       loadMessagesForSelected(c.conversation_id);
                     }}
-                    className={`w-full text-left p-3 rounded-2xl flex items-center gap-3 cursor-pointer transition-all border ${
+                    className={`p-3 rounded-2xl flex items-center gap-3 cursor-pointer transition-all border ${
                       isSelected
-                        ? 'bg-blue-50/80 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 border-transparent text-muted-foreground'
+                        ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 shadow-xs'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     <div
                       className={`h-9 w-9 rounded-full font-bold flex items-center justify-center text-xs shrink-0 ${
                         isSelected
-                          ? 'bg-primary text-white'
+                          ? 'bg-blue-600 text-white shadow-xs'
                           : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                       }`}
                     >
@@ -685,18 +693,22 @@ export const MessagesPage: React.FC = () => {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-center gap-2 mb-0.5">
-                        <p className="text-xs font-bold truncate text-foreground">
+                      <div className="flex justify-between items-center mb-0.5">
+                        <p
+                          className={`text-xs font-bold truncate ${
+                            isSelected ? 'text-blue-950 dark:text-blue-200' : 'text-slate-900 dark:text-white'
+                          }`}
+                        >
                           {c.participant_name}
                         </p>
                         {c.unread_count > 0 && (
-                          <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                          <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
                             {c.unread_count}
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                      <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                         {c.academic_status && (
                           <Badge
                             variant={c.status_badge_variant === 'danger' ? 'destructive' : (c.status_badge_variant as any) || 'outline'}
@@ -706,16 +718,21 @@ export const MessagesPage: React.FC = () => {
                             {c.academic_status}
                           </Badge>
                         )}
-                        <span className="text-[10px] text-muted-foreground truncate">
+                        {c.student_id && (
+                          <span className="text-[10px] font-mono font-bold text-blue-600 dark:text-blue-400">
+                            Ref: {c.student_id}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-slate-400 font-medium truncate">
                           {c.participant_role}
                         </span>
                       </div>
 
-                      <p className="text-[11px] text-muted-foreground truncate">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate font-medium">
                         {c.last_message}
                       </p>
                     </div>
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -723,28 +740,16 @@ export const MessagesPage: React.FC = () => {
         </Card>
 
         {/* Right Main Chat Window */}
-        <Card
-          className={`md:col-span-2 p-4 flex-col justify-between h-[540px] md:h-full ${
-            mobileChatPane === 'chat' ? 'flex' : 'hidden md:flex'
-          }`}
-        >
+        <Card className="md:col-span-2 p-4 flex flex-col justify-between border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           {/* Top Chat Header */}
-          <div className="border-b border-border/70 pb-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileChatPane('list')}
-                className="md:hidden h-9 px-2.5 inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-foreground shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Desks</span>
-              </button>
-              <div className="h-9 w-9 rounded-full font-bold flex items-center justify-center text-xs shrink-0 bg-primary text-white">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-full font-bold flex items-center justify-center text-sm shadow-xs shrink-0 bg-blue-600 text-white">
                 {selectedConv?.avatar || 'FA'}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-bold text-sm text-foreground truncate">
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate">
                     {selectedConv?.participant_name || 'Financial Aid Desk'}
                   </h3>
                   {selectedConv?.academic_status && (
@@ -753,62 +758,74 @@ export const MessagesPage: React.FC = () => {
                     </Badge>
                   )}
                 </div>
-                <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 truncate">
-                  <span
-                    className={`h-2 w-2 rounded-full shrink-0 ${
-                      phtInfo.isOpen ? 'bg-emerald-500' : 'bg-rose-500'
-                    }`}
-                  />
-                  <span className="truncate">
-                    {selectedConv?.participant_role || 'Support Counselor'}
-                  </span>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 mt-0.5 truncate">
+                  {phtInfo.isOpen ? (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block animate-pulse" />
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        Live Desk Online (8:00 AM – 5:00 PM PHT)
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-rose-500 inline-block" />
+                      <span className="font-semibold text-rose-600 dark:text-rose-400">
+                        Desk Closed (Reopens 8:00 AM PHT)
+                      </span>
+                    </>
+                  )}
+                  <span className="text-slate-300">•</span>
+                  <span>{selectedConv?.participant_role || 'Support Counselor'}</span>
                 </p>
               </div>
             </div>
 
-            {selectedConv?.student_id && (
-              <Badge
-                variant="outline"
-                size="sm"
-                className="font-mono text-[10px] hidden sm:inline-flex shrink-0"
-              >
-                Ref: {selectedConv.student_id}
-              </Badge>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {selectedConv?.student_id && (
+                <Badge
+                  variant="outline"
+                  size="sm"
+                  className="font-mono font-bold text-[10px] hidden sm:inline-flex bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+                >
+                  Ref ID: {selectedConv.student_id}
+                </Badge>
+              )}
+            </div>
           </div>
 
           {/* Off-Hours Notification Banner for Students */}
           {!phtInfo.isOpen && !isAdminOrStaff && (
-            <div className="p-3 my-2 rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2.5 text-rose-900 dark:text-rose-200 text-xs">
-              <Clock className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div className="p-3 my-2 rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-start gap-2.5 text-rose-900 dark:text-rose-200 text-xs shadow-xs">
+              <div className="p-1 rounded-md bg-rose-200/70 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-bold shrink-0 mt-0.5">
+                <Clock className="h-3.5 w-3.5" />
+              </div>
               <div className="flex-1 min-w-0">
-                <p className="font-bold">Live Support Desk is currently closed</p>
-                <p className="text-[11px] mt-0.5 leading-relaxed">
-                  Counselors are available 8:00 AM – 5:00 PM PHT. You can still submit a{' '}
-                  <Link to="/support" className="underline font-semibold">
-                    Support Ticket
-                  </Link>{' '}
-                  anytime.
+                <div className="flex items-center justify-between gap-2 flex-wrap font-bold">
+                  <span>🛑 Live Support Desk is currently CLOSED</span>
+                  <span className="font-mono text-[10px] bg-white/80 dark:bg-black/50 px-2 py-0.5 rounded border border-rose-300 dark:border-rose-700">
+                    Current Time: {phtInfo.formattedTime} PHT
+                  </span>
+                </div>
+                <p className="text-[11px] mt-0.5 text-rose-800/90 dark:text-rose-300/90 leading-relaxed font-medium">
+                  Live support counselors are available from <strong>8:00 AM to 5:00 PM (Philippine Standard Time, UTC+8)</strong>. Chat channels will automatically reopen at <strong>8:00 AM PHT</strong>.
                 </p>
               </div>
             </div>
           )}
 
           {/* Chat Messages Log */}
-          <div className="flex-1 p-2 sm:p-3 space-y-3 overflow-y-auto text-xs my-1">
+          <div className="flex-1 p-3 space-y-3 overflow-y-auto text-xs my-2">
             {isLoadingMessages ? (
-              <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
+              <div className="flex items-center justify-center h-full text-slate-400 font-medium text-xs">
                 Loading messages...
               </div>
             ) : messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-xs text-center space-y-1.5 px-4">
-                <ShieldCheck className="h-8 w-8 opacity-50" />
-                <p className="font-semibold text-foreground">
-                  Quezon City Scholarship Live Desk
+              <div className="flex flex-col items-center justify-center h-full text-slate-400 text-xs text-center space-y-1">
+                <ShieldCheck className="h-8 w-8 text-slate-300 opacity-60" />
+                <p className="font-semibold text-slate-600 dark:text-slate-300">
+                  Official Quezon City Scholarship Live Desk
                 </p>
-                <p className="text-[11px] max-w-xs">
-                  Send a message to inquire about applications, required documents, or disbursement timelines.
-                </p>
+                <p className="text-[11px]">Send a message to inquire about grant applications, disbursements, or program policies.</p>
               </div>
             ) : (
               messages.map((c) => {
@@ -817,39 +834,29 @@ export const MessagesPage: React.FC = () => {
 
                 if (isSystem) {
                   return (
-                    <div
-                      key={c.id}
-                      className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-[11px] font-medium text-amber-900 dark:text-amber-200 text-center"
-                    >
+                    <div key={c.id} className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-medium text-amber-900 dark:text-amber-200 text-center my-1">
                       <p className="whitespace-pre-line">{c.message}</p>
                     </div>
                   );
                 }
 
-                const displayName =
-                  c.sender_name && c.sender_name !== 'Staff'
-                    ? c.sender_name
-                    : c.sender_role === 'student'
-                    ? 'Student Applicant'
-                    : 'QCYDO Admin Desk';
+                const displayName = c.sender_name && c.sender_name !== 'Staff' 
+                  ? c.sender_name 
+                  : (c.sender_role === 'student' ? 'Student Applicant' : 'QCYDO Admin Desk');
 
                 return (
                   <div
                     key={c.id}
                     className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} space-y-0.5`}
                   >
-                    <span className="text-[10px] text-muted-foreground px-1">
-                      {displayName} •{' '}
-                      {new Date(c.created_at).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                    <span className="text-[9px] text-slate-400 px-1 font-medium">
+                      {displayName} • {new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                     <div
-                      className={`p-3 rounded-2xl max-w-[85%] sm:max-w-sm leading-relaxed whitespace-pre-line break-words ${
+                      className={`p-3 rounded-2xl max-w-sm font-medium leading-relaxed shadow-xs whitespace-pre-line ${
                         isMe
-                          ? 'bg-primary text-white rounded-tr-xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-foreground border border-border/70 rounded-tl-xs'
+                          ? 'bg-blue-600 text-white rounded-tr-none'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-tl-none'
                       }`}
                     >
                       {c.message}
@@ -862,7 +869,7 @@ export const MessagesPage: React.FC = () => {
           </div>
 
           {/* Message Input Box */}
-          <div className="pt-2.5 border-t border-border/70 flex gap-2">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex gap-2">
             <input
               id="messages-live-chat-input"
               name="messageInput"
@@ -870,10 +877,10 @@ export const MessagesPage: React.FC = () => {
               disabled={!phtInfo.isOpen && !isAdminOrStaff}
               placeholder={
                 !phtInfo.isOpen && !isAdminOrStaff
-                  ? 'Desk closed (8:00 AM – 5:00 PM PHT)'
+                  ? 'Live Support Desk is closed (Hours: 8:00 AM - 5:00 PM PHT). Reopens at 8:00 AM.'
                   : isAdminOrStaff
                   ? `Reply to ${selectedConv?.participant_name || 'student'}...`
-                  : 'Type your message...'
+                  : 'Type your message or inquiry to the counselor...'
               }
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
@@ -882,7 +889,7 @@ export const MessagesPage: React.FC = () => {
                 (phtInfo.isOpen || isAdminOrStaff) &&
                 handleSendDirectMessage()
               }
-              className="flex-1 min-w-0 h-11 px-3.5 text-xs rounded-xl border bg-slate-50 dark:bg-slate-800 border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
+              className="flex-1 h-10 px-3.5 text-xs rounded-xl border font-medium placeholder:text-slate-400 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed"
             />
             <Button
               variant="primary"
@@ -890,7 +897,7 @@ export const MessagesPage: React.FC = () => {
               onClick={handleSendDirectMessage}
               disabled={isSending || !messageInput.trim() || (!phtInfo.isOpen && !isAdminOrStaff)}
               leftIcon={<Send className="h-3.5 w-3.5" />}
-              className="shrink-0"
+              className="font-bold bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               Send
             </Button>

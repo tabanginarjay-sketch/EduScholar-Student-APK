@@ -324,119 +324,133 @@ export const CalendarPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-300">
-      {/* Compact Header & Live PHT Status */}
-      <div className="rounded-3xl bg-card border border-border shadow-soft p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                QCYDO Official Schedule
-              </span>
-              {user?.role === 'school_coordinator' && (
-                <Badge variant="secondary" size="sm">
-                  Registrar Scope
-                </Badge>
-              )}
-              {user?.role === 'treasury' && (
-                <Badge variant="success" size="sm">
-                  Fiscal &amp; Payout Scope
-                </Badge>
-              )}
-            </div>
-            <h1 className="font-heading font-bold text-xl sm:text-2xl text-foreground tracking-tight">
-              {user?.role === 'school_coordinator'
-                ? 'Academic & Evaluation Calendar'
-                : user?.role === 'treasury'
-                ? 'Treasury Payout & Financial Calendar'
-                : 'Calendar & Deadlines'}
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              {user?.role === 'school_coordinator'
-                ? 'Institutional milestones for grade submissions, underload evaluations, and coordinator verification cutoffs.'
-                : user?.role === 'treasury'
-                ? 'Fiscal milestones for Landbank ATM releases, GCash crediting windows, and budget reconciliation dates.'
-                : 'Stay on top of scholarship deadlines, document cutoffs, examination dates, and disbursement releases.'}
-            </p>
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Real-time Status & Philippine Clock Banner */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-soft flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-11 w-11 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center justify-center font-bold text-lg shrink-0">
+            <Clock className="h-5 w-5" />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {isAdmin && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  setFormDate(selectedDate);
-                  setShowAddModal(true);
-                }}
-                leftIcon={<Plus className="h-4 w-4" />}
-              >
-                Set Date Notification
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={loadCalendarData}
-              disabled={isLoading}
-              leftIcon={<RefreshCw className={`h-4 w-4 text-primary ${isLoading ? 'animate-spin' : ''}`} />}
-            >
-              {isLoading ? 'Syncing...' : 'Sync'}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleToday}
-              leftIcon={<CalendarCheck className="h-4 w-4 text-primary" />}
-            >
-              Today ({monthNames[initialPht.month].slice(0, 3)} {initialPht.day})
-            </Button>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-extrabold text-sm text-slate-900 dark:text-white">
+                Real-Time Academic & Deadline Calendar
+              </span>
+              <Badge variant="primary" size="sm" className="font-mono text-[10px]">
+                🕒 {phtClock} (PHT)
+              </Badge>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Synchronized with Quezon City Scholarship Board milestone schedules, application cutoffs, and Landbank distribution dates in real time.
+            </p>
           </div>
         </div>
 
-        {/* Live PHT Clock & Connection Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/70 text-[11px]">
-          <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground bg-slate-100/80 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
-            <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
-            {phtClock} (PHT)
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
             <span
               className={`h-2 w-2 rounded-full ${
                 isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
               }`}
             />
-            {isConnected ? 'Live Sync Online' : 'Syncing...'}
+            {isConnected ? 'Real-Time Sync Online' : 'Connecting...'}
           </span>
         </div>
       </div>
 
+      {/* Header Banner */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-soft">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white">
+              {user?.role === 'school_coordinator'
+                ? 'Academic & Evaluation Calendar'
+                : user?.role === 'treasury'
+                ? 'Treasury Payout & Financial Calendar'
+                : 'Official Academic & Financial Aid Calendar'}
+            </h1>
+            {user?.role === 'school_coordinator' && (
+              <Badge variant="secondary" className="font-bold text-xs">
+                Registrar Scope
+              </Badge>
+            )}
+            {user?.role === 'treasury' && (
+              <Badge variant="success" className="font-bold text-xs">
+                Fiscal & Payout Scope
+              </Badge>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            {user?.role === 'school_coordinator'
+              ? 'Institutional milestones for grade submissions, underload evaluations, and coordinator verification cutoffs.'
+              : user?.role === 'treasury'
+              ? 'Fiscal milestones for Landbank ATM releases, GCash crediting windows, and budget reconciliation dates.'
+              : 'Master Quezon City Youth Development Office scheduling portal for citywide scholarships and grants.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setFormDate(selectedDate);
+                setShowAddModal(true);
+              }}
+              leftIcon={<Plus className="h-4 w-4" />}
+              className="font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20"
+            >
+              Set Date Notification
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadCalendarData}
+            disabled={isLoading}
+            leftIcon={<RefreshCw className={`h-4 w-4 text-blue-600 ${isLoading ? 'animate-spin' : ''}`} />}
+            className="font-bold"
+          >
+            {isLoading ? 'Syncing...' : 'Sync Events'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleToday}
+            leftIcon={<CalendarCheck className="h-4 w-4 text-blue-600" />}
+            className="font-bold"
+          >
+            Today ({monthNames[initialPht.month].slice(0, 3)} {initialPht.day})
+          </Button>
+        </div>
+      </div>
+
       {/* Main Calendar View & Sidebar */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left 8 Cols: Responsive Month Grid */}
-        <Card className="lg:col-span-8 p-3.5 sm:p-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left 8 Cols: Interactive Month Grid */}
+        <Card className="lg:col-span-8 p-6 space-y-5">
           {/* Calendar Controls Header */}
-          <div className="flex items-center justify-between gap-3 border-b border-border/70 pb-3.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800 text-primary flex items-center justify-center shrink-0">
-                <CalendarIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
+                <CalendarIcon className="h-5 w-5" />
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading font-bold text-base sm:text-xl text-foreground truncate">
+              <div>
+                <h2 className="font-heading font-extrabold text-xl text-slate-900 dark:text-white">
                   {monthNames[currentMonth]} {currentYear}
                 </h2>
-                <span className="text-[11px] text-muted-foreground font-medium block truncate">
-                  Tap any date to inspect scheduled notices
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                  AY 2026-2027 1st Semester Academic Term
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                aria-label="Previous Month"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-foreground transition-colors cursor-pointer"
+                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                 title="Previous Month"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -444,8 +458,7 @@ export const CalendarPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleNextMonth}
-                aria-label="Next Month"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-foreground transition-colors cursor-pointer"
+                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                 title="Next Month"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -454,7 +467,7 @@ export const CalendarPage: React.FC = () => {
           </div>
 
           {/* Weekday Header */}
-          <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider">
+          <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider py-1">
             <span>Sun</span>
             <span>Mon</span>
             <span>Tue</span>
@@ -464,17 +477,17 @@ export const CalendarPage: React.FC = () => {
             <span>Sat</span>
           </div>
 
-          {/* Days Grid — compact dot cells on mobile (< sm), full event pills on sm+ */}
-          <div className="grid grid-cols-7 gap-1 sm:gap-2">
+          {/* Days Grid */}
+          <div className="grid grid-cols-7 gap-2">
             {/* Empty slots for previous month trailing days */}
             {Array.from({ length: firstDayOfMonth }).map((_, idx) => {
               const prevDayNum = daysInPrevMonth - firstDayOfMonth + idx + 1;
               return (
                 <div
                   key={`prev-${idx}`}
-                  className="min-h-[52px] sm:min-h-[86px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border border-border/40 bg-slate-50/40 dark:bg-slate-900/30 text-slate-300 dark:text-slate-700 text-[11px] font-medium select-none"
+                  className="min-h-[92px] p-2 rounded-2xl border border-slate-100 dark:border-slate-800/40 bg-slate-50/50 dark:bg-slate-900/30 text-slate-300 dark:text-slate-700 text-xs font-medium select-none"
                 >
-                  <span className="block text-center sm:text-left">{prevDayNum}</span>
+                  <span className="block text-[11px]">{prevDayNum}</span>
                 </div>
               );
             })}
@@ -493,48 +506,42 @@ export const CalendarPage: React.FC = () => {
               const hasDisbursement = dayNotices.some((n) => n.category === 'Disbursement');
               const hasDeadline = dayNotices.some((n) => n.category === 'Deadline');
               const hasAnnouncement = dayNotices.some((n) => n.category === 'Announcement');
-              const hasOther = dayNotices.some(
-                (n) =>
-                  n.category !== 'Disbursement' &&
-                  n.category !== 'Deadline' &&
-                  n.category !== 'Announcement'
-              );
 
               return (
-                <button
-                  type="button"
+                <div
                   key={`day-${dayNum}`}
                   onClick={() => setSelectedDate(dateStr)}
-                  className={`min-h-[52px] sm:min-h-[86px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between text-left relative ${
+                  className={`min-h-[92px] p-2 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between relative group ${
                     isSelected
-                      ? 'border-primary bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-primary/20 shadow-xs'
+                      ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 ring-2 ring-blue-500/20 shadow-md font-semibold'
                       : isToday
                       ? 'border-emerald-400 dark:border-emerald-700 bg-emerald-50/30 dark:bg-emerald-950/20'
-                      : 'border-border bg-card hover:border-blue-300 dark:hover:border-blue-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40'
                   }`}
                 >
-                  <div className="flex items-center justify-center sm:justify-between w-full">
+                  <div className="flex items-center justify-between">
                     <span
-                      className={`text-xs font-bold leading-none ${
+                      className={`text-xs font-bold ${
                         isSelected
-                          ? 'text-primary'
+                          ? 'text-blue-700 dark:text-blue-300'
                           : isToday
                           ? 'text-emerald-700 dark:text-emerald-400 font-extrabold'
-                          : 'text-foreground'
+                          : 'text-slate-800 dark:text-slate-200'
                       }`}
                     >
                       {dayNum}
                     </span>
 
+                    {/* Today Pill */}
                     {isToday && (
-                      <span className="hidden sm:inline-block text-[8px] bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">
+                      <span className="text-[8px] bg-emerald-600 text-white font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider">
                         Today
                       </span>
                     )}
                   </div>
 
-                  {/* Event titles on sm+ */}
-                  <div className="hidden sm:block space-y-1 mt-1 w-full">
+                  {/* Date Notice Pill Badges */}
+                  <div className="space-y-1 mt-1">
                     {dayNotices.slice(0, 2).map((notice) => (
                       <div
                         key={notice.id}
@@ -543,54 +550,37 @@ export const CalendarPage: React.FC = () => {
                           setSelectedDate(dateStr);
                           setViewingNotice(notice);
                         }}
-                        className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold truncate ${
+                        className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold truncate flex items-center gap-1 shadow-xs transition-transform hover:scale-102 ${
                           notice.category === 'Disbursement'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-200'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800'
                             : notice.category === 'Deadline'
-                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-200'
+                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-200 border border-rose-300 dark:border-rose-800'
                             : notice.category === 'Announcement'
-                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-200'
-                            : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-200'
+                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-200 border border-blue-300 dark:border-blue-800'
+                            : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-800'
                         }`}
                         title={notice.title}
                       >
-                        {notice.title}
+                        <span className="truncate">{notice.title}</span>
                       </div>
                     ))}
 
                     {dayNotices.length > 2 && (
-                      <span className="text-[9px] text-muted-foreground font-semibold block text-center">
-                        +{dayNotices.length - 2} more
+                      <span className="text-[9px] text-slate-400 font-semibold block text-center">
+                        +{dayNotices.length - 2} more notices
                       </span>
                     )}
                   </div>
 
-                  {/* Dot indicators (centered on mobile, left-aligned on desktop) */}
-                  <div className="flex items-center justify-center sm:justify-start gap-1 mt-auto pt-1 w-full">
+                  {/* Bottom Dot Indicators */}
+                  <div className="flex items-center gap-1 mt-auto pt-1">
                     {hasDisbursement && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />}
                     {hasDeadline && <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />}
                     {hasAnnouncement && <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />}
-                    {hasOther && <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />}
                   </div>
-                </button>
+                </div>
               );
             })}
-          </div>
-
-          {/* Color Legend */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" /> Disbursement
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-rose-500" /> Deadline
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-blue-500" /> Announcement
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-indigo-500" /> Academic / Interview
-            </span>
           </div>
         </Card>
 

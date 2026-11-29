@@ -1,3 +1,4 @@
+// Sidebar Navigation Component v2.1 (Updated: User Management in Utilities, Theme Customization in Header Dropdown)
 import React from 'react';
 import {
   LayoutDashboard,
@@ -24,12 +25,7 @@ import {
   FileCode,
   HardDrive,
   User,
-  X,
-  CreditCard,
-  Compass,
-  Calendar,
-  MessageSquare,
-  Bell,
+  X
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -49,45 +45,7 @@ interface SidebarGroup {
   items: SidebarItem[];
 }
 
-// Clean, well-organized Student Information Architecture (All 10 priority areas)
-const STUDENT_SIDEBAR_GROUPS: SidebarGroup[] = [
-  {
-    label: 'OVERVIEW',
-    items: [
-      { label: 'Home / Dashboard', to: '/dashboard', icon: LayoutDashboard },
-      { label: 'My Applications', to: '/applications', icon: CheckSquare },
-    ],
-  },
-  {
-    label: 'SCHOLARSHIPS & AID',
-    items: [
-      { label: 'Scholarship Programs', to: '/scholarships', icon: GraduationCap },
-      { label: 'Opportunities', to: '/apply', icon: Compass },
-      { label: 'Bursary & Aid', to: '/bursaries', icon: DollarSign },
-      { label: 'Work-Study', to: '/work-study', icon: Clock },
-    ],
-  },
-  {
-    label: 'MY RECORDS',
-    items: [
-      { label: 'Document Vault', to: '/documents', icon: FileText },
-      { label: 'Digital Scholar ID', to: '/student/registry', icon: CreditCard },
-    ],
-  },
-  {
-    label: 'UPDATES & SUPPORT',
-    items: [
-      { label: 'Calendar & Deadlines', to: '/calendar', icon: Calendar },
-      { label: 'Messages', to: '/messages', icon: MessageSquare },
-      { label: 'Notifications', to: '/notifications', icon: Bell },
-      { label: 'Help Desk & Support', to: '/support', icon: HelpCircle },
-      { label: 'Profile & Settings', to: '/profile-management', icon: User },
-    ],
-  },
-];
-
-// Preserved Staff / Admin / Supervisor / Coordinator / Treasury Navigation (Untouched)
-const STAFF_SIDEBAR_GROUPS: SidebarGroup[] = [
+const SIDEBAR_GROUPS: SidebarGroup[] = [
   {
     label: 'CORE NAVIGATION',
     items: [
@@ -95,18 +53,25 @@ const STAFF_SIDEBAR_GROUPS: SidebarGroup[] = [
         label: 'Dashboard',
         to: '/dashboard',
         icon: LayoutDashboard,
-        roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const,
+        roles: [
+          'student',
+          'admin',
+          'supervisor',
+          'school_coordinator',
+          'treasury',
+          'system_admin',
+        ] as const,
       },
     ],
   },
   {
     label: 'Student Campus Aid Portal',
     items: [
-      { label: 'Scholarship Programs', to: '/scholarships', icon: GraduationCap, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
-      { label: 'Bursary & Need-Based Aid', to: '/bursaries', icon: DollarSign, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
-      { label: 'Work-Study Opportunities', to: '/work-study', icon: Clock, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
-      { label: 'My Applications', to: '/applications', icon: CheckSquare, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
-      { label: 'Document Vault', to: '/documents', icon: FileText, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
+      { label: 'Scholarship Programs', to: '/scholarships', icon: GraduationCap, roles: ['student', 'admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
+      { label: 'Bursary & Need-Based Aid', to: '/bursaries', icon: DollarSign, roles: ['student', 'admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
+      { label: 'Work-Study Opportunities', to: '/work-study', icon: Clock, roles: ['student', 'admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
+      { label: 'My Applications', to: '/applications', icon: CheckSquare, roles: ['student', 'admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
+      { label: 'Document Vault', to: '/documents', icon: FileText, roles: ['student', 'admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
     ],
   },
   {
@@ -165,11 +130,64 @@ const STAFF_SIDEBAR_GROUPS: SidebarGroup[] = [
   {
     label: 'UTILITIES',
     items: [
-      { label: 'My Profile & Account', to: '/profile-management', icon: User, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
-      { label: 'User Management', to: '/admin/users', icon: Users, roles: ['admin', 'system_admin'] as const },
-      { label: 'Messages', to: '/messages', icon: FileText, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
-      { label: 'Calendar', to: '/calendar', icon: Clock, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
-      { label: 'Help Desk & Support', to: '/contact', icon: HelpCircle, roles: ['admin', 'supervisor', 'school_coordinator', 'treasury', 'system_admin'] as const },
+      {
+        label: 'My Profile & Account',
+        to: '/profile-management',
+        icon: User,
+        roles: [
+          'student',
+          'admin',
+          'supervisor',
+          'school_coordinator',
+          'treasury',
+          'system_admin',
+        ] as const,
+      },
+      {
+        label: 'User Management',
+        to: '/admin/users',
+        icon: Users,
+        roles: ['admin', 'system_admin'] as const,
+      },
+      {
+        label: 'Messages',
+        to: '/messages',
+        icon: FileText,
+        roles: [
+          'student',
+          'admin',
+          'supervisor',
+          'school_coordinator',
+          'treasury',
+          'system_admin',
+        ] as const,
+      },
+      {
+        label: 'Calendar',
+        to: '/calendar',
+        icon: Clock,
+        roles: [
+          'student',
+          'admin',
+          'supervisor',
+          'school_coordinator',
+          'treasury',
+          'system_admin',
+        ] as const,
+      },
+      {
+        label: 'Help Desk & Support',
+        to: '/contact',
+        icon: HelpCircle,
+        roles: [
+          'student',
+          'admin',
+          'supervisor',
+          'school_coordinator',
+          'treasury',
+          'system_admin',
+        ] as const,
+      },
     ],
   },
 ];
@@ -182,185 +200,124 @@ interface AppSidebarProps {
 }
 
 const TRANSLATE_SIDEBAR: Record<string, string> = {
-  OVERVIEW: 'PANGKALAHATAN',
-  'Home / Dashboard': 'Tahanan / Dashboard',
+  'CORE NAVIGATION': 'PANGUNAHING NABIGASYON',
+  'Dashboard': 'Dashboard',
+  'Student Portal': 'Portal ng Mag-aaral',
+  'Available Scholarships': 'Mga Bukas na Iskolarship',
   'My Applications': 'Aking mga Aplikasyon',
-  'SCHOLARSHIPS & AID': 'ISKOLARSHIP AT TULONG',
-  'Scholarship Programs': 'Mga Programa ng Iskolarship',
-  Opportunities: 'Mga Oportunidad',
-  'Bursary & Aid': 'Bursary at Tulong',
-  'Work-Study': 'Work-Study',
-  'MY RECORDS': 'AKING MGA REKORD',
   'Document Vault': 'Vault ng Dokumento',
-  'Digital Scholar ID': 'Digital Scholar ID',
-  'UPDATES & SUPPORT': 'ABISO AT SUPORTA',
-  'Calendar & Deadlines': 'Kalendaryo at Takdang Araw',
-  Messages: 'Mga Mensahe',
-  Notifications: 'Mga Abiso',
+  'Semestral Renewal': 'Pagpapanibago (Renewal)',
+  'Eligibility Matcher': 'Pagsusuri ng Kwalipikasyon',
+  'COMMUNICATION': 'KOMUNIKASYON',
+  'Messages': 'Mga Mensahe',
+  'Calendar': 'Kalendaryo',
+  'Notifications': 'Mga Abiso',
   'Help Desk & Support': 'Tulong at Suporta',
-  'Profile & Settings': 'Profile at Mga Setting',
+  'SCHOLARSHIP DISCOVERY': 'PAGHAHANAP NG ISKOLARSHIP',
+  'Browse Grants': 'Maghanap ng Grants',
+  'Bursary Assistance': 'Tulong sa Bursary',
+  'Special Aid & Hardship': 'Pang-emerhensyang Tulong',
+  'MANAGEMENT & VERIFICATION': 'PAMAMAHALA AT BERIPIKASYON',
+  'Review Applications': 'Suriin ang mga Aplikasyon',
+  'Batch Verification': 'Batch na Beripikasyon',
+  'Academic Monitoring': 'Akademikong Pagsubaybay',
+  'Assigned Students': 'Nakatalagang Mag-aaral',
+  'Partner Schools': 'Katuwang na Paaralan',
+  'Reports & Analytics': 'Ulat at Analytics',
 };
 
 export function AppSidebar({ collapsed = false, mobileOpen = false, onClose }: AppSidebarProps) {
   const { user } = useAuth();
   const { isTagalog } = useLanguage();
   const role = user?.role ?? 'student';
-  const isStudent = role === 'student';
-
-  const groups = isStudent ? STUDENT_SIDEBAR_GROUPS : STAFF_SIDEBAR_GROUPS;
 
   return (
     <aside
-      aria-label="Primary Sidebar Navigation"
       className={cn(
-        'flex flex-col font-sans transition-all duration-300 ease-in-out z-50 shrink-0',
+        'flex flex-col bg-slate-900 border-r border-slate-800 text-slate-300 font-sans shadow-2xl transition-all duration-300 ease-in-out z-50 shrink-0',
         'fixed inset-y-0 left-0 h-[100dvh] lg:static lg:h-full',
-        'w-[276px] sm:w-72 max-w-[85vw] lg:max-w-none',
+        'w-[280px] sm:w-72 max-w-[85vw] lg:max-w-none',
         mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-        collapsed ? 'lg:w-20' : 'lg:w-64',
-        isStudent
-          ? 'bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-xl lg:shadow-none'
-          : 'bg-slate-900 border-r border-slate-800 text-slate-300 shadow-2xl'
+        collapsed ? 'lg:w-20' : 'lg:w-64'
       )}
     >
       {/* Brand Header */}
-      <div
-        className={cn(
-          'flex h-16 shrink-0 items-center justify-between px-4 gap-3 border-b',
-          isStudent
-            ? 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'
-            : 'border-slate-800/80 bg-slate-900'
-        )}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-800/80 bg-slate-900 px-4 gap-3">
+        <div className="flex items-center gap-3 min-w-0 truncate">
           <img
             src="/logo-system.webp"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = '/logo-system.png';
-            }}
             alt="GovServe Logo"
-            className={cn(
-              'h-9 w-9 min-w-[36px] min-h-[36px] object-contain rounded-full shrink-0',
-              isStudent
-                ? 'bg-slate-50 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700'
-                : 'bg-blue-600/25 p-0.5 border border-blue-500/40 shadow-md'
-            )}
+            className="h-10 w-10 min-w-[40px] min-h-[40px] object-contain bg-blue-600/25 p-0.5 rounded-full border border-blue-500/40 shadow-md shrink-0 transition-transform hover:scale-105"
           />
-          <div className={cn('flex flex-col min-w-0', collapsed ? 'lg:hidden' : 'flex')}>
-            <span
-              className={cn(
-                'font-heading font-extrabold text-sm tracking-tight leading-none truncate',
-                isStudent ? 'text-[#0d1f3f] dark:text-white' : 'text-white'
-              )}
-            >
-              GovServe · EduScholar
+          <div className={cn('flex flex-col min-w-0 truncate', collapsed ? 'lg:hidden' : 'flex')}>
+            <span className="font-heading font-black text-base text-white tracking-tight leading-none truncate">
+              GovServe
             </span>
-            <span
-              className={cn(
-                'text-[10px] font-semibold tracking-wide mt-1 truncate',
-                isStudent ? 'text-slate-500 dark:text-slate-400' : 'text-blue-400 uppercase font-bold'
-              )}
-            >
-              {isStudent ? 'QC Student Portal' : 'Campus Aid Hub'}
+            <span className="text-[10px] text-blue-400 font-bold tracking-wider uppercase mt-1 truncate">
+              Campus Aid Hub
             </span>
           </div>
         </div>
 
-        {/* Mobile Close Button (44px target) */}
+        {/* Mobile Close Button (Touch target min 44x44) */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Close navigation sidebar"
-          className={cn(
-            'flex lg:hidden h-10 w-10 items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0',
-            isStudent
-              ? 'text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800'
-              : 'text-slate-400 hover:text-white bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60'
-          )}
+          className="flex lg:hidden p-2 rounded-xl text-slate-400 hover:text-white bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 transition-colors cursor-pointer shrink-0"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Navigation Groups */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {groups.map((group) => {
+      {/* Navigation Groups Container */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin scrollbar-thumb-slate-800">
+        {SIDEBAR_GROUPS.map((group) => {
           const visibleItems = group.items.filter(
             (item) => !item.roles || item.roles.includes(role)
           );
+
           if (visibleItems.length === 0) return null;
 
-          const groupLabel =
-            isTagalog && TRANSLATE_SIDEBAR[group.label]
-              ? TRANSLATE_SIDEBAR[group.label]
-              : group.label;
+          const groupLabel = isTagalog && TRANSLATE_SIDEBAR[group.label] ? TRANSLATE_SIDEBAR[group.label] : group.label;
 
           return (
-            <div key={group.label} className="space-y-1">
+            <div key={group.label} className="space-y-1.5">
               <p
                 className={cn(
-                  'px-3 pb-1 text-[10px] font-bold uppercase tracking-wider truncate',
-                  isStudent
-                    ? 'text-slate-400 dark:text-slate-500'
-                    : 'text-slate-400',
+                  'px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 truncate',
                   collapsed ? 'lg:hidden' : 'block'
                 )}
               >
                 {groupLabel}
               </p>
-              {collapsed && (
-                <div
-                  className={cn(
-                    'hidden lg:block h-px my-2 mx-1',
-                    isStudent ? 'bg-slate-200 dark:bg-slate-800' : 'bg-slate-800/80'
-                  )}
-                  title={groupLabel}
-                />
-              )}
+              {collapsed && <div className="hidden lg:block h-px bg-slate-800/80 my-2 mx-1" title={groupLabel} />}
 
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
-                  const itemLabel =
-                    isTagalog && TRANSLATE_SIDEBAR[item.label]
-                      ? TRANSLATE_SIDEBAR[item.label]
-                      : item.label;
+                  const itemLabel = isTagalog && TRANSLATE_SIDEBAR[item.label] ? TRANSLATE_SIDEBAR[item.label] : item.label;
 
                   return (
                     <NavLink
                       key={item.to}
                       to={item.to}
-                      end={item.to === '/dashboard'}
                       onClick={onClose}
                       title={collapsed ? itemLabel : undefined}
                       className={({ isActive }) =>
                         cn(
                           'group flex items-center rounded-xl transition-all duration-150 min-h-[42px]',
                           collapsed
-                            ? 'lg:justify-center lg:p-2.5 justify-between px-3 py-2 text-[13px] font-semibold'
-                            : 'justify-between px-3 py-2 text-[13px] font-semibold',
-                          isStudent
-                            ? isActive
-                              ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 font-bold'
-                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
-                            : isActive
-                              ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 font-bold'
-                              : 'text-slate-400 hover:bg-slate-800/80 hover:text-white'
+                            ? 'lg:justify-center lg:p-2.5 justify-between px-3 py-2 text-xs font-bold'
+                            : 'justify-between px-3 py-2 text-xs font-bold',
+                          isActive
+                            ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 font-bold'
+                            : 'text-slate-400 hover:bg-slate-800/80 hover:text-white'
                         )
                       }
                     >
-                      <div
-                        className={cn(
-                          'flex items-center min-w-0',
-                          collapsed ? 'lg:justify-center gap-2.5' : 'gap-2.5'
-                        )}
-                      >
-                        <Icon
-                          className={cn(
-                            'shrink-0',
-                            collapsed ? 'lg:h-5 lg:w-5 h-4 w-4' : 'h-[17px] w-[17px]'
-                          )}
-                        />
+                      <div className={cn('flex items-center min-w-0', collapsed ? 'lg:justify-center gap-2.5' : 'gap-2.5')}>
+                        <Icon className={cn('shrink-0 transition-transform group-hover:scale-110', collapsed ? 'lg:h-5 lg:w-5 h-4 w-4' : 'h-4 w-4')} />
                         <span className={cn('truncate', collapsed ? 'lg:hidden inline' : 'inline')}>
                           {itemLabel}
                         </span>
@@ -368,7 +325,7 @@ export function AppSidebar({ collapsed = false, mobileOpen = false, onClose }: A
                       {item.badge && (
                         <span
                           className={cn(
-                            'rounded-md bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-300',
+                            'rounded-md bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-blue-300 border border-blue-400/30',
                             collapsed ? 'lg:hidden inline' : 'inline'
                           )}
                         >
@@ -383,35 +340,6 @@ export function AppSidebar({ collapsed = false, mobileOpen = false, onClose }: A
           );
         })}
       </div>
-
-      {/* Subtle Institutional Footer for Student Sidebar */}
-      {isStudent && !collapsed && (
-        <div className="p-3 border-t border-slate-200/80 dark:border-slate-800 shrink-0">
-          <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5">
-            <img
-              src="/lgu_qc_seal.webp"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = '/lgu_qc_seal.png';
-              }}
-              alt="Quezon City Seal"
-              className="h-7 w-7 object-contain shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                Quezon City QCYDO
-              </p>
-              <a
-                href="/citizens_charter.pdf"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-              >
-                Citizen&apos;s Charter →
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
     </aside>
   );
 }

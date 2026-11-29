@@ -1,12 +1,10 @@
 // axios configuration with seamless bi-directional Railway <-> Localhost automatic failover
-// plus dynamic server resolution for Capacitor Android APK builds
 import axios from 'axios';
-import { isNativeMobileApp, resolveApiBaseUrl } from '../utils/nativeMobile';
 
 const RAILWAY_BACKEND_URL = 'https://eduscholar.up.railway.app/api';
 const LOCALHOST_BACKEND_URL = 'http://localhost:5000/api';
 
-const apiBaseUrl = resolveApiBaseUrl();
+const apiBaseUrl = (import.meta as any).env?.VITE_API_URL || '/api';
 
 const api = axios.create({
   baseURL: apiBaseUrl,
@@ -14,11 +12,8 @@ const api = axios.create({
   timeout: 15000,
 });
 
-// Interceptor: resolve latest baseURL (supports live server config in APK) & attach JWT
+// Interceptor: attach token to every request
 api.interceptors.request.use((config) => {
-  if (isNativeMobileApp()) {
-    config.baseURL = resolveApiBaseUrl();
-  }
   const token = sessionStorage.getItem('token') || localStorage.getItem('token');
   if (token) {
     config.headers.Authorization = 'Bearer ' + token;

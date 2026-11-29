@@ -10,16 +10,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/postbuild-security-scan.js",
     "lint": "eslint .",
-    "preview": "vite preview",
-    "android:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.3",
-    "@capacitor/app": "^8.1.2",
-    "@capacitor/core": "^8.6.3",
-    "@capacitor/splash-screen": "^8.0.2",
-    "@capacitor/status-bar": "^8.0.4",
     "@hookform/resolvers": "^5.7.1",
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.19.0",
@@ -35,7 +28,6 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.17",

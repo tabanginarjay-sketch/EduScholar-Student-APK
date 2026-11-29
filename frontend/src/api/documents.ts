@@ -10,10 +10,6 @@ export interface CreateDocumentPayload {
   category: string;
   size?: string;
   expiryDate?: string;
-  applicationId?: string;
-  fileData?: string;
-  mimeType?: string;
-  filePath?: string;
 }
 
 export const createDocument = (payload: CreateDocumentPayload) => {
