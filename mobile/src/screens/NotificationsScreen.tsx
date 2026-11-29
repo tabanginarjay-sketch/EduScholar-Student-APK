@@ -1,0 +1,247 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Bell,
+  CheckCheck,
+  Info,
+  CheckCircle2,
+  AlertTriangle,
+  Megaphone,
+  ChevronRight,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  getMyNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+} from '../api/endpoints';
+import { useRealtime } from '../context/RealtimeContext';
+import type { AppNotification } from '../types';
+import { formatShortDate } from '../utils/sixStage';
+import {
+  SubScreenHeader,
+  MobileCard,
+  MobileLoading,
+  MobileEmpty,
+  MobileError,
+  BottomSheet,
+  StatusPill,
+} from '../components/MobilePrimitives';
+
+export const NotificationsScreen: React.FC = () => {
+  const navigate = useNavigate();
+  const { refreshUnreadCount, subscribe } = useRealtime();
+
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
+  const [selected, setSelected] = useState<AppNotification | null>(null);
+
+  const loadNotifications = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await getMyNotifications();
+      const raw = res.data?.notifications || [];
+      const normalized: AppNotification[] = raw.map((n: any) => ({
+        id: String(n.id),
+        title: n.title || 'EduScholar Update',
+        message: n.message || '',
+        type: n.type || 'info',
+        read: Boolean(n.read ?? n.is_read),
+        created_at: n.created_at || new Date().toISOString(),
+        sender: n.sender,
+        link: n.link,
+      }));
+      setItems(normalized);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Could not load notifications.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    return subscribe('notifications', () => {
+      loadNotifications();
+    });
+  }, [subscribe, loadNotifications]);
+
+  const unreadCount = items.filter((n) => !n.read).length;
+  const filtered = filter === 'unread' ? items.filter((n) => !n.read) : items;
+
+  const handleOpenItem = async (item: AppNotification) => {
+    setSelected(item);
+    if (!item.read) {
+      setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
+      try {
+        await markNotificationRead(item.id);
+        await refreshUnreadCount();
+      } catch {
+        // revert silently on reload
+      }
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0) return;
+    setMarkingAll(true);
+    try {
+      await markAllNotificationsRead();
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+      await refreshUnreadCount();
+      toast.success('All notifications marked as read.');
+    } catch {
+      toast.error('Failed to mark notifications as read.');
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const getTypeIcon = (type: string) => {
+    const t = type.toLowerCase();
+    if (t.includes('success') || t.includes('approv')) {
+      return {
+        icon: <CheckCircle2 className="h-4.5 w-4.5" />,
+        cls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
+      };
+    }
+    if (t.includes('warn') || t.includes('alert') || t.includes('reject') || t.includes('revision')) {
+      return {
+        icon: <AlertTriangle className="h-4.5 w-4.5" />,
+        cls: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300',
+      };
+    }
+    if (t.includes('announce')) {
+      return {
+        icon: <Megaphone className="h-4.5 w-4.5" />,
+        cls: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300',
+      };
+    }
+    return {
+      icon: <Info className="h-4.5 w-4.5" />,
+      cls: 'bg-blue-50 text-primary dark:bg-blue-950/60 dark:text-blue-300',
+    };
+  };
+
+  return (
+    <div className="flex flex-col flex-1">
+      <SubScreenHeader
+        title="Notifications"
+        subtitle={unreadCount > 0 ? `${unreadCount} unread alert${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
+        onBack={() => navigate(-1)}
+        rightSlot={
+          unreadCount > 0 ? (
+            <button
+              type="button"
+              disabled={markingAll}
+              onClick={handleMarkAllRead}
+              className="h-9 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-primary dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <CheckCheck className="h-3.5 w-3.5" /> Read all
+            </button>
+          ) : undefined
+        }
+      />
+
+      <div className="px-4 py-4 space-y-4">
+        {/* Filter Chips */}
+        <div className="flex items-center gap-2">
+          {([
+            { id: 'all', label: `All (${items.length})` },
+            { id: 'unread', label: `Unread (${unreadCount})` },
+          ] as const).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`min-h-[38px] px-4 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                filter === tab.id
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'bg-surface border border-border text-muted'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <MobileLoading label="Loading notifications..." />
+        ) : error ? (
+          <MobileError message={error} onRetry={loadNotifications} />
+        ) : filtered.length === 0 ? (
+          <MobileEmpty
+            icon={<Bell className="h-6 w-6" />}
+            title={filter === 'unread' ? 'No unread alerts' : 'No notifications yet'}
+            description="Application updates, document verification results, and disbursement notices will appear here."
+          />
+        ) : (
+          <div className="space-y-2.5">
+            {filtered.map((item) => {
+              const style = getTypeIcon(item.type);
+              return (
+                <MobileCard
+                  key={item.id}
+                  onClick={() => handleOpenItem(item)}
+                  className={`p-3.5 flex items-start gap-3 ${
+                    !item.read ? 'border-primary/40 bg-blue-50/35 dark:bg-blue-950/20' : ''
+                  }`}
+                >
+                  <div
+                    className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${style.cls}`}
+                  >
+                    {style.icon}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-foreground truncate">{item.title}</p>
+                      {!item.read && (
+                        <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+                      )}
+                    </div>
+                    <p className="text-xs text-muted line-clamp-2 leading-relaxed">
+                      {item.message}
+                    </p>
+                    <p className="text-[10px] text-muted font-medium">
+                      {formatShortDate(item.created_at)}
+                      {item.sender ? ` • ${item.sender}` : ''}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted shrink-0 self-center" />
+                </MobileCard>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Notification Detail Sheet */}
+      <BottomSheet
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected?.title || 'Notification'}
+        subtitle={selected ? formatShortDate(selected.created_at) : undefined}
+      >
+        {selected && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <StatusPill label={selected.type || 'Update'} tone="info" />
+              {selected.sender && (
+                <span className="text-xs text-muted font-medium">From {selected.sender}</span>
+              )}
+            </div>
+            <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
+              {selected.message}
+            </p>
+          </div>
+        )}
+      </BottomSheet>
+    </div>
+  );
+};

@@ -1,0 +1,90 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
+
+const STORAGE_KEY = 'eduscholar_mobile_api_origin';
+// Android emulator maps 10.0.2.2 -> host PC localhost:5000
+const DEFAULT_NATIVE_ORIGIN = 'http://10.0.2.2:5000';
+
+export function isNativeAndroid(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeOrigin(raw: string): string {
+  const cleaned = raw.trim().replace(/\/+$/, '').replace(/\/api$/i, '');
+  if (!cleaned) return '';
+  return /^https?:\/\//i.test(cleaned) ? cleaned : `http://${cleaned}`;
+}
+
+export function getSavedServerOrigin(): string {
+  try {
+    return normalizeOrigin(localStorage.getItem(STORAGE_KEY) || '');
+  } catch {
+    return '';
+  }
+}
+
+export function saveServerOrigin(raw: string): string {
+  const normalized = normalizeOrigin(raw);
+  try {
+    if (normalized) localStorage.setItem(STORAGE_KEY, normalized);
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  return normalized;
+}
+
+export function resolveApiBaseUrl(): string {
+  const saved = getSavedServerOrigin();
+  if (saved) return `${saved}/api`;
+
+  const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+  if (envUrl && /^https?:\/\//i.test(envUrl)) {
+    return envUrl.replace(/\/+$/, '');
+  }
+
+  if (isNativeAndroid()) {
+    return `${DEFAULT_NATIVE_ORIGIN}/api`;
+  }
+
+  return '/api';
+}
+
+export function resolveWebSocketUrl(): string {
+  const saved = getSavedServerOrigin();
+  if (saved) {
+    try {
+      const u = new URL(saved);
+      return `${u.protocol === 'https:' ? 'wss:' : 'ws:'}//${u.host}/ws`;
+    } catch {
+      return 'ws://10.0.2.2:5000/ws';
+    }
+  }
+
+  const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+  if (envUrl && /^https?:\/\//i.test(envUrl)) {
+    try {
+      const u = new URL(envUrl);
+      return `${u.protocol === 'https:' ? 'wss:' : 'ws:'}//${u.host}/ws`;
+    } catch {
+      // fall through
+    }
+  }
+
+  if (isNativeAndroid()) {
+    return 'ws://10.0.2.2:5000/ws';
+  }
+
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host = window.location.hostname === 'localhost' ? 'localhost:5000' : window.location.host;
+  return `${proto}//${host}/ws`;
+}
+
+export function tapHaptic(): void {
+  if (!isNativeAndroid()) return;
+  Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+}

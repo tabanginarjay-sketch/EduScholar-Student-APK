@@ -1,0 +1,135 @@
+import api from './client';
+import type {
+  StudentUser,
+  ScholarshipProgram,
+  ExternalOpportunity,
+  BursaryItem,
+  WorkStudyJob,
+  StudentApplication,
+  AppNotification,
+  AnnouncementItem,
+  CalendarEventItem,
+  ConversationThread,
+  ChatMessageItem,
+  SupportTicketItem,
+  ScholarRegistryRecord,
+} from '../types';
+
+// Health
+export const checkServerHealth = () => api.get<{ status: string; system?: string; version?: string }>('/health');
+
+// Auth (real Express 5 JWT + 6-digit OTP)
+export const loginRequest = (email: string, password: string) =>
+  api.post<{
+    requireOtp?: boolean;
+    requirePasswordReset?: boolean;
+    mustResetPassword?: boolean;
+    reason?: string;
+    token?: string;
+    user?: StudentUser;
+    message?: string;
+  }>('/auth/login', { email, password });
+
+export const verifyLoginOtp = (email: string, otp: string) =>
+  api.post<{ token: string; user: StudentUser; message?: string }>('/auth/verify-otp', {
+    email,
+    otp,
+  });
+
+export const resendOtp = (email: string, purpose = 'login') =>
+  api.post<{ success: boolean; message?: string }>('/auth/resend-otp', { email, purpose });
+
+export const registerStudent = (name: string, email: string, password: string) =>
+  api.post<{ success: boolean; message?: string; email: string }>('/auth/register', {
+    name,
+    email,
+    password,
+    role: 'student',
+  });
+
+export const forgotPassword = (email: string) =>
+  api.post<{ success: boolean; message?: string }>('/auth/forgot-password', { email });
+
+export const updateLegacyPassword = (email: string, currentPassword: string, newPassword: string) =>
+  api.post<{ success: boolean; message?: string; token?: string; user?: StudentUser }>(
+    '/auth/update-legacy-password',
+    { email, currentPassword, newPassword }
+  );
+
+export const getCurrentUser = () => api.get<{ user: StudentUser }>('/auth/me');
+
+export const updateStudentProfile = (payload: Partial<StudentUser>) =>
+  api.put<{ message: string; user: StudentUser }>('/auth/profile', payload);
+
+// Applications
+export const getMyApplications = () => api.get<StudentApplication[]>('/applications');
+
+export const createApplication = (payload: Record<string, any>) =>
+  api.post<StudentApplication>('/applications', payload);
+
+export const resubmitApplicationDocument = (
+  appId: string | number,
+  payload: { documentId: string; name: string; size?: string; fileData?: string; category?: string }
+) =>
+  api.post<{ success: boolean; message: string; newStatus?: string }>(
+    `/applications/${appId}/resubmit-document`,
+    payload
+  );
+
+// Programs & Financial Aid
+export const getScholarships = () => api.get<ScholarshipProgram[]>('/scholarships');
+export const getOpportunities = () => api.get<ExternalOpportunity[]>('/opportunities');
+export const getBursaries = () => api.get<BursaryItem[]>('/bursaries');
+export const getWorkStudyJobs = () => api.get<{ success?: boolean; data?: WorkStudyJob[] } | WorkStudyJob[]>('/work-study/jobs');
+export const getPortalSettings = () => api.get<{ success?: boolean; data?: { isOpen: boolean; closedMessage?: string; academicYear?: string; term?: string } }>('/portal-settings');
+
+// Document Vault
+export const getMyDocuments = () => api.get<any[]>('/documents');
+
+export const uploadVaultDocument = (payload: {
+  name: string;
+  category: string;
+  size?: string;
+  fileData?: string;
+  mimeType?: string;
+  applicationId?: string;
+}) => api.post<any>('/documents', payload);
+
+export const deleteVaultDocument = (id: string) => api.delete(`/documents/${id}`);
+
+// Digital Scholar ID & Registry
+export const getMyScholarRecord = () => api.get<ScholarRegistryRecord>('/registry/me');
+
+// Notifications
+export const getMyNotifications = () =>
+  api.get<{ notifications: AppNotification[]; unreadCount?: number }>('/notifications');
+export const markNotificationRead = (id: string) => api.patch(`/notifications/${id}/read`);
+export const markAllNotificationsRead = () => api.patch('/notifications/read-all');
+
+// Communication, Announcements & Support
+export const getAnnouncements = () =>
+  api.get<{ success?: boolean; data: AnnouncementItem[] }>('/communication/announcements');
+export const getConversations = () =>
+  api.get<{ success?: boolean; data: ConversationThread[] }>('/communication/conversations');
+export const getConversationMessages = (conversationId: string) =>
+  api.get<{ success?: boolean; data: ChatMessageItem[] }>(`/communication/messages/${conversationId}`);
+export const sendChatMessage = (payload: {
+  conversation_id: string;
+  message: string;
+  recipient_id?: number;
+}) => api.post<{ success?: boolean; data: ChatMessageItem }>('/communication/messages', payload);
+
+export const getSupportTickets = () =>
+  api.get<{ success?: boolean; data: SupportTicketItem[] }>('/tickets');
+export const createSupportTicket = (payload: {
+  subject: string;
+  category: string;
+  priority: 'Low' | 'Medium' | 'High';
+  description: string;
+  applicant_name?: string;
+  applicant_email?: string;
+}) => api.post<{ success?: boolean; data: SupportTicketItem }>('/tickets', payload);
+
+// Calendar
+export const getCalendarEvents = () =>
+  api.get<{ success?: boolean; data: CalendarEventItem[] }>('/calendar/events');
