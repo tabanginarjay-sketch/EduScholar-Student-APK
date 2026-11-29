@@ -20,7 +20,6 @@ import {
   UserCheck,
   FileWarning,
   ClipboardCheck,
-  Accessibility,
   ShieldCheck,
   Award,
   Building2,
@@ -64,6 +63,7 @@ import {
   AnimatedProgressBar,
   AnimatedCurrency,
   NotificationBellButton,
+  GovServeRibbonAccent,
   EASE_SMOOTH,
   SPRING_GENTLE,
 } from '../components/MotionPrimitives';
@@ -345,6 +345,7 @@ export const HomeScreen: React.FC = () => {
             className="hero-ambient-glow absolute -inset-6 pointer-events-none"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#08142C]/84 via-[#0E234B]/78 to-[#173D95]/92 pointer-events-none" />
+          <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-11 opacity-70" />
 
           <div className="relative z-10">
             {/* Top GovServe Brand + Controls Row (GovServe logo ONLY) */}
@@ -816,54 +817,69 @@ export const HomeScreen: React.FC = () => {
                 )}
               </section>
 
-              {/* 3. QUICK SHORTCUTS (4 Clean GovTech Tiles) */}
-              <StaggerList staggerDelay={0.035} className="grid grid-cols-4 gap-2">
-                {[
-                  {
-                    label: 'Programs',
-                    icon: GraduationCap,
-                    to: '/opportunities',
-                    cls: 'bg-blue-50 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
-                  },
-                  {
-                    label: 'Calendar',
-                    icon: Calendar,
-                    to: '/schedule',
-                    cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
-                  },
-                  {
-                    label: 'Notices',
-                    icon: Megaphone,
-                    to: '/announcements',
-                    cls: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
-                  },
-                  {
-                    label: 'Comfort',
-                    icon: Accessibility,
-                    to: '/accessibility',
-                    cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <StaggerItem key={item.label}>
-                      <MobileCard
-                        onClick={() => navigate(item.to)}
-                        className="py-3 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center"
-                      >
-                        <div
-                          className={`h-10 w-10 rounded-2xl flex items-center justify-center ${item.cls}`}
+              {/* 3. QUICK ACTIONS (Soft Pastel GovTech Tiles inspired by reference) */}
+              <section aria-label="Quick Actions" className="space-y-2.5">
+                <SectionHeading
+                  title="Quick Actions"
+                  actionLabel="See all"
+                  onAction={() => navigate('/more')}
+                />
+                <StaggerList staggerDelay={0.035} className="grid grid-cols-4 gap-2">
+                  {[
+                    {
+                      label: 'Programs',
+                      icon: GraduationCap,
+                      to: '/opportunities',
+                      tile: 'bg-[#EBF3FF] dark:bg-blue-950/60 border-blue-200/60 dark:border-blue-800/50',
+                      iconColor: 'text-[#1D4ED8] dark:text-blue-300',
+                    },
+                    {
+                      label: 'Documents',
+                      icon: FolderLock,
+                      to: '/vault',
+                      tile: 'bg-[#E7F8F1] dark:bg-emerald-950/55 border-emerald-200/60 dark:border-emerald-800/50',
+                      iconColor: 'text-emerald-700 dark:text-emerald-300',
+                    },
+                    {
+                      label: 'Notices',
+                      icon: Megaphone,
+                      to: '/announcements',
+                      tile: 'bg-[#FEF6E0] dark:bg-amber-950/55 border-amber-200/70 dark:border-amber-800/50',
+                      iconColor: 'text-amber-700 dark:text-amber-300',
+                    },
+                    {
+                      label: 'Calendar',
+                      icon: Calendar,
+                      to: '/schedule',
+                      tile: 'bg-[#F3EEFF] dark:bg-violet-950/55 border-violet-200/60 dark:border-violet-800/50',
+                      iconColor: 'text-violet-700 dark:text-violet-300',
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <StaggerItem key={item.label}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            tapHaptic();
+                            navigate(item.to);
+                          }}
+                          className="w-full flex flex-col items-center gap-1.5 group cursor-pointer focus-visible:outline-none"
                         >
-                          <Icon className="h-4.5 w-4.5" />
-                        </div>
-                        <span className="text-[11.5px] font-bold text-foreground leading-none">
-                          {item.label}
-                        </span>
-                      </MobileCard>
-                    </StaggerItem>
-                  );
-                })}
-              </StaggerList>
+                          <div
+                            className={`h-14 w-full rounded-[20px] border flex items-center justify-center shadow-xs transition-all duration-150 group-active:scale-[0.94] ${item.tile}`}
+                          >
+                            <Icon className={`h-5 w-5 ${item.iconColor}`} />
+                          </div>
+                          <span className="text-[11px] font-bold text-foreground leading-tight text-center">
+                            {item.label}
+                          </span>
+                        </button>
+                      </StaggerItem>
+                    );
+                  })}
+                </StaggerList>
+              </section>
 
               {/* 4. OFFICIAL ANNOUNCEMENTS */}
               {latestAnn && (

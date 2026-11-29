@@ -513,42 +513,61 @@ export const VaultScreen: React.FC = () => {
   return (
     <PullToRefresh onRefresh={load}>
       <div className="px-4 py-4 space-y-4">
-        {/* Header & Primary Scanner CTA */}
+        {/* Header & Primary Scan/Upload Pill Row (matching unified GovTech reference) */}
         <div className="space-y-3">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
-                Document Vault
+                Documents
               </h1>
               <p className="text-xs text-muted mt-0.5">
                 Smart checklist, PDF scanner &amp; reviewer feedback
               </p>
             </div>
-            <button
-              type="button"
-              aria-label="Refresh documents"
-              data-compact-touch="true"
-              onClick={() => void load()}
-              className="h-10 w-10 rounded-xl bg-surface border border-border inline-flex items-center justify-center text-muted cursor-pointer shrink-0"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label="Refresh documents"
+                data-compact-touch="true"
+                onClick={() => void load()}
+                className="h-9 w-9 rounded-full bg-surface border border-border inline-flex items-center justify-center text-muted cursor-pointer shrink-0 active:scale-95 transition-transform"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                data-compact-touch="true"
+                onClick={() => openFileUploadFor(CATEGORIES[0])}
+                className="h-9 px-3.5 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
+              >
+                <UploadCloud className="h-3.5 w-3.5" /> Upload
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <MobileButton
-              size="md"
+          {/* Soft Blue Reassurance & Built-in PDF Scanner Callout */}
+          <div className="p-3.5 rounded-[22px] bg-[#EBF3FF]/90 dark:bg-blue-950/45 border border-blue-200/75 dark:border-blue-800/60 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-foreground leading-snug">
+                  Complete your requirements to keep your application active.
+                </p>
+                <p className="text-[11px] text-muted mt-0.5">
+                  Auto-crop &amp; export crisp PDFs with your phone camera
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-compact-touch="true"
               onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
+              className="h-9 px-3 rounded-xl bg-surface border border-blue-200 dark:border-blue-800 text-primary text-[11px] font-extrabold inline-flex items-center gap-1.5 shrink-0 shadow-xs active:scale-95 transition-transform cursor-pointer"
             >
-              <ScanLine className="h-4 w-4" /> Scan to PDF
-            </MobileButton>
-            <MobileButton
-              variant="outline"
-              size="md"
-              onClick={() => openFileUploadFor(CATEGORIES[0])}
-            >
-              <UploadCloud className="h-4 w-4" /> Upload File
-            </MobileButton>
+              <ScanLine className="h-3.5 w-3.5" /> Scan to PDF
+            </button>
           </div>
         </div>
 
@@ -751,12 +770,14 @@ export const VaultScreen: React.FC = () => {
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                        className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 border ${
                           doc.status === 'rejected'
-                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300'
+                            ? 'bg-rose-50 border-rose-200/70 dark:bg-rose-950/60 dark:border-rose-800/50 text-rose-600 dark:text-rose-300'
+                            : doc.status === 'pending'
+                            ? 'bg-amber-50 border-amber-200/70 dark:bg-amber-950/55 dark:border-amber-800/50 text-amber-700 dark:text-amber-300'
                             : isPdf
-                            ? 'bg-blue-50 dark:bg-blue-950/60 text-primary'
-                            : 'bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300'
+                            ? 'bg-[#EBF3FF] border-blue-200/70 dark:bg-blue-950/60 dark:border-blue-800/50 text-primary'
+                            : 'bg-emerald-50 border-emerald-200/70 dark:bg-emerald-950/60 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300'
                         }`}
                       >
                         {isPdf ? <FileText className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}

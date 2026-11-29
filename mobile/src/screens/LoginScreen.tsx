@@ -35,7 +35,7 @@ import {
   type ServiceStatus,
 } from '../utils/friendlyError';
 import { MobileButton, BottomSheet } from '../components/MobilePrimitives';
-import { EASE_SMOOTH, StaggerList, StaggerItem } from '../components/MotionPrimitives';
+import { EASE_SMOOTH, StaggerList, StaggerItem, GovServeRibbonAccent } from '../components/MotionPrimitives';
 
 type LoginStage = 'credentials' | 'otp' | 'legacy_reset';
 
@@ -436,6 +436,7 @@ export const LoginScreen: React.FC = () => {
             </div>
           </div>
         </div>
+        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-9 opacity-85" />
       </header>
 
       {/* MAIN SCROLLABLE CONTENT AREA (Natural mobile scroll, keyboard-safe) */}

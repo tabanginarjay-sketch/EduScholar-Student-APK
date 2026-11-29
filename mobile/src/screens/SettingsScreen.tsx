@@ -480,15 +480,17 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </MobileCard>
 
-        {/* Sign Out */}
-        <MobileButton
-          variant="danger"
-          size="lg"
-          className="w-full"
-          onClick={() => setConfirmLogout(true)}
+        {/* Sign Out (Soft-Rose Pill matching unified GovTech style) */}
+        <button
+          type="button"
+          onClick={() => {
+            tapHaptic();
+            setConfirmLogout(true);
+          }}
+          className="w-full min-h-[50px] px-4 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 font-extrabold text-sm inline-flex items-center justify-center gap-2 hover:bg-rose-100/75 active:scale-[0.98] transition-all cursor-pointer"
         >
-          <LogOut className="h-4 w-4" /> Sign Out of EduScholar
-        </MobileButton>
+          <LogOut className="h-4 w-4" /> Log Out
+        </button>
       </div>
 
       {/* Sign Out Confirmation */}

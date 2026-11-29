@@ -13,6 +13,8 @@ import {
   Camera,
   Sparkles,
   Sun,
+  Wallet,
+  Share2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
@@ -27,7 +29,12 @@ import {
   BottomSheet,
   MobileLoading,
 } from '../components/MobilePrimitives';
-import { PullToRefresh, StaggerList, StaggerItem } from '../components/MotionPrimitives';
+import {
+  PullToRefresh,
+  StaggerList,
+  StaggerItem,
+  GovServeRibbonAccent,
+} from '../components/MotionPrimitives';
 
 export const ScholarIdScreen: React.FC = () => {
   const { user } = useAuth();
@@ -37,6 +44,7 @@ export const ScholarIdScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showQrSheet, setShowQrSheet] = useState(false);
+  const [showWalletSheet, setShowWalletSheet] = useState(false);
 
   const loadRecord = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -53,7 +61,7 @@ export const ScholarIdScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadRecord();
+    void loadRecord();
   }, [loadRecord]);
 
   const studentId =
@@ -95,6 +103,7 @@ export const ScholarIdScreen: React.FC = () => {
   });
 
   const handleCopyId = async () => {
+    tapHaptic();
     try {
       await navigator.clipboard.writeText(studentId);
       toast.success(`Scholar ID (${studentId}) copied.`);
@@ -103,221 +112,282 @@ export const ScholarIdScreen: React.FC = () => {
     }
   };
 
+  const handleShareId = async () => {
+    tapHaptic();
+    const shareText = `EduScholar Official Scholar Verification\nName: ${fullName}\nScholar ID: ${studentId}\nProgram: ${programName}\nVerify: ${verificationUrl}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `EduScholar Digital ID — ${fullName}`,
+          text: shareText,
+          url: verificationUrl,
+        });
+        return;
+      } catch {
+        // User dismissed native share sheet or unsupported context -> fall back cleanly
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      toast.success('Official verification details copied to clipboard.');
+    } catch {
+      toast.info(`Scholar ID: ${studentId}`);
+    }
+  };
+
   return (
     <PullToRefresh onRefresh={() => loadRecord(true)}>
       <div className="px-4 py-4 space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
-              Digital Scholar ID
-            </h1>
-            <p className="text-xs text-muted mt-0.5">
-              Official GovServe × EduScholar verification pass
-            </p>
-          </div>
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            type="button"
-            aria-label="Refresh scholar record"
-            onClick={() => loadRecord(true)}
-            className="h-10 w-10 rounded-2xl bg-surface border border-border card-elevated inline-flex items-center justify-center text-muted cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-primary' : ''}`} />
-          </motion.button>
-        </div>
-
         {loading ? (
           <MobileLoading label="Loading official scholar registry..." cards={2} />
         ) : (
           <StaggerList className="space-y-4">
-            {/* Compact Verification Banner */}
+            {/* Dark-Navy & Gold Ribbon Official Digital Scholar ID Presentation Stage */}
             <StaggerItem>
-              <MobileCard className="p-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={`h-9.5 w-9.5 rounded-xl flex items-center justify-center shrink-0 ${
-                      isVerifiedScholar
-                        ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'bg-blue-50 text-primary dark:bg-blue-950/60 dark:text-blue-300'
-                    }`}
-                  >
-                    {isVerifiedScholar ? (
-                      <CheckCircle2 className="h-5 w-5" />
-                    ) : (
-                      <AlertCircle className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-foreground truncate">
-                      {isVerifiedScholar ? 'Verified QCYDO Scholar' : 'Official Applicant Pass'}
-                    </p>
-                    <p className="text-[11px] text-muted truncate">
-                      Tap card for 3D flip • Scan QR on back
-                    </p>
-                  </div>
-                </div>
-                <StatusPill
-                  label={statusLabel}
-                  tone={isVerifiedScholar ? 'success' : 'info'}
-                  dot
+              <section
+                aria-label="Digital Scholar ID Showcase"
+                className="relative rounded-[28px] hero-navy-mesh text-white overflow-hidden shadow-[0_22px_48px_-14px_rgba(8,20,44,0.48)] border border-white/12"
+              >
+                <img
+                  src="/media/hero-campus.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover opacity-15 mix-blend-luminosity pointer-events-none"
                 />
-              </MobileCard>
-            </StaggerItem>
+                <div
+                  aria-hidden="true"
+                  className="hero-ambient-glow absolute -inset-6 pointer-events-none"
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-[#08142C]/78 via-[#0E234B]/74 to-[#0B1C3D]/94 pointer-events-none" />
+                <GovServeRibbonAccent className="absolute bottom-24 left-0 right-0 h-14 opacity-55" />
 
-            {/* Interactive 3D Spring-Flip Official Scholar ID Card with Holographic Shimmer */}
-            <StaggerItem>
-              <div className="perspective-1200 w-full max-w-[342px] mx-auto">
-                <motion.div
-                  onClick={() => {
-                    tapHaptic();
-                    setIsFlipped((prev) => !prev);
-                  }}
-                  animate={{ rotateY: isFlipped ? 180 : 0 }}
-                  transition={{ type: 'spring', stiffness: 180, damping: 22, mass: 0.9 }}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setIsFlipped((prev) => !prev);
-                    }
-                  }}
-                  aria-label={isFlipped ? 'Flip to front of Scholar ID' : 'Flip to back QR side'}
-                  className="relative w-full aspect-[2369/3464] transform-style-preserve-3d cursor-pointer"
-                >
-                  {/* FRONT SIDE */}
-                  <div className="absolute inset-0 rounded-[26px] overflow-hidden shadow-[0_22px_48px_-14px_rgba(11,27,56,0.36)] border border-slate-200/90 bg-[#E8ECF2] backface-hidden select-none">
-                    <img
-                      src="/scholar_id_front.png"
-                      alt="Official EduScholar Front Template"
-                      className="absolute inset-0 w-full h-full object-fill pointer-events-none"
-                    />
-
-                    {/* Portrait Photo Overlay */}
-                    <div className="absolute left-[31.8%] top-[14.1%] w-[35.4%] h-[27.3%] rounded-[12px] overflow-hidden border-[2px] border-[#9A7A3A] bg-gradient-to-br from-[#0B1B38] to-[#1D4ED8] flex items-center justify-center shadow-inner">
-                      {avatar ? (
-                        <img
-                          src={avatar}
-                          alt={fullName}
-                          className="w-full h-full object-cover object-top"
-                        />
-                      ) : (
-                        <div className="flex flex-col items-center justify-center text-center px-2 gap-1">
-                          <span className="font-heading font-black text-[28px] tracking-tight text-white leading-none">
-                            {getInitials(fullName)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate('/profile');
-                            }}
-                            className="mt-1 px-2 py-0.5 rounded-full bg-white/15 text-[9px] font-bold text-blue-100 inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Camera className="h-2.5 w-2.5" /> Add Photo
-                          </button>
-                        </div>
-                      )}
+                <div className="relative z-10 p-4 space-y-4">
+                  {/* Stage Header Row */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h1 className="font-heading font-extrabold text-lg text-white leading-tight tracking-tight">
+                        Digital Scholar ID
+                      </h1>
+                      <div className="inline-flex items-center gap-1.5 mt-0.5 text-[11px] text-blue-100/85">
+                        {isVerifiedScholar ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                        ) : (
+                          <AlertCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                        )}
+                        <span className="truncate">
+                          {isVerifiedScholar ? 'Verified QCYDO Scholar' : 'Official Applicant Pass'} • Tap card to flip
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Clean Name Plate */}
-                    <div className="absolute left-[18%] top-[42.1%] w-[64%] h-[7.1%] rounded-lg bg-[#E9EDF2] flex flex-col items-center justify-center px-2 text-center">
-                      <h2 className="font-heading font-black text-[13.5px] leading-tight text-[#8F6A20] tracking-wide uppercase truncate w-full">
-                        {fullName}
-                      </h2>
-                      <span className="font-heading font-extrabold text-[9.5px] leading-tight text-[#8F6A20]/90 tracking-[0.16em] uppercase mt-0.5">
-                        {isVerifiedScholar ? 'QUEZON CITY SCHOLAR' : 'SCHOLAR APPLICANT'}
-                      </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        type="button"
+                        data-compact-touch="true"
+                        aria-label={isFlipped ? 'Show ID front' : 'Flip to QR back'}
+                        onClick={() => {
+                          tapHaptic();
+                          setIsFlipped((prev) => !prev);
+                        }}
+                        className="h-9 w-9 rounded-full bg-white/12 border border-white/18 text-white inline-flex items-center justify-center cursor-pointer active:bg-white/25"
+                      >
+                        <RotateCw className="h-4 w-4" />
+                      </motion.button>
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        type="button"
+                        data-compact-touch="true"
+                        aria-label="Refresh scholar record"
+                        onClick={() => void loadRecord(true)}
+                        className="h-9 w-9 rounded-full bg-white/12 border border-white/18 text-white inline-flex items-center justify-center cursor-pointer active:bg-white/25"
+                      >
+                        <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-amber-300' : ''}`} />
+                      </motion.button>
                     </div>
-
-                    {/* Dynamic Values Aligned Precisely Above Printed Lines */}
-                    <div className="absolute left-[29.2%] top-[52.4%] w-[52%] text-[11px] font-extrabold font-mono text-[#0B162C] truncate leading-none">
-                      {studentId}
-                    </div>
-                    <div className="absolute left-[29.2%] top-[59.4%] w-[52%] text-[10.5px] font-extrabold text-[#0B162C] truncate leading-none">
-                      {school}
-                    </div>
-                    <div className="absolute left-[29.2%] top-[66.5%] w-[52%] text-[10.5px] font-extrabold text-[#0B162C] truncate leading-none">
-                      {programName}
-                    </div>
-                    <div className="absolute left-[29.2%] top-[73.2%] w-[52%] text-[10.5px] font-extrabold text-[#0B162C] truncate leading-none">
-                      {currentTerm}
-                    </div>
-
-                    {/* Subtle Security Holographic Light Sweep */}
-                    <div className="id-holo-shimmer" />
                   </div>
 
-                  {/* BACK SIDE */}
-                  <div className="absolute inset-0 rounded-[26px] overflow-hidden shadow-[0_22px_48px_-14px_rgba(11,27,56,0.36)] border border-slate-200/90 bg-[#E8ECF2] backface-hidden rotate-y-180 select-none">
-                    <img
-                      src="/scholar_id_back.png"
-                      alt="Official EduScholar Back Template"
-                      className="absolute inset-0 w-full h-full object-fill pointer-events-none"
-                    />
+                  {/* Interactive 3D Spring-Flip Official Scholar ID Card (STRICTLY PRESERVED) */}
+                  <div className="perspective-1200 w-full max-w-[316px] mx-auto">
+                    <motion.div
+                      onClick={() => {
+                        tapHaptic();
+                        setIsFlipped((prev) => !prev);
+                      }}
+                      animate={{ rotateY: isFlipped ? 180 : 0 }}
+                      transition={{ type: 'spring', stiffness: 180, damping: 22, mass: 0.9 }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setIsFlipped((prev) => !prev);
+                        }
+                      }}
+                      aria-label={isFlipped ? 'Flip to front of Scholar ID' : 'Flip to back QR side'}
+                      className="relative w-full aspect-[2369/3464] transform-style-preserve-3d cursor-pointer"
+                    >
+                      {/* FRONT SIDE */}
+                      <div className="absolute inset-0 rounded-[24px] overflow-hidden shadow-[0_24px_52px_-12px_rgba(0,0,0,0.58)] border border-white/30 bg-[#E8ECF2] backface-hidden select-none">
+                        <img
+                          src="/scholar_id_front.png"
+                          alt="Official EduScholar Front Template"
+                          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+                        />
 
+                        {/* Portrait Photo Overlay */}
+                        <div className="absolute left-[31.8%] top-[14.1%] w-[35.4%] h-[27.3%] rounded-[12px] overflow-hidden border-[2px] border-[#9A7A3A] bg-gradient-to-br from-[#0B1B38] to-[#1D4ED8] flex items-center justify-center shadow-inner">
+                          {avatar ? (
+                            <img
+                              src={avatar}
+                              alt={fullName}
+                              className="w-full h-full object-cover object-top"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center justify-center text-center px-2 gap-1">
+                              <span className="font-heading font-black text-[26px] tracking-tight text-white leading-none">
+                                {getInitials(fullName)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate('/profile');
+                                }}
+                                className="mt-1 px-2 py-0.5 rounded-full bg-white/15 text-[9px] font-bold text-blue-100 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Camera className="h-2.5 w-2.5" /> Add Photo
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Clean Name Plate */}
+                        <div className="absolute left-[18%] top-[42.1%] w-[64%] h-[7.1%] rounded-lg bg-[#E9EDF2] flex flex-col items-center justify-center px-2 text-center">
+                          <h2 className="font-heading font-black text-[13px] leading-tight text-[#8F6A20] tracking-wide uppercase truncate w-full">
+                            {fullName}
+                          </h2>
+                          <span className="font-heading font-extrabold text-[9px] leading-tight text-[#8F6A20]/90 tracking-[0.15em] uppercase mt-0.5">
+                            {isVerifiedScholar ? 'QUEZON CITY SCHOLAR' : 'SCHOLAR APPLICANT'}
+                          </span>
+                        </div>
+
+                        {/* Dynamic Values Aligned Precisely Above Printed Lines */}
+                        <div className="absolute left-[29.2%] top-[52.4%] w-[52%] text-[10.5px] font-extrabold font-mono text-[#0B162C] truncate leading-none">
+                          {studentId}
+                        </div>
+                        <div className="absolute left-[29.2%] top-[59.4%] w-[52%] text-[10px] font-extrabold text-[#0B162C] truncate leading-none">
+                          {school}
+                        </div>
+                        <div className="absolute left-[29.2%] top-[66.5%] w-[52%] text-[10px] font-extrabold text-[#0B162C] truncate leading-none">
+                          {programName}
+                        </div>
+                        <div className="absolute left-[29.2%] top-[73.2%] w-[52%] text-[10px] font-extrabold text-[#0B162C] truncate leading-none">
+                          {currentTerm}
+                        </div>
+
+                        {/* Subtle Security Holographic Light Sweep */}
+                        <div className="id-holo-shimmer" />
+                      </div>
+
+                      {/* BACK SIDE */}
+                      <div className="absolute inset-0 rounded-[24px] overflow-hidden shadow-[0_24px_52px_-12px_rgba(0,0,0,0.58)] border border-white/30 bg-[#E8ECF2] backface-hidden rotate-y-180 select-none">
+                        <img
+                          src="/scholar_id_back.png"
+                          alt="Official EduScholar Back Template"
+                          className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            tapHaptic();
+                            setShowQrSheet(true);
+                          }}
+                          aria-label="Enlarge verification QR code"
+                          className="absolute left-[27.2%] top-[18.4%] w-[43.4%] h-[27.1%] bg-white rounded-[8px] border-[2px] border-slate-900 p-2 flex items-center justify-center shadow-sm cursor-pointer"
+                        >
+                          <QRCodeSVG
+                            value={qrPayload}
+                            size={120}
+                            level="H"
+                            style={{ width: '100%', height: '100%' }}
+                          />
+                        </button>
+
+                        <div className="absolute left-[35.5%] top-[51.7%] w-[51.5%] text-[9.5px] font-extrabold text-[#0B162C] truncate leading-none">
+                          {fullName}
+                        </div>
+                        <div className="absolute left-[40.5%] top-[56.1%] w-[46.5%] text-[9.5px] font-bold text-[#0B162C] truncate leading-none">
+                          Parent / Guardian
+                        </div>
+                        <div className="absolute left-[51.8%] top-[60.5%] w-[35.5%] text-[9px] font-extrabold font-mono text-[#0B162C] truncate leading-none">
+                          {phone}
+                        </div>
+                        <div className="absolute left-[14.2%] top-[68.8%] w-[72.8%] text-[9.5px] font-bold text-[#0B162C] truncate leading-none">
+                          {addressLine}
+                        </div>
+                      </div>
+                    </motion.div>
+                  </div>
+
+                  {/* Signature Reference Bottom Pill Controls: Add to Wallet + Share ID */}
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
+                      type="button"
+                      onClick={() => {
+                        tapHaptic();
+                        setShowWalletSheet(true);
+                      }}
+                      className="min-h-[46px] px-4 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-extrabold shadow-[0_10px_24px_-6px_rgba(37,99,235,0.65)] inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Wallet className="h-4 w-4 shrink-0" />
+                      <span>Add to Wallet</span>
+                    </motion.button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
+                      type="button"
+                      onClick={() => void handleShareId()}
+                      className="min-h-[46px] px-4 rounded-full bg-white/12 backdrop-blur-md border border-white/22 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 hover:bg-white/20 transition-colors cursor-pointer"
+                    >
+                      <Share2 className="h-4 w-4 shrink-0" />
+                      <span>Share ID</span>
+                    </motion.button>
+                  </div>
+
+                  {/* Secondary Quick Actions Row */}
+                  <div className="flex items-center justify-center gap-4 pt-0.5 text-[11px] font-bold text-blue-100/90">
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
+                      data-compact-touch="true"
+                      onClick={() => {
                         tapHaptic();
                         setShowQrSheet(true);
                       }}
-                      aria-label="Enlarge verification QR code"
-                      className="absolute left-[27.2%] top-[18.4%] w-[43.4%] h-[27.1%] bg-white rounded-[8px] border-[2px] border-slate-900 p-2 flex items-center justify-center shadow-sm cursor-pointer"
+                      className="inline-flex items-center gap-1.5 hover:text-white cursor-pointer"
                     >
-                      <QRCodeSVG
-                        value={qrPayload}
-                        size={120}
-                        level="H"
-                        style={{ width: '100%', height: '100%' }}
-                      />
+                      <QrCode className="h-3.5 w-3.5 text-amber-300" /> Zoom QR Pass
                     </button>
-
-                    <div className="absolute left-[35.5%] top-[51.7%] w-[51.5%] text-[10px] font-extrabold text-[#0B162C] truncate leading-none">
-                      {fullName}
-                    </div>
-                    <div className="absolute left-[40.5%] top-[56.1%] w-[46.5%] text-[10px] font-bold text-[#0B162C] truncate leading-none">
-                      Parent / Guardian
-                    </div>
-                    <div className="absolute left-[51.8%] top-[60.5%] w-[35.5%] text-[9.5px] font-extrabold font-mono text-[#0B162C] truncate leading-none">
-                      {phone}
-                    </div>
-                    <div className="absolute left-[14.2%] top-[68.8%] w-[72.8%] text-[10px] font-bold text-[#0B162C] truncate leading-none">
-                      {addressLine}
-                    </div>
+                    <span className="text-white/25">•</span>
+                    <button
+                      type="button"
+                      data-compact-touch="true"
+                      onClick={() => void handleCopyId()}
+                      className="inline-flex items-center gap-1.5 hover:text-white cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5 text-blue-300" /> Copy ID Number
+                    </button>
                   </div>
-                </motion.div>
-              </div>
-            </StaggerItem>
-
-            {/* Sleek Action Controls */}
-            <StaggerItem className="grid grid-cols-3 gap-2">
-              <MobileButton
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsFlipped((prev) => !prev)}
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-                {isFlipped ? 'Front' : 'Flip Card'}
-              </MobileButton>
-              <MobileButton
-                variant="primary"
-                size="sm"
-                onClick={() => setShowQrSheet(true)}
-              >
-                <QrCode className="h-3.5 w-3.5" />
-                Zoom QR
-              </MobileButton>
-              <MobileButton variant="outline" size="sm" onClick={handleCopyId}>
-                <Copy className="h-3.5 w-3.5" />
-                Copy ID
-              </MobileButton>
+                </div>
+              </section>
             </StaggerItem>
 
             {/* Registry Standing Summary */}
             <StaggerItem>
-              <MobileCard className="p-4 space-y-3">
+              <MobileCard className="p-4 space-y-3 rounded-[22px]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-primary" />
@@ -325,13 +395,13 @@ export const ScholarIdScreen: React.FC = () => {
                       Registry Standing
                     </h2>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/profile')}
-                    className="text-[11px] font-bold text-primary inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Sparkles className="h-3 w-3" /> {avatar ? 'Update Photo' : 'Add ID Photo'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <StatusPill
+                      label={statusLabel}
+                      tone={isVerifiedScholar ? 'success' : 'info'}
+                      dot
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -362,6 +432,14 @@ export const ScholarIdScreen: React.FC = () => {
                     </p>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/profile')}
+                  className="w-full py-2.5 rounded-xl bg-blue-50/75 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/50 text-xs font-bold text-primary inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-transform"
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> {avatar ? 'Update ID Profile Photo' : 'Add ID Profile Photo'}
+                </button>
               </MobileCard>
             </StaggerItem>
           </StaggerList>
@@ -398,6 +476,65 @@ export const ScholarIdScreen: React.FC = () => {
             <MobileButton className="w-full" onClick={handleCopyId}>
               <Copy className="h-4 w-4" /> Copy Scholar ID Number
             </MobileButton>
+          </div>
+        </BottomSheet>
+
+        {/* Add to Digital Wallet Pass Sheet */}
+        <BottomSheet
+          open={showWalletSheet}
+          onClose={() => setShowWalletSheet(false)}
+          title="Add to Digital Wallet"
+          subtitle="GovServe Official Scholar Pass"
+        >
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-2xl hero-navy-mesh text-white space-y-2.5 relative overflow-hidden">
+              <div className="flex items-center justify-between gap-2 relative z-10">
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/logo-system.webp"
+                    alt="GovServe"
+                    className="h-7 w-7 rounded-full bg-white p-0.5 object-contain"
+                  />
+                  <div>
+                    <p className="font-heading font-extrabold text-xs">EduScholar Pass</p>
+                    <p className="text-[10px] text-blue-200">{currentTerm}</p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 text-emerald-200 text-[10px] font-bold">
+                  {isVerifiedScholar ? 'Verified' : 'Registered'}
+                </span>
+              </div>
+              <div className="pt-1 relative z-10">
+                <p className="font-heading font-extrabold text-sm">{fullName}</p>
+                <p className="text-[11px] font-mono text-amber-300">{studentId}</p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-blue-50/75 dark:bg-blue-950/35 border border-blue-200/75 dark:border-blue-800/50 text-foreground leading-relaxed">
+              Google Wallet &amp; Apple Wallet pass issuance activates automatically once QCYDO connects its signed issuer credentials. Meanwhile, you can use your high-contrast official QR Pass below at any campus or QCYDO counter.
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <MobileButton
+                size="md"
+                onClick={() => {
+                  setShowWalletSheet(false);
+                  setShowQrSheet(true);
+                }}
+              >
+                <QrCode className="h-4 w-4" /> Open QR Pass
+              </MobileButton>
+              <MobileButton
+                variant="outline"
+                size="md"
+                onClick={() => {
+                  setShowWalletSheet(false);
+                  void handleShareId();
+                }}
+              >
+                <Share2 className="h-4 w-4" /> Share Pass
+              </MobileButton>
+            </div>
           </div>
         </BottomSheet>
       </div>

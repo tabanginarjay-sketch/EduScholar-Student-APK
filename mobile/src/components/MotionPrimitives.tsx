@@ -19,6 +19,46 @@ export const SPRING_GENTLE = {
 
 export const EASE_SMOOTH = [0.22, 1, 0.36, 1] as const;
 
+/**
+ * Signature GovServe flowing royal-blue & warm-gold decorative wave ribbon.
+ * Pure lightweight SVG (zero image assets, crisp at any DPI, pointer-events-none).
+ */
+export const GovServeRibbonAccent: React.FC<{
+  className?: string;
+  flip?: boolean;
+}> = ({ className = '', flip = false }) => (
+  <svg
+    viewBox="0 0 430 64"
+    fill="none"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+    className={`pointer-events-none select-none w-full ${flip ? 'scale-x-[-1]' : ''} ${className}`}
+  >
+    <path
+      d="M0 44C76 14 166 8 258 28C326 42 384 40 430 16V64H0V44Z"
+      fill="url(#govserveGoldWave)"
+      fillOpacity="0.9"
+    />
+    <path
+      d="M0 50C84 22 174 18 264 36C332 50 388 46 430 24V64H0V50Z"
+      fill="url(#govserveRoyalWave)"
+      fillOpacity="0.95"
+    />
+    <defs>
+      <linearGradient id="govserveGoldWave" x1="0" y1="20" x2="430" y2="54" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#F59E0B" />
+        <stop offset="0.52" stopColor="#FBBF24" />
+        <stop offset="1" stopColor="#D97706" />
+      </linearGradient>
+      <linearGradient id="govserveRoyalWave" x1="0" y1="24" x2="430" y2="64" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#1D4ED8" />
+        <stop offset="0.55" stopColor="#2563EB" />
+        <stop offset="1" stopColor="#1E3A8A" />
+      </linearGradient>
+    </defs>
+  </svg>
+);
+
 export const StaggerList: React.FC<{
   children: React.ReactNode;
   className?: string;

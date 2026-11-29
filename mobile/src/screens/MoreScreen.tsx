@@ -1,16 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Wallet,
   Calendar,
   Megaphone,
-  HelpCircle,
   Bot,
   LifeBuoy,
-  CalendarHeart,
   History,
   Accessibility,
-  Settings,
   GraduationCap,
   Compass,
   User,
@@ -18,13 +15,20 @@ import {
   ChevronRight,
   ShieldCheck,
   RefreshCw,
+  LogOut,
+  Info,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
 import { getInitials } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
-import { MobileCard, StatusPill } from '../components/MobilePrimitives';
+import {
+  MobileCard,
+  StatusPill,
+  BottomSheet,
+  MobileButton,
+} from '../components/MobilePrimitives';
 import { StaggerList, StaggerItem } from '../components/MotionPrimitives';
 
 interface MoreMenuItem {
@@ -40,12 +44,51 @@ interface MoreMenuItem {
 
 export const MoreScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { unreadCount } = useRealtime();
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const sections: Array<{ title: string; items: MoreMenuItem[] }> = [
     {
-      title: 'Scholarship Tools & Milestones',
+      title: 'Account & App Settings',
+      items: [
+        {
+          id: 'profile',
+          label: 'Account Settings',
+          subtitle: 'Profile photo, school, GWA & QC residency',
+          icon: User,
+          accent: 'bg-[#EBF3FF] text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
+          to: '/profile',
+        },
+        {
+          id: 'settings',
+          label: 'Security & Privacy',
+          subtitle: 'Biometric QR devices, theme & connection',
+          icon: ShieldCheck,
+          accent: 'bg-[#EBF3FF] text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
+          to: '/settings',
+        },
+        {
+          id: 'accessibility',
+          label: 'Accessibility',
+          subtitle: 'Text size, high contrast, motion & touch',
+          icon: Accessibility,
+          accent: 'bg-[#EBF3FF] text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
+          to: '/accessibility',
+        },
+        {
+          id: 'notifications',
+          label: 'Notifications Inbox',
+          subtitle: unreadCount > 0 ? `${unreadCount} unread updates` : 'All caught up',
+          icon: Bell,
+          accent: 'bg-[#EBF3FF] text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
+          to: '/notifications',
+          badge: unreadCount > 0 ? String(unreadCount) : undefined,
+        },
+      ],
+    },
+    {
+      title: 'Scholarship Tools & Schedules',
       items: [
         {
           id: 'programs',
@@ -64,20 +107,11 @@ export const MoreScreen: React.FC = () => {
           to: '/tracker',
         },
         {
-          id: 'payouts',
-          label: 'Allowance & Payout Hub',
-          subtitle: 'Model A milestones, receipts & payout channels',
-          icon: Wallet,
-          accent: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
-          badge: 'Phase 4',
-          phaseNote: 'Allowance & Payout Hub arrives in Phase 4 of the rollout.',
-        },
-        {
           id: 'renewal',
           label: 'Scholarship Renewal',
           subtitle: 'Semestral retention & COR/COG submission',
           icon: RefreshCw,
-          accent: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+          accent: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
           to: '/renewal',
         },
         {
@@ -88,15 +122,10 @@ export const MoreScreen: React.FC = () => {
           accent: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
           to: '/history',
         },
-      ],
-    },
-    {
-      title: 'Dates, Notices & Activities',
-      items: [
         {
           id: 'calendar',
           label: 'Smart Deadline Calendar',
-          subtitle: 'Monthly grid, cutoffs & QCYDO schedule',
+          subtitle: 'Monthly grid, cutoffs & QCYDO events',
           icon: Calendar,
           accent: 'bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300',
           to: '/schedule',
@@ -110,33 +139,25 @@ export const MoreScreen: React.FC = () => {
           to: '/announcements',
         },
         {
-          id: 'events',
-          label: 'Scholar Events & Activities',
-          subtitle: 'Orientations, assemblies & participation',
-          icon: CalendarHeart,
-          accent: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
-          to: '/schedule',
-        },
-        {
-          id: 'notifications',
-          label: 'Notifications Inbox',
-          subtitle: unreadCount > 0 ? `${unreadCount} unread updates` : 'All caught up',
-          icon: Bell,
-          accent: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
-          to: '/notifications',
-          badge: unreadCount > 0 ? String(unreadCount) : undefined,
+          id: 'payouts',
+          label: 'Allowance & Payout Hub',
+          subtitle: 'Disbursement milestones & payout channels',
+          icon: Wallet,
+          accent: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+          badge: 'Phase 4',
+          phaseNote: 'Allowance & Payout Hub arrives in Phase 4 of the rollout.',
         },
       ],
     },
     {
-      title: 'Student Support & Guidance',
+      title: 'Help & About EduScholar',
       items: [
         {
-          id: 'help-center',
-          label: 'Student Help Center',
-          subtitle: 'FAQs, requirements & Citizen’s Charter',
-          icon: HelpCircle,
-          accent: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+          id: 'tickets',
+          label: 'Help & Support Desk',
+          subtitle: 'Submit concerns, FAQs & track QCYDO replies',
+          icon: LifeBuoy,
+          accent: 'bg-[#EBF3FF] text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
           to: '/messages',
         },
         {
@@ -149,39 +170,10 @@ export const MoreScreen: React.FC = () => {
           phaseNote: 'Grounded EduScholar AI Assistant arrives in Phase 5. Use Help Desk in the meantime.',
         },
         {
-          id: 'tickets',
-          label: 'Support Tickets & Help Desk',
-          subtitle: 'Submit concerns & track QCYDO replies',
-          icon: LifeBuoy,
-          accent: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300',
-          to: '/messages',
-        },
-      ],
-    },
-    {
-      title: 'Account & Preferences',
-      items: [
-        {
-          id: 'profile',
-          label: 'Student Profile',
-          subtitle: 'Personal, school, GWA & QC residency info',
-          icon: User,
-          accent: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
-          to: '/profile',
-        },
-        {
-          id: 'accessibility',
-          label: 'Accessibility',
-          subtitle: 'Text size, high contrast, motion & touch',
-          icon: Accessibility,
-          accent: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
-          to: '/accessibility',
-        },
-        {
-          id: 'settings',
-          label: 'Settings & Biometric Devices',
-          subtitle: 'QR login devices, display & sign out',
-          icon: Settings,
+          id: 'about',
+          label: 'About EduScholar',
+          subtitle: 'Citizen’s Charter, QCYDO & app preferences',
+          icon: Info,
           accent: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
           to: '/settings',
         },
@@ -198,14 +190,21 @@ export const MoreScreen: React.FC = () => {
     }
   };
 
+  const handleSignOut = () => {
+    logout();
+    setConfirmLogout(false);
+    toast.success('Signed out safely.');
+    navigate('/login', { replace: true });
+  };
+
   return (
-    <div className="px-4 py-4 space-y-5">
-      {/* Compact Verified Student Summary Banner */}
+    <div className="px-4 py-4 space-y-4">
+      {/* Clean Reference-Inspired Circular Avatar Profile Card */}
       <MobileCard
         onClick={() => navigate('/profile')}
-        className="p-4 flex items-center gap-3.5"
+        className="p-4 flex items-center gap-3.5 rounded-[22px]"
       >
-        <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] text-white font-heading font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+        <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] text-white font-heading font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-blue-100 dark:ring-blue-900/60 shadow-xs">
           {user?.avatar ? (
             <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
           ) : (
@@ -214,29 +213,29 @@ export const MoreScreen: React.FC = () => {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <h1 className="font-heading font-extrabold text-sm text-foreground truncate">
+            <h1 className="font-heading font-extrabold text-[15.5px] text-foreground truncate">
               {user?.name || 'EduScholar Student'}
             </h1>
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+            <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
-          <p className="text-[11px] text-muted truncate mt-0.5">{user?.email}</p>
+          <p className="text-xs text-muted truncate mt-0.5">{user?.email}</p>
           {user?.student_id && (
-            <p className="text-[10.5px] font-mono font-bold text-primary mt-0.5">
+            <p className="text-[11px] font-mono font-bold text-primary mt-0.5">
               ID: {user.student_id}
             </p>
           )}
         </div>
-        <ChevronRight className="h-4 w-4 text-muted shrink-0" />
+        <ChevronRight className="h-4.5 w-4.5 text-muted shrink-0" />
       </MobileCard>
 
-      {/* Categorized Hub Sections */}
-      <StaggerList className="space-y-5">
+      {/* Clean Grouped Menu Sections */}
+      <StaggerList className="space-y-4">
         {sections.map((sec) => (
           <StaggerItem key={sec.title} className="space-y-2">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted px-1">
               {sec.title}
             </p>
-            <MobileCard className="divide-y divide-border/70 overflow-hidden">
+            <MobileCard className="divide-y divide-border/70 overflow-hidden rounded-[22px]">
               {sec.items.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -244,15 +243,15 @@ export const MoreScreen: React.FC = () => {
                     key={item.id}
                     type="button"
                     onClick={() => handleOpen(item)}
-                    className="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-surface-2/60 active:bg-surface-2 transition-colors cursor-pointer"
+                    className="w-full px-4 py-3.5 flex items-center gap-3.5 text-left hover:bg-surface-2/60 active:bg-surface-2 transition-colors cursor-pointer"
                   >
                     <div
-                      className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${item.accent}`}
+                      className={`h-9.5 w-9.5 rounded-full flex items-center justify-center shrink-0 ${item.accent}`}
                     >
                       <Icon className="h-4.5 w-4.5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-extrabold text-foreground leading-snug truncate">
+                      <p className="text-[13.5px] font-bold text-foreground leading-snug truncate">
                         {item.label}
                       </p>
                       <p className="text-[11px] text-muted leading-snug truncate mt-0.5">
@@ -280,7 +279,44 @@ export const MoreScreen: React.FC = () => {
             </MobileCard>
           </StaggerItem>
         ))}
+
+        {/* Clean Soft-Rose Full-Width Pill Log Out Button (Reference Bottom-Right) */}
+        <StaggerItem className="pt-1 pb-2">
+          <button
+            type="button"
+            onClick={() => {
+              tapHaptic();
+              setConfirmLogout(true);
+            }}
+            className="w-full min-h-[50px] px-4 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 font-extrabold text-sm inline-flex items-center justify-center gap-2 hover:bg-rose-100/75 active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Log Out</span>
+          </button>
+        </StaggerItem>
       </StaggerList>
+
+      {/* Sign Out Confirmation Sheet */}
+      <BottomSheet
+        open={confirmLogout}
+        onClose={() => setConfirmLogout(false)}
+        title="Sign Out of EduScholar?"
+        subtitle={user?.email}
+      >
+        <div className="space-y-4 text-xs">
+          <p className="text-muted leading-relaxed">
+            Your applications, uploaded documents, and Digital Scholar ID remain safely stored in your official GovServe account.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <MobileButton variant="outline" onClick={() => setConfirmLogout(false)}>
+              Cancel
+            </MobileButton>
+            <MobileButton variant="danger" onClick={handleSignOut}>
+              Log Out
+            </MobileButton>
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 };
