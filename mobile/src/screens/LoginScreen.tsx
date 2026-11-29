@@ -20,6 +20,8 @@ import {
   Sparkles,
   UserPlus,
   X,
+  QrCode,
+  Fingerprint,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
@@ -602,6 +604,40 @@ export const LoginScreen: React.FC = () => {
                         )}
                       </motion.button>
                     </form>
+
+                    {/* Subtle OR Divider */}
+                    <div className="relative flex items-center py-0.5" aria-hidden="true">
+                      <div className="flex-1 h-px bg-[#DCE5F2]" />
+                      <span className="px-3 text-[11px] font-extrabold tracking-[0.16em] uppercase text-[#7C8BA1]">
+                        OR
+                      </span>
+                      <div className="flex-1 h-px bg-[#DCE5F2]" />
+                    </div>
+
+                    {/* First-Class Scholar ID QR Quick Login CTA */}
+                    <div className="space-y-1.5">
+                      <motion.button
+                        whileTap={{ scale: 0.985 }}
+                        type="button"
+                        onClick={() => {
+                          tapHaptic();
+                          navigate('/qr-login');
+                        }}
+                        className="w-full h-[52px] px-4 rounded-2xl bg-[#0B1C3D] hover:bg-[#102754] text-white border border-[#1E3A8A]/40 shadow-[0_12px_24px_-12px_rgba(11,28,61,0.55)] inline-flex items-center justify-center gap-2.5 font-heading font-bold text-[14.5px] transition-all cursor-pointer"
+                      >
+                        <span className="h-7 w-7 rounded-lg bg-[#FBBF24]/18 border border-[#FBBF24]/35 text-[#FCD34D] inline-flex items-center justify-center shrink-0">
+                          <QrCode className="h-4 w-4" />
+                        </span>
+                        <span>Scan Scholar ID</span>
+                        <span className="ml-0.5 px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold tracking-wide text-blue-100 inline-flex items-center gap-1">
+                          <Fingerprint className="h-3 w-3 text-[#FCD34D]" />
+                          Quick
+                        </span>
+                      </motion.button>
+                      <p className="text-[11px] text-center text-[#64748B] leading-snug">
+                        Scan your Digital or physical Scholar ID QR + confirm with biometrics or OTP
+                      </p>
+                    </div>
                   </motion.div>
                 )}
 

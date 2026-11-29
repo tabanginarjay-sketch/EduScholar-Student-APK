@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Sun,
@@ -12,6 +12,11 @@ import {
   XCircle,
   Smartphone,
   Sparkles,
+  Fingerprint,
+  QrCode,
+  ShieldCheck,
+  Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme, type FontScale } from '../context/ThemeContext';
@@ -21,8 +26,23 @@ import {
   saveServerOrigin,
   resolveApiBaseUrl,
   isNativeAndroid,
+  tapHaptic,
 } from '../utils/serverConfig';
-import { checkServerHealth } from '../api/endpoints';
+import {
+  checkServerHealth,
+  getTrustedDevices,
+  revokeTrustedDevice,
+  type TrustedDeviceRecord,
+} from '../api/endpoints';
+import {
+  checkBiometricCapability,
+  enrollCurrentDeviceForQrLogin,
+  getLocalEnrollmentMeta,
+  getOrCreateDeviceId,
+  unenrollCurrentDevice,
+  type BiometricCapability,
+  type LocalEnrollmentMeta,
+} from '../utils/biometricDeviceAuth';
 import {
   SubScreenHeader,
   MobileCard,
@@ -33,12 +53,84 @@ import {
 export const SettingsScreen: React.FC = () => {
   const navigate = useNavigate();
   const { theme, setTheme, fontScale, setFontScale } = useTheme();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const [serverInput, setServerInput] = useState(getSavedServerOrigin());
   const [testing, setTesting] = useState(false);
   const [healthResult, setHealthResult] = useState<'ok' | 'fail' | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
+
+  // Scholar ID QR & Biometric trusted device state
+  const currentDeviceId = getOrCreateDeviceId();
+  const [bioCap, setBioCap] = useState<BiometricCapability | null>(null);
+  const [localMeta, setLocalMeta] = useState<LocalEnrollmentMeta | null>(() =>
+    getLocalEnrollmentMeta()
+  );
+  const [trustedDevices, setTrustedDevices] = useState<TrustedDeviceRecord[]>([]);
+  const [loadingDevices, setLoadingDevices] = useState(true);
+  const [enrollingDevice, setEnrollingDevice] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  const loadSecurityState = useCallback(async () => {
+    setLoadingDevices(true);
+    try {
+      const [cap, res] = await Promise.all([
+        checkBiometricCapability(),
+        getTrustedDevices().catch(() => ({ data: { devices: [] as TrustedDeviceRecord[] } })),
+      ]);
+      setBioCap(cap);
+      setTrustedDevices(res.data?.devices || []);
+      setLocalMeta(getLocalEnrollmentMeta());
+    } finally {
+      setLoadingDevices(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSecurityState();
+  }, [loadSecurityState]);
+
+  const currentDeviceEnrolledOnServer = trustedDevices.some(
+    (d) => d.device_id === currentDeviceId
+  );
+
+  const handleEnrollThisDevice = async () => {
+    tapHaptic();
+    setEnrollingDevice(true);
+    try {
+      const meta = await enrollCurrentDeviceForQrLogin(user?.email);
+      setLocalMeta(meta);
+      toast.success('This device is now enrolled for Scholar ID QR + Biometric Quick Login!');
+      await loadSecurityState();
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Could not enroll biometric login on this device.'
+      );
+    } finally {
+      setEnrollingDevice(false);
+    }
+  };
+
+  const handleRevokeDevice = async (deviceId: string) => {
+    tapHaptic();
+    setRevokingId(deviceId);
+    try {
+      if (deviceId === currentDeviceId) {
+        await unenrollCurrentDevice();
+        setLocalMeta(null);
+      } else {
+        await revokeTrustedDevice(deviceId);
+      }
+      setTrustedDevices((prev) => prev.filter((d) => d.device_id !== deviceId));
+      toast.success('Trusted device removed. QR login on that device will require Email OTP.');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Could not remove device.');
+    } finally {
+      setRevokingId(null);
+    }
+  };
 
   const handleSaveServer = () => {
     const saved = saveServerOrigin(serverInput);
@@ -86,6 +178,132 @@ export const SettingsScreen: React.FC = () => {
       />
 
       <div className="px-4 py-4 space-y-4">
+        {/* Scholar ID QR & Biometric Quick Login */}
+        <MobileCard className="p-4 space-y-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-blue-500/12 border border-blue-500/25 text-primary flex items-center justify-center shrink-0">
+                <Fingerprint className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading font-extrabold text-sm text-foreground">
+                  Scholar ID QR &amp; Biometric Login
+                </h2>
+                <p className="text-[11px] text-muted leading-snug">
+                  Scan your Scholar ID QR and unlock with Fingerprint, Face, or Device PIN
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadSecurityState()}
+              aria-label="Refresh trusted devices"
+              className="h-8 w-8 rounded-lg border border-border bg-background inline-flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingDevices ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/80 space-y-1.5 text-[11.5px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">Device Security</span>
+              <span className="font-bold text-foreground inline-flex items-center gap-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                {bioCap?.label || 'Checking...'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">This Phone Status</span>
+              {currentDeviceEnrolledOnServer && localMeta ? (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-extrabold text-[10.5px]">
+                  Enrolled &amp; Trusted
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
+                  Not Enrolled (Uses OTP)
+                </span>
+              )}
+            </div>
+          </div>
+
+          <p className="text-[11px] text-muted leading-relaxed">
+            Your Scholar ID QR code only identifies your student record. Your Ed25519 private signing key stays hardware-protected on this device and never leaves your phone.
+          </p>
+
+          {currentDeviceEnrolledOnServer && localMeta ? (
+            <div className="grid grid-cols-2 gap-2">
+              <MobileButton
+                variant="outline"
+                size="sm"
+                loading={enrollingDevice}
+                onClick={handleEnrollThisDevice}
+              >
+                <QrCode className="h-3.5 w-3.5" /> Re-Key Device
+              </MobileButton>
+              <MobileButton
+                variant="danger"
+                size="sm"
+                loading={revokingId === currentDeviceId}
+                onClick={() => void handleRevokeDevice(currentDeviceId)}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Remove Device
+              </MobileButton>
+            </div>
+          ) : (
+            <MobileButton
+              variant="primary"
+              size="md"
+              className="w-full"
+              loading={enrollingDevice}
+              onClick={handleEnrollThisDevice}
+            >
+              <Fingerprint className="h-4 w-4" /> Enroll This Device for QR Login
+            </MobileButton>
+          )}
+
+          {/* Active Trusted Devices List */}
+          {trustedDevices.length > 0 && (
+            <div className="pt-2.5 border-t border-border/70 space-y-2">
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                Trusted Devices ({trustedDevices.length})
+              </p>
+              <div className="space-y-1.5">
+                {trustedDevices.map((dev) => {
+                  const isCurrent = dev.device_id === currentDeviceId;
+                  return (
+                    <div
+                      key={dev.device_id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-background border border-border/70"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-foreground truncate">
+                          {dev.device_name}
+                          {isCurrent && (
+                            <span className="ml-1.5 text-[10px] font-extrabold text-primary">
+                              (This device)
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[10.5px] text-muted truncate">
+                          {dev.platform} • {dev.biometric_type}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={revokingId === dev.device_id}
+                        onClick={() => void handleRevokeDevice(dev.device_id)}
+                        className="h-8 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3 w-3" /> Revoke
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </MobileCard>
+
         {/* Theme & Readability */}
         <MobileCard className="p-4 space-y-4">
           <div className="space-y-2">

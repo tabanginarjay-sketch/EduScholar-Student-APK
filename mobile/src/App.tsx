@@ -10,6 +10,7 @@ import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
 
 import { WelcomeScreen, ONBOARDING_KEY } from './screens/WelcomeScreen';
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
+import { QrLoginScreen } from './screens/QrLoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { OpportunitiesScreen } from './screens/OpportunitiesScreen';
@@ -102,6 +103,7 @@ export const App: React.FC = () => (
                   </PublicOnlyRoute>
                 }
               />
+              <Route path="/qr-login" element={<QrLoginScreen />} />
               <Route
                 path="/register"
                 element={

@@ -61,6 +61,74 @@ export const getCurrentUser = () => api.get<{ user: StudentUser }>('/auth/me');
 export const updateStudentProfile = (payload: Partial<StudentUser>) =>
   api.put<{ message: string; user: StudentUser }>('/auth/profile', payload);
 
+// Scholar ID QR Quick Login (secure challenge-response + biometric devices)
+export interface QrChallengeResponse {
+  success: boolean;
+  challengeId: string;
+  nonce: string;
+  expiresAt: string;
+  expiresInSeconds: number;
+  verificationMethod: 'biometric_device' | 'email_otp';
+  trustedDeviceName?: string | null;
+  maskedName: string;
+  maskedEmail: string;
+  message: string;
+}
+
+export interface TrustedDeviceRecord {
+  device_id: string;
+  device_name: string;
+  platform: string;
+  biometric_type?: string;
+  last_used_at?: string | null;
+  created_at: string;
+}
+
+export const createQrLoginChallenge = (qrPayload: string, deviceId?: string | null) =>
+  api.post<QrChallengeResponse>('/auth/qr-login/challenge', { qrPayload, deviceId });
+
+export const verifyQrDeviceChallenge = (payload: {
+  challengeId: string;
+  deviceId: string;
+  signature: string;
+}) =>
+  api.post<{ success: boolean; token: string; user: StudentUser; message?: string }>(
+    '/auth/qr-login/verify-device',
+    payload
+  );
+
+export const verifyQrOtpChallenge = (payload: { challengeId: string; otp: string }) =>
+  api.post<{
+    success: boolean;
+    token: string;
+    user: StudentUser;
+    canEnrollDevice?: boolean;
+    message?: string;
+  }>('/auth/qr-login/verify-otp', payload);
+
+export const resendQrLoginOtp = (challengeId: string) =>
+  api.post<{ success: boolean; message?: string }>('/auth/qr-login/resend-otp', { challengeId });
+
+export const getTrustedDevices = () =>
+  api.get<{ success: boolean; devices: TrustedDeviceRecord[] }>('/auth/qr-login/devices');
+
+export const registerTrustedDevice = (payload: {
+  deviceId: string;
+  deviceName: string;
+  platform: string;
+  publicKeyHex: string;
+  biometricType?: string;
+}) =>
+  api.post<{ success: boolean; message: string; device: TrustedDeviceRecord }>(
+    '/auth/qr-login/devices',
+    payload
+  );
+
+export const revokeTrustedDevice = (deviceId: string) =>
+  api.delete<{ success: boolean; message: string }>(
+    `/auth/qr-login/devices/${encodeURIComponent(deviceId)}`
+  );
+
 // Applications
 export const getMyApplications = () => api.get<StudentApplication[]>('/applications');
 

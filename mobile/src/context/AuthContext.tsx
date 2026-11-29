@@ -32,6 +32,7 @@ interface AuthContextValue {
   resendCode: (email: string) => Promise<boolean>;
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; message?: string }>;
   upgradeLegacyPassword: (email: string, currentPassword: string, newPassword: string) => Promise<boolean>;
+  completeSession: (nextToken: string, nextUser: StudentUser) => void;
   refreshUser: () => Promise<void>;
   saveProfile: (payload: Partial<StudentUser>) => Promise<boolean>;
   logout: () => void;
@@ -193,6 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         resendCode,
         register,
         upgradeLegacyPassword,
+        completeSession: persistSession,
         refreshUser,
         saveProfile,
         logout,
