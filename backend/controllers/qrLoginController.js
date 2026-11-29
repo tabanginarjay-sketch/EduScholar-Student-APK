@@ -321,7 +321,7 @@ const createChallenge = async (req, res) => {
         purpose: 'login',
         expiresInMinutes: 2,
       });
-      emailService
+      await emailService
         .sendOtpEmail({
           to: user.email,
           name: user.name,
