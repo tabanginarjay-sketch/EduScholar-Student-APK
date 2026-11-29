@@ -6,11 +6,8 @@ import {
   ChevronRight,
   AlertTriangle,
   Calendar,
-  FileText,
   FolderLock,
-  MessageSquare,
   Bell,
-  Settings,
   GraduationCap,
   RefreshCw,
   ArrowUpRight,
@@ -19,6 +16,11 @@ import {
   Sun,
   Moon,
   QrCode,
+  UserCheck,
+  FileWarning,
+  ClipboardCheck,
+  Accessibility,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
@@ -28,11 +30,13 @@ import {
   getAnnouncements,
   getMyDocuments,
   getCalendarEvents,
+  getMyScholarRecord,
 } from '../api/endpoints';
 import type {
   StudentApplication,
   AnnouncementItem,
   CalendarEventItem,
+  ScholarRegistryRecord,
 } from '../types';
 import {
   resolveSixStageStatus,
@@ -54,16 +58,51 @@ import {
   PullToRefresh,
   StaggerList,
   StaggerItem,
-  AnimatedProgressBar,
   EASE_SMOOTH,
 } from '../components/MotionPrimitives';
 
 const CORE_DOC_SLOTS = [
-  { key: 'id', match: (t: string) => /qcitizen|school id|valid id|resident id|student id/i.test(t) },
-  { key: 'brgy', match: (t: string) => /barangay|residency/i.test(t) },
-  { key: 'grades', match: (t: string) => /grade|cog|cor|registration|transcript/i.test(t) },
-  { key: 'income', match: (t: string) => /income|indigency|itr|tax/i.test(t) },
+  {
+    key: 'id',
+    label: 'QCitizen / Valid School ID',
+    match: (t: string) => /qcitizen|school id|valid id|resident id|student id/i.test(t),
+  },
+  {
+    key: 'brgy',
+    label: 'Barangay Certificate of Residency',
+    match: (t: string) => /barangay|residency/i.test(t),
+  },
+  {
+    key: 'grades',
+    label: 'Certificate of Grades (COG) / COR',
+    match: (t: string) => /grade|cog|cor|registration|transcript/i.test(t),
+  },
+  {
+    key: 'income',
+    label: 'Proof of Income / Indigency',
+    match: (t: string) => /income|indigency|itr|tax/i.test(t),
+  },
 ];
+
+const SHORT_STAGES = [
+  'Submitted',
+  'Ack',
+  'Routing',
+  'School',
+  'Verdict',
+  'Award',
+];
+
+interface ActionItem {
+  id: string;
+  priority: 'urgent' | 'high' | 'normal';
+  badge: string;
+  title: string;
+  description: string;
+  ctaLabel: string;
+  to: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
 
 export const HomeScreen: React.FC = () => {
   const { user } = useAuth();
@@ -74,6 +113,7 @@ export const HomeScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [applications, setApplications] = useState<StudentApplication[]>([]);
+  const [scholarRecord, setScholarRecord] = useState<ScholarRegistryRecord | null>(null);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [rawDocs, setRawDocs] = useState<any[]>([]);
   const [deadlines, setDeadlines] = useState<CalendarEventItem[]>([]);
@@ -83,11 +123,12 @@ export const HomeScreen: React.FC = () => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     try {
-      const [appsRes, annRes, docsRes, calRes] = await Promise.allSettled([
+      const [appsRes, annRes, docsRes, calRes, regRes] = await Promise.allSettled([
         getMyApplications(),
         getAnnouncements(),
         getMyDocuments(),
         getCalendarEvents(),
+        getMyScholarRecord(),
       ]);
 
       if (appsRes.status === 'fulfilled' && Array.isArray(appsRes.value.data)) {
@@ -109,6 +150,9 @@ export const HomeScreen: React.FC = () => {
           .slice(0, 3);
         setDeadlines(upcoming);
       }
+      if (regRes.status === 'fulfilled' && regRes.value.data) {
+        setScholarRecord(regRes.value.data);
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -116,50 +160,159 @@ export const HomeScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   useEffect(() => {
-    const unsub = subscribe('applications', () => loadData(true));
+    const unsub = subscribe('applications', () => void loadData(true));
     return unsub;
   }, [subscribe, loadData]);
 
-  const docStats = useMemo(() => {
-    const rejectedCount = rawDocs.filter((d) => d.status === 'rejected').length;
-    const readySlots = CORE_DOC_SLOTS.filter((slot) =>
-      rawDocs.some(
-        (d) =>
-          d.status !== 'rejected' &&
-          slot.match(`${d.category || ''} ${d.name || d.file_name || ''}`)
-      )
-    ).length;
-    return { total: rawDocs.length, rejectedCount, readySlots };
-  }, [rawDocs]);
+  const activeApp = applications[0] || null;
+  const resolved = activeApp ? resolveSixStageStatus(activeApp) : null;
+  const latestAnn = announcements[0] || null;
+
+  // Build prioritized, non-cluttered My Action Center strictly from real backend data
+  const actionItems = useMemo<ActionItem[]>(() => {
+    const items: ActionItem[] = [];
+
+    // 1. Rejected documents needing immediate correction
+    const rejectedDocs = rawDocs.filter((d) => String(d.status || '').toLowerCase() === 'rejected');
+    if (rejectedDocs.length > 0) {
+      items.push({
+        id: 'rejected-docs',
+        priority: 'urgent',
+        badge: 'Action Required',
+        title: `Correct ${rejectedDocs.length} Rejected Document${rejectedDocs.length > 1 ? 's' : ''}`,
+        description: `Replace ${rejectedDocs[0]?.name || 'your flagged document'} within the 5-day QCYDO revision window.`,
+        ctaLabel: 'Fix Now',
+        to: '/vault',
+        icon: FileWarning,
+      });
+    } else if (resolved?.needsAction) {
+      items.push({
+        id: 'app-amend',
+        priority: 'urgent',
+        badge: 'Evaluator Request',
+        title: 'Respond to QCYDO Document Request',
+        description: resolved.nextAction,
+        ctaLabel: 'Review',
+        to: '/applications',
+        icon: AlertTriangle,
+      });
+    }
+
+    // 2. Missing core scholarship requirements
+    const missingSlots = CORE_DOC_SLOTS.filter(
+      (slot) =>
+        !rawDocs.some(
+          (d) =>
+            String(d.status || '').toLowerCase() !== 'rejected' &&
+            slot.match(`${d.category || ''} ${d.name || d.file_name || ''}`)
+        )
+    );
+    if (missingSlots.length > 0) {
+      items.push({
+        id: 'missing-docs',
+        priority: 'high',
+        badge: `${missingSlots.length} Missing`,
+        title:
+          missingSlots.length === 1
+            ? `Upload ${missingSlots[0].label}`
+            : `Upload ${missingSlots.length} Missing Requirements`,
+        description:
+          missingSlots.length === 1
+            ? 'Complete your core Document Vault requirements to avoid verification delays.'
+            : `Missing: ${missingSlots.map((s) => s.label).slice(0, 2).join(', ')}${missingSlots.length > 2 ? '…' : ''}`,
+        ctaLabel: 'Open Vault',
+        to: '/vault',
+        icon: FolderLock,
+      });
+    }
+
+    // 3. Incomplete student profile fields
+    const missingProfileFields: string[] = [];
+    if (!user?.phone) missingProfileFields.push('mobile number');
+    if (!user?.barangay) missingProfileFields.push('QC barangay');
+    if (!user?.department && !scholarRecord?.school) missingProfileFields.push('school');
+    if (user?.gpa == null && scholarRecord?.gwa == null) missingProfileFields.push('GWA');
+    if (missingProfileFields.length > 0) {
+      items.push({
+        id: 'complete-profile',
+        priority: 'normal',
+        badge: 'Profile',
+        title: 'Complete Your Scholar Profile',
+        description: `Add your ${missingProfileFields.slice(0, 2).join(' and ')} to speed up school endorsement.`,
+        ctaLabel: 'Update',
+        to: '/profile',
+        icon: UserCheck,
+      });
+    }
+
+    // 4. Upcoming deadlines within 14 days
+    const soonDeadline = deadlines.find((ev) => {
+      const cd = daysUntil(ev.date);
+      return Boolean(cd && cd.days >= 0 && cd.days <= 14);
+    });
+    if (soonDeadline) {
+      const cd = daysUntil(soonDeadline.date);
+      items.push({
+        id: `deadline-${soonDeadline.id}`,
+        priority: cd && cd.days <= 5 ? 'urgent' : 'high',
+        badge: cd?.label || 'Upcoming',
+        title: soonDeadline.title,
+        description: `Due ${formatShortDate(soonDeadline.date)}${soonDeadline.time ? ` • ${soonDeadline.time}` : ''}`,
+        ctaLabel: 'Calendar',
+        to: '/schedule',
+        icon: Calendar,
+      });
+    }
+
+    // 5. Unread official notifications
+    if (unreadCount > 0) {
+      items.push({
+        id: 'unread-notices',
+        priority: 'normal',
+        badge: `${unreadCount} Unread`,
+        title: 'Review Official QCYDO Updates',
+        description: 'You have unread verification updates or notices in your inbox.',
+        ctaLabel: 'Open Inbox',
+        to: '/notifications',
+        icon: Bell,
+      });
+    }
+
+    return items.slice(0, 4);
+  }, [rawDocs, resolved, user, scholarRecord, deadlines, unreadCount]);
 
   const firstName = (user?.name || 'Scholar').trim().split(/\s+/)[0];
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
-  const activeApp = applications[0] || null;
-  const resolved = activeApp ? resolveSixStageStatus(activeApp) : null;
-  const latestAnn = announcements[0] || null;
+  const verifiedSchool = scholarRecord?.school || user?.department || 'QC Partner School';
+  const verifiedGwa =
+    scholarRecord?.gwa != null
+      ? Number(scholarRecord.gwa)
+      : user?.gpa != null
+      ? Number(user.gpa)
+      : null;
 
   return (
     <PullToRefresh onRefresh={() => loadData(true)}>
       <div className="flex flex-col flex-1">
-        {/* Seamless Curved GovServe Navy Hero with Atmospheric Campus Photo */}
+        {/* Seamless Curved GovServe Navy Hero with Preserved Campus Backdrop */}
         <div className="hero-navy-mesh text-white px-4 pt-3 pb-16 safe-top rounded-b-[32px] shadow-md relative overflow-hidden">
           <img
             src="/media/hero-campus.jpg"
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover opacity-24 mix-blend-luminosity pointer-events-none scale-105"
+            className="absolute inset-0 w-full h-full object-cover opacity-22 mix-blend-luminosity pointer-events-none scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#09162F]/82 via-[#0F254E]/78 to-[#173D95]/92 pointer-events-none" />
 
           <div className="relative z-10">
-            {/* Top Row: Official Branding + Refresh + Notifications + Profile */}
+            {/* Top Brand + Controls Row */}
             <div className="flex items-center justify-between gap-2 pb-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-xs">
@@ -188,6 +341,7 @@ export const HomeScreen: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   type="button"
+                  data-compact-touch="true"
                   aria-label="Toggle dark mode"
                   onClick={() => {
                     tapHaptic();
@@ -205,10 +359,11 @@ export const HomeScreen: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   type="button"
+                  data-compact-touch="true"
                   aria-label="Refresh home"
                   onClick={() => {
                     tapHaptic();
-                    loadData(true);
+                    void loadData(true);
                   }}
                   className="h-9 w-9 rounded-full bg-white/12 backdrop-blur-md border border-white/18 active:bg-white/25 inline-flex items-center justify-center cursor-pointer"
                 >
@@ -218,6 +373,7 @@ export const HomeScreen: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   type="button"
+                  data-compact-touch="true"
                   aria-label="Notifications"
                   onClick={() => {
                     tapHaptic();
@@ -236,6 +392,7 @@ export const HomeScreen: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   type="button"
+                  data-compact-touch="true"
                   aria-label="Student Profile"
                   onClick={() => {
                     tapHaptic();
@@ -252,7 +409,7 @@ export const HomeScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Greeting & Live Status Row */}
+            {/* Greeting & Verified Scholar Status */}
             <div className="flex items-end justify-between gap-3 pt-1">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-blue-200/90">{greeting},</p>
@@ -261,24 +418,33 @@ export const HomeScreen: React.FC = () => {
                 </h1>
               </div>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/14 backdrop-blur-md border border-white/20 text-[10px] font-bold text-blue-50 shrink-0">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'
-                  }`}
-                />
-                <span>{isConnected ? 'Live Sync' : 'Synced'}</span>
+                {scholarRecord?.is_verified_scholar ? (
+                  <>
+                    <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
+                    <span>QC Scholar</span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'
+                      }`}
+                    />
+                    <span>{isConnected ? 'Live Sync' : 'Synced'}</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Main Content Overlapping the Curved Hero */}
-        <div className="relative z-10 px-4 -mt-11 space-y-5 pb-2">
+        {/* Main Scrollable Dashboard Content */}
+        <div className="relative z-10 px-4 -mt-11 space-y-5 pb-3">
           {loading ? (
             <MobileLoading label="Loading your scholar dashboard..." cards={3} />
           ) : (
             <StaggerList className="space-y-5">
-              {/* Signature Active Scholarship Card */}
+              {/* 1. SCHOLARSHIP STATUS & VISUAL 6-STAGE APPLICATION TIMELINE */}
               <StaggerItem>
                 {activeApp && resolved ? (
                   <motion.div
@@ -295,12 +461,13 @@ export const HomeScreen: React.FC = () => {
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0">
                         <p className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
-                          Active Application
+                          Current Scholarship Status
                         </p>
                         <h2 className="font-heading font-extrabold text-[16px] text-foreground leading-snug mt-0.5">
                           {activeApp.program_name ||
                             activeApp.scholarshipTitle ||
                             activeApp.title ||
+                            scholarRecord?.program_name ||
                             'Quezon City Scholarship'}
                         </h2>
                         {activeApp.application_code && (
@@ -312,7 +479,7 @@ export const HomeScreen: React.FC = () => {
                       <StatusPill label={resolved.label} tone={resolved.tone} dot />
                     </div>
 
-                    {/* 6-Stage Animated Pill Meter + Grant */}
+                    {/* Visual 6-Stage Milestone Timeline */}
                     <div className="space-y-2">
                       <div className="flex items-baseline justify-between">
                         <span className="text-xs font-bold text-foreground tabular-nums">
@@ -321,36 +488,49 @@ export const HomeScreen: React.FC = () => {
                             ({Math.round((resolved.completedStages / 6) * 100)}%)
                           </span>
                         </span>
-                        {activeApp.amount ? (
+                        {(activeApp.amount || scholarRecord?.grant_amount) ? (
                           <span className="font-heading font-extrabold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">
-                            {formatCurrency(activeApp.amount)}
+                            {formatCurrency(activeApp.amount || scholarRecord?.grant_amount)}
                           </span>
                         ) : null}
                       </div>
 
-                      <div className="grid grid-cols-6 gap-1.5">
-                        {[1, 2, 3, 4, 5, 6].map((step) => {
+                      <div className="grid grid-cols-6 gap-1">
+                        {SHORT_STAGES.map((stageLabel, idx) => {
+                          const step = idx + 1;
                           const done = step <= resolved.completedStages && !resolved.isRejected;
                           const current = step === resolved.currentStage;
                           return (
-                            <motion.div
-                              key={step}
-                              initial={{ scaleX: 0 }}
-                              animate={{ scaleX: 1 }}
-                              transition={{ delay: step * 0.05, duration: 0.35, ease: EASE_SMOOTH }}
-                              style={{ originX: 0 }}
-                              className={`h-2 rounded-full ${
-                                resolved.isRejected && current
-                                  ? 'bg-rose-500'
-                                  : resolved.needsAction && current
-                                  ? 'bg-amber-500'
-                                  : done
-                                  ? 'bg-emerald-500'
-                                  : current
-                                  ? 'bg-primary'
-                                  : 'bg-surface-2'
-                              }`}
-                            />
+                            <div key={stageLabel} className="space-y-1 text-center">
+                              <motion.div
+                                initial={{ scaleX: 0 }}
+                                animate={{ scaleX: 1 }}
+                                transition={{ delay: step * 0.04, duration: 0.3, ease: EASE_SMOOTH }}
+                                style={{ originX: 0 }}
+                                className={`h-2 rounded-full ${
+                                  resolved.isRejected && current
+                                    ? 'bg-rose-500'
+                                    : resolved.needsAction && current
+                                    ? 'bg-amber-500'
+                                    : done
+                                    ? 'bg-emerald-500'
+                                    : current
+                                    ? 'bg-primary'
+                                    : 'bg-surface-2'
+                                }`}
+                              />
+                              <p
+                                className={`text-[9px] leading-none truncate ${
+                                  current
+                                    ? 'font-extrabold text-primary'
+                                    : done
+                                    ? 'font-bold text-emerald-600 dark:text-emerald-400'
+                                    : 'font-medium text-muted'
+                                }`}
+                              >
+                                {stageLabel}
+                              </p>
+                            </div>
                           );
                         })}
                       </div>
@@ -365,14 +545,14 @@ export const HomeScreen: React.FC = () => {
                       </span>
                     </div>
 
-                    {/* Quick Scholar Snapshot Strip: GWA | School | Digital ID Tap Pass */}
+                    {/* Verified Scholar Snapshot Strip */}
                     <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/70">
                       <div className="min-w-0">
                         <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
                           GWA
                         </p>
                         <p className="font-heading font-extrabold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
-                          {user?.gpa != null ? Number(user.gpa).toFixed(2) : '—'}
+                          {verifiedGwa != null ? verifiedGwa.toFixed(2) : '—'}
                         </p>
                       </div>
                       <div className="min-w-0">
@@ -380,11 +560,12 @@ export const HomeScreen: React.FC = () => {
                           School
                         </p>
                         <p className="font-bold text-xs text-foreground truncate mt-0.5">
-                          {user?.department || 'QC Partner'}
+                          {verifiedSchool}
                         </p>
                       </div>
                       <button
                         type="button"
+                        data-compact-touch="true"
                         onClick={(e) => {
                           e.stopPropagation();
                           tapHaptic();
@@ -397,7 +578,7 @@ export const HomeScreen: React.FC = () => {
                         </p>
                         <p className="font-extrabold text-xs text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 mt-0.5">
                           <QrCode className="h-3 w-3 shrink-0" />
-                          <span className="truncate">Tap Pass →</span>
+                          <span className="truncate">Open Pass →</span>
                         </p>
                       </button>
                     </div>
@@ -421,7 +602,7 @@ export const HomeScreen: React.FC = () => {
                           Ready for Your QC Scholarship?
                         </h2>
                         <p className="text-xs text-muted leading-relaxed">
-                          Discover which Quezon City scholarship tracks match your GWA and apply directly from your phone.
+                          Discover Quezon City scholarship tracks matching your GWA and apply right from your phone.
                         </p>
                       </div>
                       <MobileButton className="w-full" onClick={() => navigate('/opportunities')}>
@@ -432,57 +613,110 @@ export const HomeScreen: React.FC = () => {
                 )}
               </StaggerItem>
 
-              {/* Urgent Action Banner */}
-              {(docStats.rejectedCount > 0 || resolved?.needsAction) && (
-                <StaggerItem>
-                  <MobileCard
-                    onClick={() => navigate('/vault')}
-                    className="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50/70 dark:from-amber-950/45 dark:to-orange-950/30 border-amber-300/80 dark:border-amber-800/70 flex items-center gap-3"
-                  >
-                    <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                      <AlertTriangle className="h-5 w-5" />
+              {/* 2. MY ACTION CENTER (Prioritized Student Tasks) */}
+              <StaggerItem className="space-y-2.5">
+                <SectionHeading
+                  title="My Action Center"
+                  subtitle={
+                    actionItems.length > 0
+                      ? `${actionItems.length} task${actionItems.length > 1 ? 's' : ''} needing your attention`
+                      : 'All requirements up to date'
+                  }
+                />
+
+                {actionItems.length === 0 ? (
+                  <MobileCard className="p-4 flex items-center gap-3 border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25">
+                    <div className="h-10 w-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                      <ClipboardCheck className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-extrabold text-amber-950 dark:text-amber-100">
-                        Action Needed • 5-Day Window
+                      <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
+                        You&apos;re All Caught Up!
                       </p>
-                      <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-snug">
-                        {docStats.rejectedCount > 0
-                          ? `${docStats.rejectedCount} file${docStats.rejectedCount > 1 ? 's' : ''} rejected — tap to snap a clearer replacement.`
-                          : 'Upload amended files in Document Vault to continue review.'}
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300/90 mt-0.5 leading-snug">
+                        No missing core documents or urgent deadlines right now.
                       </p>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
                   </MobileCard>
-                </StaggerItem>
-              )}
+                ) : (
+                  <div className="space-y-2">
+                    {actionItems.map((task) => {
+                      const Icon = task.icon;
+                      const isUrgent = task.priority === 'urgent';
+                      const isHigh = task.priority === 'high';
+                      return (
+                        <MobileCard
+                          key={task.id}
+                          onClick={() => navigate(task.to)}
+                          className={`p-3.5 flex items-center gap-3 ${
+                            isUrgent
+                              ? 'border-amber-300/85 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/25'
+                              : ''
+                          }`}
+                        >
+                          <div
+                            className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                              isUrgent
+                                ? 'bg-amber-500 text-white'
+                                : isHigh
+                                ? 'bg-blue-50 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300'
+                                : 'bg-surface-2 text-foreground'
+                            }`}
+                          >
+                            <Icon className="h-4.5 w-4.5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <StatusPill
+                                label={task.badge}
+                                tone={isUrgent ? 'warning' : isHigh ? 'info' : 'neutral'}
+                              />
+                            </div>
+                            <p className="text-xs font-extrabold text-foreground leading-snug mt-1">
+                              {task.title}
+                            </p>
+                            <p className="text-[11px] text-muted leading-snug line-clamp-2 mt-0.5">
+                              {task.description}
+                            </p>
+                          </div>
+                          <span className="text-[11px] font-extrabold text-primary inline-flex items-center gap-0.5 shrink-0">
+                            {task.ctaLabel}
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </span>
+                        </MobileCard>
+                      );
+                    })}
+                  </div>
+                )}
+              </StaggerItem>
 
-              {/* Streamlined 4-Column Quick Dock */}
+              {/* 3. CLEAN QUICK ACTIONS (Zero Excessive Statistics) */}
               <StaggerItem className="grid grid-cols-4 gap-2">
                 {[
                   {
-                    label: 'My Apps',
-                    icon: FileText,
-                    to: '/applications',
-                    cls: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300',
+                    label: 'Programs',
+                    icon: GraduationCap,
+                    to: '/opportunities',
+                    cls: 'bg-blue-50 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
                   },
                   {
-                    label: 'Schedule',
+                    label: 'Calendar',
                     icon: Calendar,
                     to: '/schedule',
                     cls: 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300',
                   },
                   {
-                    label: 'Help Desk',
-                    icon: MessageSquare,
-                    to: '/messages',
-                    cls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
+                    label: 'Notices',
+                    icon: Megaphone,
+                    to: '/announcements',
+                    cls: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
                   },
                   {
-                    label: 'Settings',
-                    icon: Settings,
-                    to: '/settings',
-                    cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+                    label: 'Comfort',
+                    icon: Accessibility,
+                    to: '/accessibility',
+                    cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
                   },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -503,91 +737,13 @@ export const HomeScreen: React.FC = () => {
                 })}
               </StaggerItem>
 
-              {/* Document Readiness Meter */}
-              <StaggerItem>
-                <MobileCard onClick={() => navigate('/vault')} className="p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="h-9 w-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
-                        <FolderLock className="h-4.5 w-4.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-foreground">
-                          Document Readiness
-                        </p>
-                        <p className="text-[11px] text-muted truncate">
-                          {docStats.readySlots} of 4 core requirements ready
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-xs font-extrabold text-primary tabular-nums">
-                      {Math.round((docStats.readySlots / 4) * 100)}%
-                    </span>
-                  </div>
-
-                  <AnimatedProgressBar
-                    percent={(docStats.readySlots / 4) * 100}
-                    colorClass={docStats.readySlots >= 4 ? 'bg-emerald-500' : 'bg-primary'}
-                  />
-
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-muted">
-                      {docStats.readySlots >= 4 ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> All core files uploaded
-                        </span>
-                      ) : (
-                        `${4 - docStats.readySlots} core requirement${4 - docStats.readySlots > 1 ? 's' : ''} remaining`
-                      )}
-                    </span>
-                    <span className="font-bold text-primary inline-flex items-center gap-0.5">
-                      Open Vault <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </MobileCard>
-              </StaggerItem>
-
-              {/* Visual Editorial Explore Banner */}
-              <StaggerItem>
-                <div
-                  onClick={() => {
-                    tapHaptic();
-                    navigate('/opportunities');
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && navigate('/opportunities')}
-                  className="relative h-32 rounded-[24px] overflow-hidden card-floating cursor-pointer active:scale-[0.985] transition-transform"
-                >
-                  <img
-                    src="/media/program-tertiary.jpg"
-                    alt="Explore Quezon City Scholarships"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#09162F]/92 via-[#0F254E]/75 to-transparent" />
-                  <div className="absolute inset-0 p-4 flex flex-col justify-between text-white">
-                    <span className="self-start px-2.5 py-0.5 rounded-full bg-amber-400/90 text-slate-950 text-[10px] font-extrabold uppercase tracking-wide">
-                      QCYDO AY 2026-2027
-                    </span>
-                    <div>
-                      <p className="font-heading font-extrabold text-[15px] leading-snug">
-                        Explore Scholarships &amp; Aid
-                      </p>
-                      <p className="text-[11px] text-blue-100/90 mt-0.5 inline-flex items-center gap-1">
-                        Smart GWA matcher &amp; guided apply <ChevronRight className="h-3.5 w-3.5" />
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </StaggerItem>
-
-              {/* Latest QCYDO Announcement */}
+              {/* 4. OFFICIAL ANNOUNCEMENTS */}
               {latestAnn && (
                 <StaggerItem className="space-y-2.5">
                   <SectionHeading
-                    title="QCYDO Notice"
+                    title="Official Announcements"
                     actionLabel="View All"
-                    onAction={() => navigate('/schedule')}
+                    onAction={() => navigate('/announcements')}
                   />
                   <MobileCard
                     onClick={() => setOpenAnnouncement(latestAnn)}
@@ -608,18 +764,21 @@ export const HomeScreen: React.FC = () => {
                       <p className="text-xs font-extrabold text-foreground truncate mt-0.5">
                         {latestAnn.title}
                       </p>
+                      <p className="text-[11px] text-muted line-clamp-1 mt-0.5">
+                        {latestAnn.message}
+                      </p>
                     </div>
                     <ChevronRight className="h-4 w-4 text-primary shrink-0" />
                   </MobileCard>
                 </StaggerItem>
               )}
 
-              {/* Upcoming Deadlines */}
+              {/* 5. SMART UPCOMING DEADLINES */}
               {deadlines.length > 0 && (
                 <StaggerItem className="space-y-2.5">
                   <SectionHeading
-                    title="Upcoming Schedule"
-                    actionLabel="Full Calendar"
+                    title="Upcoming Deadlines"
+                    actionLabel="Smart Calendar"
                     onAction={() => navigate('/schedule')}
                   />
                   <div className="space-y-2">
@@ -668,7 +827,7 @@ export const HomeScreen: React.FC = () => {
         <BottomSheet
           open={Boolean(openAnnouncement)}
           onClose={() => setOpenAnnouncement(null)}
-          title={openAnnouncement?.title || 'Announcement'}
+          title={openAnnouncement?.title || 'Official Advisory'}
           subtitle={
             openAnnouncement
               ? `${openAnnouncement.sent_by || 'QCYDO'} • ${formatShortDate(openAnnouncement.created_at)}`

@@ -3,11 +3,34 @@ const { pool } = require('../config/db');
 const { broadcast } = require('../realtime/socketServer');
 
 class CalendarService {
+  async ensureCalendarTable() {
+    if (this._tableReady) return;
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS calendar_events (
+        id SERIAL PRIMARY KEY,
+        event_code VARCHAR(80) UNIQUE NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        event_date DATE NOT NULL,
+        event_time VARCHAR(40) DEFAULT '08:00 AM',
+        category VARCHAR(60) DEFAULT 'Academic',
+        target_audience VARCHAR(160) DEFAULT 'All Scholars',
+        description TEXT DEFAULT '',
+        priority VARCHAR(30) DEFAULT 'Normal',
+        send_notification BOOLEAN DEFAULT FALSE,
+        is_official_lgu BOOLEAN DEFAULT TRUE,
+        created_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+    `);
+    this._tableReady = true;
+  }
+
   /**
    * Aggregate all live system milestones and custom calendar events
    */
   async getAllCalendarEvents(filters = {}) {
     try {
+      await this.ensureCalendarTable();
       const events = [];
 
       // 1. Fetch Scholarship Application Deadlines from PostgreSQL
@@ -140,6 +163,7 @@ class CalendarService {
    */
   async createCalendarEvent(data, creatorUser) {
     try {
+      await this.ensureCalendarTable();
       const code = `CAL-${Date.now().toString().slice(-6)}`;
       const title = data.title;
       const eventDate = data.date;

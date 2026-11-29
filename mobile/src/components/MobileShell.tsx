@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Home, GraduationCap, Compass, FolderLock, IdCard, Bell, Sun, Moon } from 'lucide-react';
+import { Home, FileText, FolderLock, IdCard, LayoutGrid, Bell, Sun, Moon } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '../context/AuthContext';
@@ -13,18 +13,18 @@ import { OfflineBanner, SPRING_SNAPPY, EASE_SMOOTH } from './MotionPrimitives';
 
 const BOTTOM_TABS = [
   { path: '/home', label: 'Home', icon: Home },
-  { path: '/opportunities', label: 'Programs', icon: GraduationCap },
-  { path: '/tracker', label: 'Tracker', icon: Compass },
-  { path: '/vault', label: 'Vault', icon: FolderLock },
+  { path: '/applications', label: 'Applications', icon: FileText },
+  { path: '/vault', label: 'Documents', icon: FolderLock },
   { path: '/scholar-id', label: 'Scholar ID', icon: IdCard },
+  { path: '/more', label: 'More', icon: LayoutGrid },
 ] as const;
 
 const TAB_INDEX: Record<string, number> = {
   '/home': 0,
-  '/opportunities': 1,
-  '/tracker': 2,
-  '/vault': 3,
-  '/scholar-id': 4,
+  '/applications': 1,
+  '/vault': 2,
+  '/scholar-id': 3,
+  '/more': 4,
 };
 
 const TAB_ROUTES = new Set<string>(BOTTOM_TABS.map((t) => t.path));

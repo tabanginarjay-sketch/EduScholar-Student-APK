@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   Trash2,
   RefreshCw,
+  Accessibility,
+  ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme, type FontScale } from '../context/ThemeContext';
@@ -347,11 +349,12 @@ export const SettingsScreen: React.FC = () => {
               <Type className="h-4 w-4 text-primary" />
               <h2 className="font-heading font-extrabold text-sm text-foreground">Text Size</h2>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               {([
                 { id: 'sm', label: 'Compact' },
                 { id: 'md', label: 'Default' },
                 { id: 'lg', label: 'Large' },
+                { id: 'xl', label: 'XL' },
               ] as Array<{ id: FontScale; label: string }>).map((opt) => (
                 <button
                   key={opt.id}
@@ -367,6 +370,18 @@ export const SettingsScreen: React.FC = () => {
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('/accessibility')}
+              className="w-full mt-2 min-h-[44px] px-3 rounded-xl bg-background border border-border flex items-center justify-between gap-2 text-xs font-bold text-foreground cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Accessibility className="h-4 w-4 text-primary" />
+                High Contrast, Motion &amp; Touch Settings
+              </span>
+              <ChevronRight className="h-4 w-4 text-muted" />
+            </button>
           </div>
         </MobileCard>
 

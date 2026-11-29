@@ -40,6 +40,46 @@
   --shadow-elevated: 0 16px 36px -8px rgba(0, 0, 0, 0.55);
 }
 
+/* Accessibility: High Contrast Mode (WCAG AAA enhanced surfaces & borders) */
+:root[data-contrast="high"] {
+  --bg-app: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-surface-2: #E2E8F0;
+  --text-primary: #000000;
+  --text-muted: #1E293B;
+  --border-subtle: #0F172A;
+}
+
+.dark[data-contrast="high"] {
+  --bg-app: #000000;
+  --bg-surface: #090F1D;
+  --bg-surface-2: #16233F;
+  --text-primary: #FFFFFF;
+  --text-muted: #E2E8F0;
+  --border-subtle: #93C5FD;
+}
+
+:root[data-contrast="high"] *:focus-visible {
+  outline: 3px solid #F59E0B !important;
+  outline-offset: 2px !important;
+}
+
+/* Accessibility: Reduced Motion */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Accessibility: Larger Touch Targets */
+:root[data-touch="large"] main button:not([data-compact-touch]),
+:root[data-touch="large"] main a[role="button"] {
+  min-height: 48px;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);

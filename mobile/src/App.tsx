@@ -23,6 +23,9 @@ import { MessagesSupportScreen } from './screens/MessagesSupportScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
+import { MoreScreen } from './screens/MoreScreen';
+import { AnnouncementsScreen } from './screens/AnnouncementsScreen';
+import { AccessibilityScreen } from './screens/AccessibilityScreen';
 
 const BootSplash: React.FC = () => (
   <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
@@ -131,6 +134,9 @@ export const App: React.FC = () => (
                 <Route path="/profile" element={<ProfileScreen />} />
                 <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="/schedule" element={<ScheduleScreen />} />
+                <Route path="/more" element={<MoreScreen />} />
+                <Route path="/announcements" element={<AnnouncementsScreen />} />
+                <Route path="/accessibility" element={<AccessibilityScreen />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/home" replace />} />

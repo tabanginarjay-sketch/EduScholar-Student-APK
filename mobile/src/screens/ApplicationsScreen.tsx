@@ -7,13 +7,13 @@ import {
   AlertTriangle,
   Calendar,
   Compass,
+  GraduationCap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getMyApplications, resubmitApplicationDocument } from '../api/endpoints';
 import type { StudentApplication } from '../types';
 import { resolveSixStageStatus, formatCurrency, formatShortDate } from '../utils/sixStage';
 import {
-  SubScreenHeader,
   MobileCard,
   StatusPill,
   BottomSheet,
@@ -93,14 +93,30 @@ export const ApplicationsScreen: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col">
-      <SubScreenHeader
-        title="My Applications"
-        subtitle={`${applications.length} application${applications.length === 1 ? '' : 's'}`}
-        variant="navy"
-        onBack={() => navigate(-1)}
-      />
+      <div className="px-4 pt-4 pb-2 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
+              My Applications
+            </h1>
+            <p className="text-xs text-muted mt-0.5">
+              {applications.length} scholarship record{applications.length === 1 ? '' : 's'} • 6-stage QCYDO status
+            </p>
+          </div>
+        </div>
 
-      <div className="px-4 py-4 space-y-3">
+        {/* Direct Quick Access to Programs & Detailed 6-Stage Tracker */}
+        <div className="grid grid-cols-2 gap-2">
+          <MobileButton size="sm" onClick={() => navigate('/opportunities')}>
+            <GraduationCap className="h-4 w-4" /> Explore Programs
+          </MobileButton>
+          <MobileButton variant="outline" size="sm" onClick={() => navigate('/tracker')}>
+            <Compass className="h-4 w-4" /> 6-Stage Tracker
+          </MobileButton>
+        </div>
+      </div>
+
+      <div className="px-4 py-2 space-y-3">
         {loading ? (
           <MobileLoading label="Loading your applications..." />
         ) : error ? (
