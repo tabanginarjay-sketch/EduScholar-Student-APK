@@ -8,69 +8,72 @@ import {
   ArrowRight,
   ShieldCheck,
   Server,
+  CheckCircle2,
+  XCircle,
   Sun,
   Moon,
-  RefreshCw,
-  CheckCircle2,
-  AlertCircle,
+  RotateCcw,
+  Compass,
+  FolderLock,
+  IdCard,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { checkServerHealth, forgotPassword } from '../api/endpoints';
+import { forgotPassword, checkServerHealth } from '../api/endpoints';
 import {
   getSavedServerOrigin,
-  resolveApiBaseUrl,
   saveServerOrigin,
+  resolveApiBaseUrl,
 } from '../utils/serverConfig';
-import { BottomSheet, MobileButton } from '../components/MobilePrimitives';
+import { MobileButton, BottomSheet } from '../components/MobilePrimitives';
 
-type AuthStage = 'credentials' | 'otp' | 'legacy_reset';
+type LoginStage = 'credentials' | 'otp' | 'legacy_reset';
 
 export const LoginScreen: React.FC = () => {
   const { requestLogin, confirmOtp, resendCode, upgradeLegacyPassword } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [stage, setStage] = useState<AuthStage>('credentials');
+  const [stage, setStage] = useState<LoginStage>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPwd, setShowPwd] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   // OTP state
-  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [countdown, setCountdown] = useState(0);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
-  const [countdown, setCountdown] = useState(60);
 
-  // Legacy password upgrade
+  // Legacy password reset state
   const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [policyReason, setPolicyReason] = useState('');
 
-  // Sheets
+  // Forgot password sheet
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [sendingReset, setSendingReset] = useState(false);
 
+  // Server connection sheet
   const [serverOpen, setServerOpen] = useState(false);
-  const [serverInput, setServerInput] = useState(
-    () => getSavedServerOrigin() || resolveApiBaseUrl().replace(/\/api$/i, '')
-  );
-  const [healthStatus, setHealthStatus] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [serverInput, setServerInput] = useState(getSavedServerOrigin());
   const [testingHealth, setTestingHealth] = useState(false);
+  const [healthStatus, setHealthStatus] = useState<'idle' | 'ok' | 'fail'>('idle');
 
   useEffect(() => {
-    if (stage !== 'otp' || countdown <= 0) return;
-    const t = setInterval(() => setCountdown((c) => (c > 0 ? c - 1 : 0)), 1000);
-    return () => clearInterval(t);
-  }, [stage, countdown]);
+    if (countdown <= 0) return;
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [countdown]);
 
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) {
-      setError('Enter your email and password.');
+      setError('Please enter your email address and password.');
       return;
     }
     setError('');
@@ -84,7 +87,7 @@ export const LoginScreen: React.FC = () => {
       if (res.mustResetPassword) {
         setPolicyReason(
           res.reason ||
-            'Create a stronger password (12+ chars, uppercase, lowercase, number, symbol).'
+          'Create a stronger password (12+ chars, uppercase, lowercase, number, symbol).'
         );
         setStage('legacy_reset');
         return;
@@ -147,7 +150,7 @@ export const LoginScreen: React.FC = () => {
       setError('New password must be at least 12 characters.');
       return;
     }
-    if (newPassword !== confirmPassword) {
+    if (newPassword !== confirmNewPassword) {
       setError('Passwords do not match.');
       return;
     }
@@ -158,8 +161,8 @@ export const LoginScreen: React.FC = () => {
       if (signedIn) {
         navigate('/home', { replace: true });
       } else {
+        setPassword(newPassword);
         setStage('credentials');
-        setPassword('');
       }
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Could not update password.');
@@ -189,7 +192,7 @@ export const LoginScreen: React.FC = () => {
     setHealthStatus('idle');
     try {
       const res = await checkServerHealth();
-      if (res.data?.status === 'online') {
+      if (res.data?.status === 'online' || res.data?.status === 'ok' || res.status === 200) {
         setHealthStatus('ok');
         toast.success('Connected to EduScholar Express 5 server!');
       } else {
@@ -205,279 +208,330 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <div className="mobile-shell-frame min-h-[100dvh] bg-background text-foreground flex flex-col">
-      {/* Native GovServe Navy Header */}
-      <div className="bg-gradient-to-br from-[#0D1F3F] via-[#132C59] to-[#1D4ED8] text-white px-5 pt-4 pb-10 safe-top rounded-b-[28px] shadow-md">
-        <div className="flex items-center justify-between mb-6">
+      {/* Rich GovServe Navy Mesh Hero Header */}
+      <div className="hero-navy-mesh text-white px-5 pt-4 pb-12 safe-top rounded-b-[32px] shadow-lg relative overflow-hidden">
+        <div className="flex items-center justify-between mb-5">
           <button
             type="button"
             onClick={() => setServerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/12 border border-white/20 text-[11px] font-semibold text-blue-100 active:bg-white/20 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/12 border border-white/18 text-[11px] font-bold text-blue-100 active:bg-white/20 cursor-pointer"
           >
-            <Server className="h-3.5 w-3.5" />
+            <Server className="h-3.5 w-3.5 text-amber-300" />
             <span>Server</span>
           </button>
 
-          <button
-            type="button"
-            aria-label="Toggle theme"
-            onClick={toggleTheme}
-            className="h-9 w-9 rounded-full bg-white/12 border border-white/20 inline-flex items-center justify-center active:bg-white/20 cursor-pointer"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-300" />
-            ) : (
-              <Moon className="h-4 w-4 text-white" />
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/welcome')}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/12 border border-white/18 text-[11px] font-bold text-blue-100 active:bg-white/20 cursor-pointer"
+            >
+              <Sparkles className="h-3 w-3 text-amber-300" />
+              <span>App Tour</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Toggle theme"
+              onClick={toggleTheme}
+              className="h-8.5 w-8.5 rounded-full bg-white/12 border border-white/18 inline-flex items-center justify-center active:bg-white/20 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-amber-300" />
+              ) : (
+                <Moon className="h-4 w-4 text-white" />
+              )}
+            </button>
+          </div>
         </div>
 
+        {/* Distinct Official GovServe + Quezon City Seal Branding */}
         <div className="flex items-center gap-3.5">
-          <div className="flex items-center gap-1.5 bg-white/12 border border-white/20 rounded-2xl p-2 backdrop-blur-xs">
-            <img src="/logo-system.webp" alt="EduScholar Logo" className="h-10 w-10 object-contain" />
-            <img src="/lgu_qc_seal.webp" alt="QC Seal" className="h-9 w-9 object-contain" />
+          <div className="flex items-center gap-1.5 bg-white/14 p-2 rounded-2xl border border-white/20 backdrop-blur-sm shrink-0">
+            <img
+              src="/logo-system.webp"
+              alt="GovServe Seal"
+              className="h-10 w-10 rounded-full bg-white object-contain p-0.5 shadow-xs"
+            />
+            <img
+              src="/qc_seal.webp"
+              alt="Quezon City Seal"
+              className="h-10 w-10 rounded-full bg-white object-contain p-0.5 shadow-xs"
+            />
           </div>
-          <div>
-            <p className="text-[11px] uppercase tracking-wider font-semibold text-blue-200">
+          <div className="min-w-0">
+            <p className="text-[10px] font-extrabold tracking-[0.16em] uppercase text-amber-300">
               Quezon City GovServe
             </p>
-            <h1 className="font-heading font-extrabold text-xl leading-tight">
+            <h1 className="font-heading font-extrabold text-[22px] leading-tight tracking-tight mt-0.5">
               EduScholar Student
             </h1>
-            <p className="text-xs text-blue-100/80 mt-0.5">Official Scholarship Mobile App</p>
+            <p className="text-xs text-blue-100/85 mt-0.5">
+              Official QCYDO Scholarship Mobile App
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Auth Form Area */}
-      <div className="flex-1 px-5 -mt-5 pb-8 flex flex-col justify-between gap-6">
-        <div className="rounded-3xl bg-surface border border-border p-5 shadow-sm space-y-5">
-          {stage === 'credentials' && (
-            <>
-              <div className="space-y-1">
-                <h2 className="font-heading font-bold text-lg text-foreground">Student Sign In</h2>
-                <p className="text-xs text-muted">
-                  Access your applications, Document Vault, and Digital Scholar ID.
-                </p>
-              </div>
-
-              {error && (
-                <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-200 flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+      {/* Main Auth Card & Feature Highlights */}
+      <div className="relative z-10 flex-1 flex flex-col justify-between px-4 -mt-7 pb-6 safe-bottom gap-5">
+        <div className="space-y-4">
+          <div className="bg-surface rounded-[26px] border border-border/80 card-floating p-5 space-y-4">
+            {stage === 'credentials' && (
+              <>
+                <div className="space-y-0.5">
+                  <h2 className="font-heading font-extrabold text-lg text-foreground">
+                    Welcome Back, Scholar
+                  </h2>
+                  <p className="text-xs text-muted leading-relaxed">
+                    Sign in to check your 6-stage status, upload documents, and open your Digital Scholar ID.
+                  </p>
                 </div>
-              )}
 
-              <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="m-email" className="text-xs font-semibold text-foreground block">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <Mail className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      id="m-email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="student@email.com"
-                      className="w-full h-12 pl-10 pr-4 rounded-2xl border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-                    />
+                {error && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 font-semibold leading-snug">
+                    {error}
                   </div>
+                )}
+
+                <form onSubmit={handleCredentialsSubmit} className="space-y-3.5">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-foreground">Email Address</label>
+                    <div className="relative">
+                      <Mail className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="student@email.com"
+                        className="w-full h-12 pl-10 pr-4 rounded-2xl border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-foreground">Password</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotEmail(email);
+                          setForgotOpen(true);
+                        }}
+                        className="text-xs font-bold text-primary cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <Lock className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showPass ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter your password"
+                        className="w-full h-12 pl-10 pr-11 rounded-2xl border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
+                      />
+                      <button
+                        type="button"
+                        aria-label={showPass ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowPass((v) => !v)}
+                        className="h-10 w-10 absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-muted cursor-pointer"
+                      >
+                        {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <MobileButton type="submit" size="lg" loading={loading} className="w-full mt-1">
+                    <span>Sign In to Portal</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </MobileButton>
+                </form>
+              </>
+            )}
+
+            {stage === 'otp' && (
+              <>
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-primary dark:text-blue-300 text-[11px] font-bold">
+                    <ShieldCheck className="h-3.5 w-3.5" /> 2-Step Verification
+                  </div>
+                  <h2 className="font-heading font-extrabold text-lg text-foreground">
+                    Enter 6-Digit Code
+                  </h2>
+                  <p className="text-xs text-muted">
+                    Sent to <span className="font-bold text-foreground">{email}</span>
+                  </p>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="m-pass" className="text-xs font-semibold text-foreground">
-                      Password
-                    </label>
+                {error && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleOtpSubmit} className="space-y-4">
+                  <div className="grid grid-cols-6 gap-2">
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => {
+                          otpRefs.current[idx] = el;
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={digit}
+                        onChange={(e) => handleOtpInput(idx, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Backspace' && !digit && idx > 0) {
+                            otpRefs.current[idx - 1]?.focus();
+                          }
+                        }}
+                        className="h-12 rounded-2xl border border-border bg-background text-center font-heading font-extrabold text-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                      />
+                    ))}
+                  </div>
+
+                  <MobileButton type="submit" size="lg" loading={loading} className="w-full">
+                    Verify &amp; Continue
+                  </MobileButton>
+
+                  <div className="flex items-center justify-between text-xs pt-1">
                     <button
                       type="button"
                       onClick={() => {
-                        setForgotEmail(email);
-                        setForgotOpen(true);
+                        setStage('credentials');
+                        setError('');
                       }}
-                      className="text-xs font-semibold text-primary cursor-pointer"
+                      className="text-muted font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      Forgot?
+                      <RotateCcw className="h-3.5 w-3.5" /> Change email
                     </button>
-                  </div>
-                  <div className="relative">
-                    <Lock className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      id="m-pass"
-                      type={showPwd ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="w-full h-12 pl-10 pr-11 rounded-2xl border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-                    />
+
                     <button
                       type="button"
-                      onClick={() => setShowPwd((v) => !v)}
-                      aria-label={showPwd ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 h-9 w-9 inline-flex items-center justify-center text-muted cursor-pointer"
-                    >
-                      {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <MobileButton type="submit" size="lg" loading={loading} className="w-full">
-                  <span>Sign In</span>
-                  <ArrowRight className="h-4 w-4" />
-                </MobileButton>
-              </form>
-            </>
-          )}
-
-          {stage === 'otp' && (
-            <>
-              <div className="text-center space-y-1.5">
-                <div className="h-12 w-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center mx-auto">
-                  <ShieldCheck className="h-6 w-6" />
-                </div>
-                <h2 className="font-heading font-bold text-lg text-foreground">
-                  Verification Code
-                </h2>
-                <p className="text-xs text-muted">
-                  Enter the 6-digit code sent to <strong className="text-foreground">{email}</strong>
-                </p>
-              </div>
-
-              {error && (
-                <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-200 text-center">
-                  {error}
-                </div>
-              )}
-
-              <form onSubmit={handleOtpSubmit} className="space-y-5">
-                <div className="grid grid-cols-6 gap-2">
-                  {otpDigits.map((d, i) => (
-                    <input
-                      key={i}
-                      ref={(el) => {
-                        otpRefs.current[i] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={i === 0 ? 6 : 1}
-                      value={d}
-                      onChange={(e) => handleOtpInput(i, e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Backspace' && !otpDigits[i] && i > 0) {
-                          otpRefs.current[i - 1]?.focus();
-                        }
-                      }}
-                      className="h-12 text-center text-lg font-bold rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                    />
-                  ))}
-                </div>
-
-                <MobileButton type="submit" size="lg" loading={loading} className="w-full">
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>Verify &amp; Continue</span>
-                </MobileButton>
-
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStage('credentials');
-                      setError('');
-                    }}
-                    className="text-muted font-medium cursor-pointer"
-                  >
-                    ← Change email
-                  </button>
-                  {countdown > 0 ? (
-                    <span className="text-muted">Resend in {countdown}s</span>
-                  ) : (
-                    <button
-                      type="button"
+                      disabled={countdown > 0}
                       onClick={async () => {
-                        try {
-                          await resendCode(email);
-                          setCountdown(60);
-                        } catch {
-                          toast.error('Could not resend code.');
-                        }
+                        await resendCode(email);
+                        setCountdown(60);
                       }}
-                      className="inline-flex items-center gap-1 font-semibold text-primary cursor-pointer"
+                      className="text-primary font-bold disabled:opacity-50 cursor-pointer"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" /> Resend
+                      {countdown > 0 ? `Resend in ${countdown}s` : 'Resend code'}
                     </button>
-                  )}
-                </div>
-              </form>
-            </>
-          )}
+                  </div>
+                </form>
+              </>
+            )}
 
-          {stage === 'legacy_reset' && (
-            <>
-              <div className="space-y-1">
-                <h2 className="font-heading font-bold text-lg text-foreground">Update Password</h2>
-                <p className="text-xs text-muted leading-relaxed">{policyReason}</p>
-              </div>
-              {error && (
-                <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-200">
-                  {error}
+            {stage === 'legacy_reset' && (
+              <>
+                <div className="space-y-1">
+                  <h2 className="font-heading font-extrabold text-lg text-foreground">
+                    Update Account Password
+                  </h2>
+                  <p className="text-xs text-muted leading-relaxed">{policyReason}</p>
                 </div>
-              )}
-              <form onSubmit={handleLegacyReset} className="space-y-3.5">
-                <input
-                  type="password"
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="New strong password (12+ chars)"
-                  className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm text-foreground"
-                />
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
-                  className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm text-foreground"
-                />
-                <MobileButton type="submit" size="lg" loading={loading} className="w-full">
-                  Update &amp; Sign In
-                </MobileButton>
-                <button
-                  type="button"
-                  onClick={() => setStage('credentials')}
-                  className="w-full text-center text-xs text-muted py-1 cursor-pointer"
+
+                {error && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleLegacyReset} className="space-y-3">
+                  <input
+                    type="password"
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New strong password (12+ chars)"
+                    className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+                  />
+                  <input
+                    type="password"
+                    required
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+                  />
+                  <MobileButton type="submit" size="lg" loading={loading} className="w-full">
+                    Save Password &amp; Sign In
+                  </MobileButton>
+                </form>
+              </>
+            )}
+          </div>
+
+          {/* Student Highlights Strip (fills the mobile viewport with meaningful value, zero dead space) */}
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              {
+                icon: Compass,
+                title: 'Live Tracker',
+                sub: '6-Stage Status',
+                cls: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300',
+              },
+              {
+                icon: FolderLock,
+                title: 'Doc Vault',
+                sub: 'Camera Upload',
+                cls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
+              },
+              {
+                icon: IdCard,
+                title: 'Scholar ID',
+                sub: 'Official QR',
+                cls: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300',
+              },
+            ].map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <div
+                  key={feat.title}
+                  className="p-3 rounded-2xl bg-surface border border-border/80 card-elevated text-center space-y-1.5"
                 >
-                  Cancel
-                </button>
-              </form>
-            </>
-          )}
+                  <div
+                    className={`h-8 w-8 rounded-xl mx-auto flex items-center justify-center ${feat.cls}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <p className="text-[11px] font-extrabold text-foreground leading-tight">
+                    {feat.title}
+                  </p>
+                  <p className="text-[10px] text-muted leading-none">{feat.sub}</p>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="text-center space-y-3">
+        {/* Footer Registration & Legal */}
+        <div className="text-center space-y-2 pt-2">
           <p className="text-xs text-muted">
-            New scholar applicant?{' '}
-            <Link to="/register" className="font-bold text-primary">
+            New Quezon City scholar applicant?{' '}
+            <Link to="/register" className="font-extrabold text-primary">
               Create Student Account
             </Link>
           </p>
-          <p className="text-[11px] text-muted/80">
-            Quezon City Youth Development Office • RA 10173 Protected
+          <p className="text-[10px] text-muted/85">
+            Quezon City Youth Development Office • Data Privacy Act (RA 10173)
           </p>
         </div>
       </div>
 
-      {/* Forgot Password Bottom Sheet */}
+      {/* Forgot Password Sheet */}
       <BottomSheet
         open={forgotOpen}
         onClose={() => setForgotOpen(false)}
-        title="Reset Password"
-        subtitle="We will email a password reset link to your registered account."
+        title="Reset Your Password"
+        subtitle="Enter your registered student email to receive a reset link."
       >
         <form onSubmit={handleForgotSubmit} className="space-y-4">
           <input
@@ -485,8 +539,8 @@ export const LoginScreen: React.FC = () => {
             required
             value={forgotEmail}
             onChange={(e) => setForgotEmail(e.target.value)}
-            placeholder="Enter registered email"
-            className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm text-foreground"
+            placeholder="student@email.com"
+            className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
           />
           <MobileButton type="submit" size="lg" loading={sendingReset} className="w-full">
             Send Reset Link
@@ -494,60 +548,62 @@ export const LoginScreen: React.FC = () => {
         </form>
       </BottomSheet>
 
-      {/* Backend Server Settings Sheet (for LAN Wi-Fi or Cloud Express 5) */}
+      {/* Backend Server Connection Sheet */}
       <BottomSheet
         open={serverOpen}
         onClose={() => setServerOpen(false)}
-        title="Backend Server Connection"
-        subtitle="Point this mobile app to your live EduScholar Express 5 backend."
+        title="EduScholar Backend Server"
+        subtitle="Connect to your local Wi-Fi server or deployed GovServe API."
       >
         <div className="space-y-4">
+          <div className="p-3 rounded-2xl bg-background border border-border text-xs space-y-1">
+            <p className="font-bold text-foreground">Active Endpoint</p>
+            <p className="font-mono text-[11px] text-primary break-all">{resolveApiBaseUrl()}</p>
+          </div>
+
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground block">
-              Server Origin URL
-            </label>
+            <label className="text-xs font-bold text-foreground">Server URL</label>
             <input
               type="url"
               value={serverInput}
               onChange={(e) => setServerInput(e.target.value)}
               placeholder="http://192.168.100.117:5000"
-              className="w-full h-12 px-3.5 rounded-2xl border border-border bg-background text-xs font-mono text-foreground"
+              className="w-full h-12 px-4 rounded-2xl border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/25"
             />
             <p className="text-[11px] text-muted leading-relaxed">
-              Use <code className="font-mono">http://10.0.2.2:5000</code> on Android Emulator, your PC Wi-Fi IP on a physical phone, or your HTTPS backend URL.
+              Phone on same Wi-Fi: use your PC IP (e.g.{' '}
+              <span className="font-mono">http://192.168.100.117:5000</span>). Emulator:{' '}
+              <span className="font-mono">http://10.0.2.2:5000</span>.
             </p>
           </div>
 
           {healthStatus === 'ok' && (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4 shrink-0" /> Server online and reachable
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              Connected to EduScholar backend!
             </div>
           )}
           {healthStatus === 'fail' && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2 font-semibold">
-              <AlertCircle className="h-4 w-4 shrink-0" /> Could not reach `/api/health`
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-bold">
+              <XCircle className="h-4 w-4 shrink-0" />
+              Cannot reach backend server.
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-2.5">
             <MobileButton
-              type="button"
               variant="outline"
-              loading={testingHealth}
-              onClick={handleTestServer}
-            >
-              Test Server
-            </MobileButton>
-            <MobileButton
-              type="button"
-              variant="primary"
               onClick={() => {
-                saveServerOrigin(serverInput);
-                toast.success('Server URL saved.');
-                setServerOpen(false);
+                saveServerOrigin('');
+                setServerInput('');
+                setHealthStatus('idle');
+                toast.info('Reset to default endpoint.');
               }}
             >
-              Save URL
+              Reset Default
+            </MobileButton>
+            <MobileButton loading={testingHealth} onClick={handleTestServer}>
+              Save &amp; Test
             </MobileButton>
           </div>
         </div>

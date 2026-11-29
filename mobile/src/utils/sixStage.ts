@@ -208,3 +208,17 @@ export function getInitials(name?: string | null): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
+
+export function daysUntil(value?: string | null): { days: number; label: string; urgent: boolean } | null {
+  if (!value) return null;
+  const target = new Date(value);
+  if (Number.isNaN(target.getTime())) return null;
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
+  const diff = Math.round((startTarget - startToday) / 86400000);
+  if (diff < 0) return { days: diff, label: 'Closed', urgent: false };
+  if (diff === 0) return { days: 0, label: 'Today', urgent: true };
+  if (diff === 1) return { days: 1, label: 'Tomorrow', urgent: true };
+  return { days: diff, label: `${diff}d left`, urgent: diff <= 7 };
+}

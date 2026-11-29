@@ -6,29 +6,38 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-heading: 'Plus Jakarta Sans', 'Inter', sans-serif;
 
-  --color-navy: #0D1F3F;
+  --color-navy: #0B1B38;
+  --color-navy-soft: #132C59;
   --color-primary: #1D4ED8;
+  --color-gold: #F59E0B;
   --color-background: var(--bg-app);
   --color-surface: var(--bg-surface);
+  --color-surface-2: var(--bg-surface-2);
   --color-foreground: var(--text-primary);
   --color-muted: var(--text-muted);
   --color-border: var(--border-subtle);
 }
 
 :root {
-  --bg-app: #F4F7FB;
+  --bg-app: #F3F6FB;
   --bg-surface: #FFFFFF;
-  --text-primary: #0F172A;
-  --text-muted: #64748B;
-  --border-subtle: #E2E8F0;
+  --bg-surface-2: #EEF3FA;
+  --text-primary: #0B162C;
+  --text-muted: #5C6B84;
+  --border-subtle: #E3EAF4;
+  --shadow-card: 0 2px 12px -2px rgba(11, 27, 56, 0.06), 0 1px 3px rgba(11, 27, 56, 0.04);
+  --shadow-elevated: 0 12px 32px -8px rgba(11, 27, 56, 0.16), 0 4px 12px -4px rgba(11, 27, 56, 0.08);
 }
 
 .dark {
-  --bg-app: #0A1120;
-  --bg-surface: #111C31;
+  --bg-app: #070E1D;
+  --bg-surface: #0F1A2E;
+  --bg-surface-2: #16233C;
   --text-primary: #F8FAFC;
-  --text-muted: #94A3B8;
-  --border-subtle: #1E2E4A;
+  --text-muted: #93A4BE;
+  --border-subtle: #1D2E4C;
+  --shadow-card: 0 2px 12px -2px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 16px 36px -8px rgba(0, 0, 0, 0.55);
 }
 
 @layer base {
@@ -49,6 +58,23 @@
   }
 }
 
+/* Signature GovServe Navy Ambient Hero Surface */
+.hero-navy-mesh {
+  background:
+    radial-gradient(120% 90% at 92% 8%, rgba(56, 189, 248, 0.24) 0%, transparent 52%),
+    radial-gradient(80% 70% at 10% 95%, rgba(245, 158, 11, 0.16) 0%, transparent 55%),
+    linear-gradient(145deg, #09162F 0%, #0F254E 52%, #1A43A8 100%);
+}
+
+/* Premium Card Elevation */
+.card-elevated {
+  box-shadow: var(--shadow-card);
+}
+
+.card-floating {
+  box-shadow: var(--shadow-elevated);
+}
+
 /* Native Safe Area Insets */
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
@@ -67,7 +93,12 @@
   scrollbar-width: none;
 }
 
-/* Smooth mobile screen enter animation */
+/* Tabular Numbers for Amounts, Counts, and GWA */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth Mobile Screen Enter */
 @keyframes screenEnter {
   from {
     opacity: 0;
@@ -80,12 +111,49 @@
 }
 
 .screen-enter {
-  animation: screenEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: screenEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Sheet Slide Up */
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheet-up {
+  animation: sheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle Shimmer for Skeleton Loaders */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-2) 25%,
+    rgba(148, 163, 184, 0.18) 50%,
+    var(--bg-surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 
 /* 3D Flip for Official Digital Scholar ID */
-.perspective-1000 {
-  perspective: 1000px;
+.perspective-1200 {
+  perspective: 1200px;
 }
 
 .transform-style-preserve-3d {
@@ -101,13 +169,22 @@
   transform: rotateY(180deg);
 }
 
-/* Smartphone-focused framing when previewing on a wide desktop monitor */
+/* Smartphone-Focused Preview Frame on Wide Desktop Monitors */
 @media (min-width: 520px) {
+  body {
+    background:
+      radial-gradient(circle at 20% 20%, rgba(29, 78, 216, 0.12), transparent 45%),
+      radial-gradient(circle at 80% 80%, rgba(13, 31, 63, 0.14), transparent 45%),
+      var(--bg-app);
+  }
+
   .mobile-shell-frame {
     max-width: 430px;
     margin-left: auto;
     margin-right: auto;
     min-height: 100dvh;
-    box-shadow: 0 0 0 1px var(--border-subtle), 0 24px 60px -12px rgba(13, 31, 63, 0.18);
+    box-shadow:
+      0 0 0 1px var(--border-subtle),
+      0 28px 70px -16px rgba(11, 27, 56, 0.24);
   }
 }

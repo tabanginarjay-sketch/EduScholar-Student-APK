@@ -6,24 +6,34 @@ import { tapHaptic } from '../utils/serverConfig';
 export const StatusPill: React.FC<{
   label: string;
   tone?: StatusTone;
+  dot?: boolean;
   className?: string;
-}> = ({ label, tone = 'info', className = '' }) => {
+}> = ({ label, tone = 'info', dot = false, className = '' }) => {
   const styles: Record<StatusTone, string> = {
-    info: 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/70',
+    info: 'bg-blue-50/90 text-blue-700 border-blue-200/70 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-800/60',
     success:
-      'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
+      'bg-emerald-50/90 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/60',
     warning:
-      'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+      'bg-amber-50/95 text-amber-800 border-amber-200/80 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/60',
     danger:
-      'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70',
+      'bg-rose-50/95 text-rose-700 border-rose-200/80 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/60',
     neutral:
-      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+      'bg-slate-100 text-slate-700 border-slate-200/80 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700',
+  };
+
+  const dotColors: Record<StatusTone, string> = {
+    info: 'bg-blue-500',
+    success: 'bg-emerald-500',
+    warning: 'bg-amber-500',
+    danger: 'bg-rose-500',
+    neutral: 'bg-slate-400',
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${styles[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap tracking-tight ${styles[tone]} ${className}`}
     >
+      {dot && <span className={`h-1.5 w-1.5 rounded-full ${dotColors[tone]}`} />}
       {label}
     </span>
   );
@@ -31,7 +41,7 @@ export const StatusPill: React.FC<{
 
 export const MobileButton: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & {
-    variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
+    variant?: 'primary' | 'navy' | 'secondary' | 'outline' | 'danger' | 'ghost';
     size?: 'sm' | 'md' | 'lg';
     loading?: boolean;
   }
@@ -46,12 +56,18 @@ export const MobileButton: React.FC<
   ...rest
 }) => {
   const variants = {
-    primary: 'bg-primary text-white active:scale-[0.98] shadow-xs',
+    primary:
+      'bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white shadow-[0_6px_18px_-4px_rgba(29,78,216,0.48)] active:scale-[0.98]',
+    navy:
+      'bg-gradient-to-r from-[#0B1B38] to-[#17356E] text-white shadow-[0_6px_18px_-4px_rgba(11,27,56,0.45)] active:scale-[0.98]',
     secondary:
-      'bg-blue-50 text-primary dark:bg-blue-950/60 dark:text-blue-300 active:scale-[0.98]',
-    outline: 'bg-surface text-foreground border border-border active:scale-[0.98]',
-    danger: 'bg-rose-600 text-white active:scale-[0.98]',
-    ghost: 'bg-transparent text-muted hover:text-foreground active:bg-slate-100 dark:active:bg-slate-800',
+      'bg-blue-50 text-primary border border-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/60 active:scale-[0.98]',
+    outline:
+      'bg-surface text-foreground border border-border active:bg-surface-2 active:scale-[0.98]',
+    danger:
+      'bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.4)] active:scale-[0.98]',
+    ghost:
+      'bg-transparent text-muted hover:text-foreground active:bg-surface-2',
   };
 
   const sizes = {
@@ -68,7 +84,7 @@ export const MobileButton: React.FC<
         tapHaptic();
         onClick?.(e);
       }}
-      className={`inline-flex items-center justify-center gap-2 font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
@@ -90,8 +106,8 @@ export const MobileCard: React.FC<{
           }
         : undefined
     }
-    className={`rounded-2xl bg-surface border border-border/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
-      onClick ? 'active:scale-[0.99] transition-transform cursor-pointer' : ''
+    className={`rounded-2xl bg-surface border border-border/80 card-elevated ${
+      onClick ? 'active:scale-[0.985] transition-transform cursor-pointer' : ''
     } ${className}`}
   >
     {children}
@@ -100,11 +116,17 @@ export const MobileCard: React.FC<{
 
 export const SectionHeading: React.FC<{
   title: string;
+  subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
-}> = ({ title, actionLabel, onAction }) => (
-  <div className="flex items-center justify-between gap-2 px-0.5">
-    <h2 className="font-heading font-bold text-sm text-foreground tracking-tight">{title}</h2>
+}> = ({ title, subtitle, actionLabel, onAction }) => (
+  <div className="flex items-end justify-between gap-2 px-0.5">
+    <div className="min-w-0">
+      <h2 className="font-heading font-extrabold text-[15px] text-foreground tracking-tight leading-snug">
+        {title}
+      </h2>
+      {subtitle && <p className="text-[11px] text-muted mt-0.5">{subtitle}</p>}
+    </div>
     {actionLabel && onAction && (
       <button
         type="button"
@@ -112,7 +134,7 @@ export const SectionHeading: React.FC<{
           tapHaptic();
           onAction();
         }}
-        className="text-xs font-semibold text-primary active:opacity-70 cursor-pointer py-1"
+        className="text-xs font-bold text-primary active:opacity-70 cursor-pointer py-1 shrink-0"
       >
         {actionLabel}
       </button>
@@ -125,32 +147,54 @@ export const SubScreenHeader: React.FC<{
   subtitle?: string;
   onBack: () => void;
   rightSlot?: React.ReactNode;
-}> = ({ title, subtitle, onBack, rightSlot }) => (
-  <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-border/80 safe-top">
-    <div className="h-14 px-3 flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2 min-w-0">
-        <button
-          type="button"
-          onClick={() => {
-            tapHaptic();
-            onBack();
-          }}
-          aria-label="Go back"
-          className="h-10 w-10 rounded-xl inline-flex items-center justify-center text-foreground active:bg-slate-100 dark:active:bg-slate-800 shrink-0 cursor-pointer"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div className="min-w-0">
-          <h1 className="font-heading font-bold text-base text-foreground truncate leading-tight">
-            {title}
-          </h1>
-          {subtitle && <p className="text-[11px] text-muted truncate">{subtitle}</p>}
+  variant?: 'surface' | 'navy';
+}> = ({ title, subtitle, onBack, rightSlot, variant = 'surface' }) => {
+  const isNavy = variant === 'navy';
+  return (
+    <header
+      className={`sticky top-0 z-30 safe-top ${
+        isNavy
+          ? 'hero-navy-mesh text-white shadow-sm'
+          : 'bg-surface/92 backdrop-blur-lg border-b border-border/80 text-foreground'
+      }`}
+    >
+      <div className="h-14 px-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              tapHaptic();
+              onBack();
+            }}
+            aria-label="Go back"
+            className={`h-10 w-10 rounded-xl inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+              isNavy
+                ? 'bg-white/10 text-white active:bg-white/20'
+                : 'text-foreground active:bg-surface-2'
+            }`}
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="font-heading font-extrabold text-[16px] truncate leading-tight">
+              {title}
+            </h1>
+            {subtitle && (
+              <p
+                className={`text-[11px] truncate ${
+                  isNavy ? 'text-blue-200/85' : 'text-muted'
+                }`}
+              >
+                {subtitle}
+              </p>
+            )}
+          </div>
         </div>
+        {rightSlot && <div className="shrink-0">{rightSlot}</div>}
       </div>
-      {rightSlot && <div className="shrink-0">{rightSlot}</div>}
-    </div>
-  </header>
-);
+    </header>
+  );
+};
 
 export const BottomSheet: React.FC<{
   open: boolean;
@@ -163,28 +207,28 @@ export const BottomSheet: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-[3px]"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[430px] max-h-[88dvh] bg-surface rounded-t-3xl border-t border-border shadow-2xl flex flex-col overflow-hidden safe-bottom"
+        className="sheet-up w-full max-w-[430px] max-h-[89dvh] bg-surface rounded-t-[28px] border-t border-border/80 shadow-2xl flex flex-col overflow-hidden safe-bottom"
       >
-        <div className="pt-2.5 pb-1 flex justify-center shrink-0">
-          <div className="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+        <div className="pt-3 pb-1 flex justify-center shrink-0">
+          <div className="h-1.5 w-11 rounded-full bg-slate-300/90 dark:bg-slate-700" />
         </div>
         <div className="px-5 py-3 border-b border-border/70 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h3 className="font-heading font-bold text-base text-foreground leading-snug">
+            <h3 className="font-heading font-extrabold text-base text-foreground leading-snug">
               {title}
             </h3>
-            {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-muted mt-0.5 leading-snug">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="h-9 w-9 rounded-full bg-slate-100 dark:bg-slate-800 text-muted inline-flex items-center justify-center shrink-0 cursor-pointer"
+            className="h-9 w-9 rounded-full bg-surface-2 text-muted inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
           >
             <X className="h-4 w-4" />
           </button>
@@ -195,10 +239,27 @@ export const BottomSheet: React.FC<{
   );
 };
 
-export const MobileLoading: React.FC<{ label?: string }> = ({ label = 'Loading...' }) => (
-  <div className="py-14 flex flex-col items-center justify-center gap-3 text-center">
-    <Loader2 className="h-6 w-6 text-primary animate-spin" />
-    <p className="text-xs font-medium text-muted">{label}</p>
+export const MobileLoading: React.FC<{ label?: string; cards?: number }> = ({
+  label = 'Loading...',
+  cards = 3,
+}) => (
+  <div className="py-4 space-y-3">
+    {Array.from({ length: cards }).map((_, i) => (
+      <div
+        key={i}
+        className="rounded-2xl bg-surface border border-border/70 p-4 space-y-3 card-elevated"
+      >
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl skeleton-shimmer shrink-0" />
+          <div className="flex-1 space-y-2">
+            <div className="h-3.5 w-2/3 rounded-lg skeleton-shimmer" />
+            <div className="h-2.5 w-1/2 rounded-lg skeleton-shimmer" />
+          </div>
+        </div>
+        <div className="h-2.5 w-full rounded-lg skeleton-shimmer" />
+      </div>
+    ))}
+    <p className="text-[11px] font-medium text-muted text-center pt-1">{label}</p>
   </div>
 );
 
@@ -208,13 +269,13 @@ export const MobileEmpty: React.FC<{
   description: string;
   action?: React.ReactNode;
 }> = ({ icon, title, description, action }) => (
-  <div className="py-12 px-6 flex flex-col items-center justify-center text-center gap-2.5">
-    <div className="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-muted flex items-center justify-center">
+  <div className="py-10 px-6 rounded-3xl bg-surface border border-dashed border-border flex flex-col items-center justify-center text-center gap-2.5">
+    <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center">
       {icon}
     </div>
-    <p className="font-heading font-bold text-sm text-foreground">{title}</p>
+    <p className="font-heading font-extrabold text-[15px] text-foreground mt-1">{title}</p>
     <p className="text-xs text-muted max-w-[260px] leading-relaxed">{description}</p>
-    {action && <div className="pt-2">{action}</div>}
+    {action && <div className="pt-2 w-full max-w-[240px]">{action}</div>}
   </div>
 );
 
@@ -222,8 +283,8 @@ export const MobileError: React.FC<{ message: string; onRetry?: () => void }> = 
   message,
   onRetry,
 }) => (
-  <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-center space-y-3">
-    <div className="flex items-center justify-center gap-2 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+  <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 text-center space-y-3">
+    <div className="flex items-center justify-center gap-2 text-rose-700 dark:text-rose-300 text-xs font-bold">
       <AlertCircle className="h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>

@@ -219,11 +219,13 @@ export const MessagesSupportScreen: React.FC = () => {
       <SubScreenHeader
         title="Messages & Support"
         subtitle="QCYDO Scholarship Help Desk"
+        variant="navy"
         onBack={() => navigate(-1)}
         rightSlot={
           <StatusPill
             label={deskOpen ? 'Desk Open' : 'After Hours'}
             tone={deskOpen ? 'success' : 'neutral'}
+            dot
           />
         }
       />

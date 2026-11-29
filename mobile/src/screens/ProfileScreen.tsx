@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Camera,
@@ -6,6 +6,7 @@ import {
   Settings,
   IdCard,
   MessageSquare,
+  Calendar,
   ChevronRight,
   CheckCircle2,
   User as UserIcon,
@@ -15,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { getInitials } from '../utils/sixStage';
+import { compressImageToDataUrl } from '../utils/imageCompress';
 import {
   SubScreenHeader,
   MobileCard,
@@ -36,21 +38,34 @@ export const ProfileScreen: React.FC = () => {
   const [district, setDistrict] = useState(user?.district || '');
   const [saving, setSaving] = useState(false);
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const completeness = useMemo(() => {
+    const checks = [
+      Boolean(name.trim()),
+      Boolean(phone.trim()),
+      Boolean(department.trim()),
+      Boolean(major.trim()),
+      Boolean(barangay.trim()),
+      Boolean(district.trim()),
+      Boolean(user?.avatar),
+    ];
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  }, [name, phone, department, major, barangay, district, user?.avatar]);
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Please pick a photo smaller than 2 MB.');
+    if (file.size > 6 * 1024 * 1024) {
+      toast.error('Please pick a photo smaller than 6 MB.');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = String(reader.result || '');
+    try {
+      const { dataUrl } = await compressImageToDataUrl(file, 480, 0.82);
       if (dataUrl) {
         await saveProfile({ avatar: dataUrl });
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      toast.error('Could not process photo.');
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -81,13 +96,14 @@ export const ProfileScreen: React.FC = () => {
       <SubScreenHeader
         title="Student Profile"
         subtitle={user?.email}
+        variant="navy"
         onBack={() => navigate(-1)}
         rightSlot={
           <button
             type="button"
             aria-label="Open Settings"
             onClick={() => navigate('/settings')}
-            className="h-10 w-10 rounded-xl inline-flex items-center justify-center text-foreground active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer"
+            className="h-10 w-10 rounded-xl bg-white/10 text-white inline-flex items-center justify-center active:bg-white/20 cursor-pointer"
           >
             <Settings className="h-5 w-5" />
           </button>
@@ -95,46 +111,63 @@ export const ProfileScreen: React.FC = () => {
       />
 
       <div className="px-4 py-4 space-y-4">
-        {/* Identity Hero Card */}
-        <MobileCard className="p-4 flex items-center gap-4">
-          <div className="relative shrink-0">
-            <div className="h-18 w-18 rounded-2xl bg-navy text-white font-heading font-extrabold text-xl flex items-center justify-center overflow-hidden border-2 border-primary/30">
-              {user?.avatar ? (
-                <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
-              ) : (
-                getInitials(user?.name)
-              )}
+        {/* Identity Hero Card + Completeness Meter */}
+        <MobileCard className="p-4 space-y-3.5">
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div className="h-18 w-18 rounded-2xl hero-navy-mesh text-white font-heading font-extrabold text-xl flex items-center justify-center overflow-hidden ring-2 ring-primary/25 shadow-sm">
+                {user?.avatar ? (
+                  <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
+                ) : (
+                  getInitials(user?.name)
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Upload profile photo"
+                className="absolute -bottom-1.5 -right-1.5 h-8 w-8 rounded-full bg-primary text-white shadow-md flex items-center justify-center cursor-pointer active:scale-95 ring-2 ring-surface"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handlePhotoChange}
+              />
             </div>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Upload profile photo"
-              className="absolute -bottom-1.5 -right-1.5 h-8 w-8 rounded-full bg-primary text-white shadow-md flex items-center justify-center cursor-pointer active:scale-95"
-            >
-              <Camera className="h-4 w-4" />
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handlePhotoChange}
-            />
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <h2 className="font-heading font-extrabold text-base text-foreground truncate">
+                {user?.name || 'Student Account'}
+              </h2>
+              <p className="text-xs text-muted truncate">{user?.email}</p>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <StatusPill label="Student" tone="info" />
+                {user?.student_id || user?.studentId ? (
+                  <StatusPill
+                    label={String(user.student_id || user.studentId)}
+                    tone="neutral"
+                  />
+                ) : null}
+              </div>
+            </div>
           </div>
 
-          <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="font-heading font-extrabold text-base text-foreground truncate">
-              {user?.name || 'Student Account'}
-            </h2>
-            <p className="text-xs text-muted truncate">{user?.email}</p>
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <StatusPill label="Student" tone="info" />
-              {user?.student_id || user?.studentId ? (
-                <StatusPill
-                  label={String(user.student_id || user.studentId)}
-                  tone="neutral"
-                />
-              ) : null}
+          <div className="pt-2 border-t border-border/70 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-bold text-foreground">Profile Completeness</span>
+              <span className="font-extrabold text-primary tabular-nums">{completeness}%</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-surface-2 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  completeness >= 85 ? 'bg-emerald-500' : 'bg-primary'
+                }`}
+                style={{ width: `${Math.max(10, completeness)}%` }}
+              />
             </div>
           </div>
         </MobileCard>
@@ -143,7 +176,7 @@ export const ProfileScreen: React.FC = () => {
         <div className="grid grid-cols-2 gap-2.5">
           <MobileCard className="p-3.5">
             <p className="text-[10px] font-bold uppercase text-muted">Recorded GWA</p>
-            <p className="font-heading font-extrabold text-lg text-foreground mt-0.5">
+            <p className="font-heading font-extrabold text-lg text-foreground mt-0.5 tabular-nums">
               {user?.gpa != null ? Number(user.gpa).toFixed(2) : '—'}
             </p>
           </MobileCard>
@@ -151,7 +184,7 @@ export const ProfileScreen: React.FC = () => {
             <p className="text-[10px] font-bold uppercase text-muted">Account Status</p>
             <div className="flex items-center gap-1.5 mt-1">
               <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-              <span className="text-xs font-bold text-foreground truncate">
+              <span className="text-xs font-extrabold text-foreground truncate">
                 {user?.status || 'Verified'}
               </span>
             </div>
@@ -163,7 +196,7 @@ export const ProfileScreen: React.FC = () => {
           <MobileCard className="p-4 space-y-3.5">
             <div className="flex items-center gap-2 text-primary">
               <UserIcon className="h-4 w-4" />
-              <h3 className="font-heading font-bold text-sm text-foreground">
+              <h3 className="font-heading font-extrabold text-sm text-foreground">
                 Personal &amp; Contact Information
               </h3>
             </div>
@@ -194,14 +227,14 @@ export const ProfileScreen: React.FC = () => {
           <MobileCard className="p-4 space-y-3.5">
             <div className="flex items-center gap-2 text-primary">
               <GraduationCap className="h-4 w-4" />
-              <h3 className="font-heading font-bold text-sm text-foreground">
+              <h3 className="font-heading font-extrabold text-sm text-foreground">
                 School &amp; Course Details
               </h3>
             </div>
 
             <div>
               <label className="text-xs font-bold text-muted block mb-1">
-                School / Department
+                School / University
               </label>
               <input
                 type="text"
@@ -213,7 +246,7 @@ export const ProfileScreen: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-muted block mb-1">Course / Major</label>
+              <label className="text-xs font-bold text-muted block mb-1">Course / Strand</label>
               <input
                 type="text"
                 value={major}
@@ -227,7 +260,7 @@ export const ProfileScreen: React.FC = () => {
           <MobileCard className="p-4 space-y-3.5">
             <div className="flex items-center gap-2 text-primary">
               <MapPin className="h-4 w-4" />
-              <h3 className="font-heading font-bold text-sm text-foreground">
+              <h3 className="font-heading font-extrabold text-sm text-foreground">
                 Quezon City Residency
               </h3>
             </div>
@@ -259,7 +292,7 @@ export const ProfileScreen: React.FC = () => {
                 <select
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-background border border-border text-xs font-medium text-foreground focus:outline-none focus:border-primary"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-background border border-border text-xs font-semibold text-foreground focus:outline-none focus:border-primary"
                 >
                   <option value="">Select District</option>
                   <option value="District 1">District 1</option>
@@ -281,21 +314,10 @@ export const ProfileScreen: React.FC = () => {
         {/* Quick Shortcuts */}
         <MobileCard className="divide-y divide-border/70 overflow-hidden">
           {[
-            {
-              label: 'Digital Scholar ID & QR Pass',
-              icon: IdCard,
-              to: '/scholar-id',
-            },
-            {
-              label: 'Messages & Support Desk',
-              icon: MessageSquare,
-              to: '/messages',
-            },
-            {
-              label: 'App Settings & Server Connection',
-              icon: Settings,
-              to: '/settings',
-            },
+            { label: 'Digital Scholar ID & QR Pass', icon: IdCard, to: '/scholar-id' },
+            { label: 'QCYDO Schedule & Notices', icon: Calendar, to: '/schedule' },
+            { label: 'Messages & Support Desk', icon: MessageSquare, to: '/messages' },
+            { label: 'App Settings & Server Connection', icon: Settings, to: '/settings' },
           ].map((row) => {
             const Icon = row.icon;
             return (
@@ -303,7 +325,7 @@ export const ProfileScreen: React.FC = () => {
                 key={row.to}
                 type="button"
                 onClick={() => navigate(row.to)}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 active:bg-slate-100 dark:active:bg-slate-800/60 cursor-pointer"
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 active:bg-surface-2 cursor-pointer"
               >
                 <div className="flex items-center gap-3">
                   <Icon className="h-4.5 w-4.5 text-primary" />

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Megaphone,
@@ -7,12 +7,14 @@ import {
   Calendar,
   FileText,
   FolderLock,
-  IdCard,
   MessageSquare,
   Bell,
   Settings,
   GraduationCap,
   RefreshCw,
+  ArrowUpRight,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
@@ -31,7 +33,10 @@ import {
   resolveSixStageStatus,
   formatCurrency,
   formatShortDate,
+  getInitials,
+  daysUntil,
 } from '../utils/sixStage';
+import { tapHaptic } from '../utils/serverConfig';
 import {
   MobileCard,
   StatusPill,
@@ -41,17 +46,23 @@ import {
   MobileLoading,
 } from '../components/MobilePrimitives';
 
+const CORE_DOC_SLOTS = [
+  { key: 'id', match: (t: string) => /qcitizen|school id|valid id|resident id|student id/i.test(t) },
+  { key: 'brgy', match: (t: string) => /barangay|residency/i.test(t) },
+  { key: 'grades', match: (t: string) => /grade|cog|cor|registration|transcript/i.test(t) },
+  { key: 'income', match: (t: string) => /income|indigency|itr|tax/i.test(t) },
+];
+
 export const HomeScreen: React.FC = () => {
   const { user } = useAuth();
-  const { subscribe, isConnected } = useRealtime();
+  const { subscribe, isConnected, unreadCount } = useRealtime();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [applications, setApplications] = useState<StudentApplication[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
-  const [rejectedDocCount, setRejectedDocCount] = useState(0);
-  const [totalDocs, setTotalDocs] = useState(0);
+  const [rawDocs, setRawDocs] = useState<any[]>([]);
   const [deadlines, setDeadlines] = useState<CalendarEventItem[]>([]);
   const [openAnnouncement, setOpenAnnouncement] = useState<AnnouncementItem | null>(null);
 
@@ -74,9 +85,7 @@ export const HomeScreen: React.FC = () => {
         setAnnouncements(Array.isArray(list) ? list : []);
       }
       if (docsRes.status === 'fulfilled' && Array.isArray(docsRes.value.data)) {
-        const docs = docsRes.value.data;
-        setTotalDocs(docs.length);
-        setRejectedDocCount(docs.filter((d: any) => d.status === 'rejected').length);
+        setRawDocs(docsRes.value.data);
       }
       if (calRes.status === 'fulfilled') {
         const events = calRes.value.data?.data || [];
@@ -102,6 +111,18 @@ export const HomeScreen: React.FC = () => {
     return unsub;
   }, [subscribe, loadData]);
 
+  const docStats = useMemo(() => {
+    const rejectedCount = rawDocs.filter((d) => d.status === 'rejected').length;
+    const readySlots = CORE_DOC_SLOTS.filter((slot) =>
+      rawDocs.some(
+        (d) =>
+          d.status !== 'rejected' &&
+          slot.match(`${d.category || ''} ${d.name || d.file_name || ''}`)
+      )
+    ).length;
+    return { total: rawDocs.length, rejectedCount, readySlots };
+  }, [rawDocs]);
+
   const firstName = (user?.name || 'Scholar').trim().split(/\s+/)[0];
   const hour = new Date().getHours();
   const greeting =
@@ -112,218 +133,256 @@ export const HomeScreen: React.FC = () => {
   const latestAnn = announcements[0] || null;
 
   return (
-    <div className="px-4 py-4 space-y-5">
-      {/* Greeting Strip */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted">{greeting},</p>
-          <h1 className="font-heading font-extrabold text-xl text-foreground truncate">
-            {firstName}
-          </h1>
-          <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isConnected ? 'bg-emerald-500' : 'bg-amber-400'
-              }`}
-            />
-            <span>{isConnected ? 'Live QCYDO Sync' : 'Standard Sync'}</span>
+    <div className="flex flex-col flex-1">
+      {/* Seamless Curved GovServe Navy Hero Header */}
+      <div className="hero-navy-mesh text-white px-4 pt-3 pb-16 safe-top rounded-b-[32px] shadow-md">
+        {/* Top Row: Official Branding + Notifications + Profile */}
+        <div className="flex items-center justify-between gap-2 pb-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-xs">
+              <img
+                src="/logo-system.webp"
+                alt="GovServe"
+                className="h-full w-full object-contain rounded-full"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-heading font-extrabold text-[15px] leading-none">
+                  EduScholar
+                </span>
+                <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-200 text-[9px] font-extrabold uppercase tracking-wider">
+                  QC
+                </span>
+              </div>
+              <p className="text-[10px] text-blue-200/80 font-medium mt-0.5 truncate">
+                Quezon City GovServe
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              aria-label="Refresh home"
+              onClick={() => {
+                tapHaptic();
+                loadData(true);
+              }}
+              className="h-9.5 w-9.5 rounded-full bg-white/10 border border-white/15 active:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 text-white ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+
+            <button
+              type="button"
+              aria-label="Notifications"
+              onClick={() => {
+                tapHaptic();
+                navigate('/notifications');
+              }}
+              className="relative h-9.5 w-9.5 rounded-full bg-white/10 border border-white/15 active:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+            >
+              <Bell className="h-4 w-4 text-white" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 ring-2 ring-[#0E244D] text-white text-[9px] font-extrabold flex items-center justify-center">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              aria-label="Student Profile"
+              onClick={() => {
+                tapHaptic();
+                navigate('/profile');
+              }}
+              className="h-9.5 w-9.5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 ring-2 ring-white/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer"
+            >
+              {user?.avatar ? (
+                <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
+              ) : (
+                getInitials(user?.name)
+              )}
+            </button>
           </div>
         </div>
 
-        <button
-          type="button"
-          aria-label="Refresh home"
-          onClick={() => loadData(true)}
-          className="h-10 w-10 rounded-2xl bg-surface border border-border inline-flex items-center justify-center text-muted active:scale-95 cursor-pointer shrink-0"
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-primary' : ''}`} />
-        </button>
+        {/* Greeting & Live Status Row */}
+        <div className="flex items-end justify-between gap-3 pt-1">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-blue-200/85">{greeting},</p>
+            <h1 className="font-heading font-extrabold text-[23px] leading-tight tracking-tight truncate">
+              {firstName}
+            </h1>
+          </div>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 border border-white/15 text-[10px] font-bold text-blue-100 shrink-0">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'
+              }`}
+            />
+            <span>{isConnected ? 'Live Sync' : 'Synced'}</span>
+          </div>
+        </div>
       </div>
 
-      {loading ? (
-        <MobileLoading label="Loading your scholar overview..." />
-      ) : (
-        <>
-          {/* Compact Announcement Banner */}
-          {latestAnn && (
-            <MobileCard
-              onClick={() => setOpenAnnouncement(latestAnn)}
-              className="p-3.5 bg-blue-50/70 dark:bg-blue-950/35 border-blue-200/80 dark:border-blue-900/70 flex items-center gap-3"
-            >
-              <div className="h-9 w-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
-                <Megaphone className="h-4 w-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                  Announcement
-                </p>
-                <p className="text-xs font-bold text-foreground truncate mt-0.5">
-                  {latestAnn.title}
-                </p>
-              </div>
-              <ChevronRight className="h-4 w-4 text-muted shrink-0" />
-            </MobileCard>
-          )}
-
-          {/* Primary Card: Current Application Status & 6-Stage Summary */}
-          {activeApp && resolved ? (
-            <MobileCard
-              onClick={() => navigate('/tracker')}
-              className="p-4 space-y-3.5 border-primary/20"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                    Current Application
-                  </p>
-                  <h2 className="font-heading font-bold text-base text-foreground leading-snug mt-0.5">
-                    {activeApp.program_name ||
-                      activeApp.scholarshipTitle ||
-                      activeApp.title ||
-                      'Quezon City Scholarship'}
-                  </h2>
-                  {activeApp.application_code && (
-                    <p className="text-[11px] font-mono text-muted mt-0.5">
-                      {activeApp.application_code}
-                    </p>
-                  )}
-                </div>
-                <StatusPill label={resolved.label} tone={resolved.tone} />
-              </div>
-
-              {/* 6-Stage Mini Progress Bar */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-foreground">
-                    Stage {resolved.currentStage} of 6
-                  </span>
-                  {activeApp.amount ? (
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(activeApp.amount)}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="grid grid-cols-6 gap-1.5">
-                  {[1, 2, 3, 4, 5, 6].map((step) => {
-                    const done = step <= resolved.completedStages && !resolved.isRejected;
-                    const current = step === resolved.currentStage;
-                    return (
-                      <div
-                        key={step}
-                        className={`h-2 rounded-full ${
-                          resolved.isRejected && current
-                            ? 'bg-rose-500'
-                            : resolved.needsAction && current
-                            ? 'bg-amber-500'
-                            : done
-                            ? 'bg-emerald-500'
-                            : current
-                            ? 'bg-primary'
-                            : 'bg-slate-200 dark:bg-slate-800'
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-background border border-border/70 text-xs text-muted leading-relaxed flex items-center justify-between gap-2">
-                <span className="line-clamp-2">{resolved.nextAction}</span>
-                <ChevronRight className="h-4 w-4 text-primary shrink-0" />
-              </div>
-            </MobileCard>
-          ) : (
-            <MobileCard className="p-5 space-y-3 text-center">
-              <div className="h-11 w-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center mx-auto">
-                <GraduationCap className="h-6 w-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="font-heading font-bold text-base text-foreground">
-                  No Active Application Yet
-                </h2>
-                <p className="text-xs text-muted leading-relaxed">
-                  Explore open Quezon City scholarship programs and check your eligibility.
-                </p>
-              </div>
-              <MobileButton
-                size="md"
-                className="w-full"
-                onClick={() => navigate('/opportunities')}
+      {/* Main Content Overlapping the Curved Hero */}
+      <div className="px-4 -mt-11 space-y-5 pb-2">
+        {loading ? (
+          <MobileLoading label="Loading your scholar dashboard..." cards={3} />
+        ) : (
+          <>
+            {/* Signature Active Scholarship Card */}
+            {activeApp && resolved ? (
+              <div
+                onClick={() => {
+                  tapHaptic();
+                  navigate('/tracker');
+                }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === 'Enter' && navigate('/tracker')}
+                className="rounded-[24px] bg-surface border border-border/80 card-floating p-4 space-y-3.5 active:scale-[0.985] transition-transform cursor-pointer"
               >
-                Browse Scholarship Programs
-              </MobileButton>
-            </MobileCard>
-          )}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                      Active Application
+                    </p>
+                    <h2 className="font-heading font-extrabold text-[16px] text-foreground leading-snug mt-0.5">
+                      {activeApp.program_name ||
+                        activeApp.scholarshipTitle ||
+                        activeApp.title ||
+                        'Quezon City Scholarship'}
+                    </h2>
+                    {activeApp.application_code && (
+                      <p className="text-[11px] font-mono text-muted mt-0.5">
+                        {activeApp.application_code}
+                      </p>
+                    )}
+                  </div>
+                  <StatusPill label={resolved.label} tone={resolved.tone} dot />
+                </div>
 
-          {/* Pending / Action Needed Alert */}
-          {(rejectedDocCount > 0 || resolved?.needsAction) && (
-            <MobileCard
-              onClick={() => navigate('/vault')}
-              className="p-3.5 bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/70 flex items-center gap-3"
-            >
-              <div className="h-9 w-9 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                <AlertTriangle className="h-4.5 w-4.5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-amber-950 dark:text-amber-200">
-                  Action Required on Requirements
-                </p>
-                <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
-                  {rejectedDocCount > 0
-                    ? `${rejectedDocCount} document(s) need replacement in Document Vault.`
-                    : 'Upload amended documents to resume QCYDO review.'}
-                </p>
-              </div>
-              <ChevronRight className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0" />
-            </MobileCard>
-          )}
+                {/* 6-Stage Pill Meter + Grant */}
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-xs font-bold text-foreground tabular-nums">
+                      Stage {resolved.currentStage} of 6{' '}
+                      <span className="text-muted font-medium">
+                        ({Math.round((resolved.completedStages / 6) * 100)}%)
+                      </span>
+                    </span>
+                    {activeApp.amount ? (
+                      <span className="font-heading font-extrabold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        {formatCurrency(activeApp.amount)}
+                      </span>
+                    ) : null}
+                  </div>
 
-          {/* Quick Action Shortcuts */}
-          <div className="space-y-2.5">
-            <SectionHeading title="Quick Actions" />
-            <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {[1, 2, 3, 4, 5, 6].map((step) => {
+                      const done = step <= resolved.completedStages && !resolved.isRejected;
+                      const current = step === resolved.currentStage;
+                      return (
+                        <div
+                          key={step}
+                          className={`h-2 rounded-full transition-all ${
+                            resolved.isRejected && current
+                              ? 'bg-rose-500'
+                              : resolved.needsAction && current
+                              ? 'bg-amber-500'
+                              : done
+                              ? 'bg-emerald-500'
+                              : current
+                              ? 'bg-primary'
+                              : 'bg-surface-2'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-background border border-border/70 flex items-center justify-between gap-2.5">
+                  <p className="text-xs text-muted leading-snug line-clamp-2 flex-1">
+                    {resolved.nextAction}
+                  </p>
+                  <span className="h-8 w-8 rounded-xl bg-primary/10 text-primary inline-flex items-center justify-center shrink-0">
+                    <ArrowUpRight className="h-4 w-4" />
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-[24px] bg-surface border border-border/80 card-floating p-5 text-center space-y-3">
+                <div className="h-12 w-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center mx-auto">
+                  <Sparkles className="h-6 w-6" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-heading font-extrabold text-base text-foreground">
+                    Ready to Apply for a QC Scholarship?
+                  </h2>
+                  <p className="text-xs text-muted leading-relaxed">
+                    Check which Quezon City scholarship tracks match your GWA and submit right from your phone.
+                  </p>
+                </div>
+                <MobileButton className="w-full" onClick={() => navigate('/opportunities')}>
+                  <GraduationCap className="h-4 w-4" /> Find Matching Programs
+                </MobileButton>
+              </div>
+            )}
+
+            {/* Urgent Action Banner (Document Replacement / Revision Needed) */}
+            {(docStats.rejectedCount > 0 || resolved?.needsAction) && (
+              <MobileCard
+                onClick={() => navigate('/vault')}
+                className="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50/70 dark:from-amber-950/45 dark:to-orange-950/30 border-amber-300/80 dark:border-amber-800/70 flex items-center gap-3"
+              >
+                <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-amber-950 dark:text-amber-100">
+                    Action Needed • 5-Day Window
+                  </p>
+                  <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-snug">
+                    {docStats.rejectedCount > 0
+                      ? `${docStats.rejectedCount} file${docStats.rejectedCount > 1 ? 's' : ''} rejected — tap to snap a clearer replacement.`
+                      : 'Upload amended files in Document Vault to continue review.'}
+                  </p>
+                </div>
+                <ChevronRight className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0" />
+              </MobileCard>
+            )}
+
+            {/* Streamlined 4-Column Quick Dock */}
+            <div className="grid grid-cols-4 gap-2">
               {[
                 {
-                  label: 'Applications',
-                  sub: `${applications.length} record${applications.length === 1 ? '' : 's'}`,
+                  label: 'My Apps',
                   icon: FileText,
                   to: '/applications',
-                  color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-300',
+                  cls: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300',
                 },
                 {
-                  label: 'Doc Vault',
-                  sub: `${totalDocs} file${totalDocs === 1 ? '' : 's'}`,
-                  icon: FolderLock,
-                  to: '/vault',
-                  color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 dark:text-indigo-300',
+                  label: 'Schedule',
+                  icon: Calendar,
+                  to: '/schedule',
+                  cls: 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300',
                 },
                 {
-                  label: 'Scholar ID',
-                  sub: 'QR Pass',
-                  icon: IdCard,
-                  to: '/scholar-id',
-                  color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-300',
-                },
-                {
-                  label: 'Messages',
-                  sub: 'Help Desk',
+                  label: 'Help Desk',
                   icon: MessageSquare,
                   to: '/messages',
-                  color: 'text-sky-600 bg-sky-50 dark:bg-sky-950/60 dark:text-sky-300',
-                },
-                {
-                  label: 'Alerts',
-                  sub: 'Updates',
-                  icon: Bell,
-                  to: '/notifications',
-                  color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300',
+                  cls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
                 },
                 {
                   label: 'Settings',
-                  sub: 'Theme & App',
                   icon: Settings,
                   to: '/settings',
-                  color: 'text-slate-700 bg-slate-100 dark:bg-slate-800 dark:text-slate-300',
+                  cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
                 },
               ].map((item) => {
                 const Icon = item.icon;
@@ -331,48 +390,150 @@ export const HomeScreen: React.FC = () => {
                   <MobileCard
                     key={item.label}
                     onClick={() => navigate(item.to)}
-                    className="p-3 flex flex-col items-start gap-2"
+                    className="py-3 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center"
                   >
-                    <div className={`h-9 w-9 rounded-xl flex items-center justify-center ${item.color}`}>
+                    <div className={`h-10 w-10 rounded-2xl flex items-center justify-center ${item.cls}`}>
                       <Icon className="h-4.5 w-4.5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                      <p className="text-xs font-bold text-foreground truncate">{item.label}</p>
-                      <p className="text-[10px] text-muted truncate">{item.sub}</p>
-                    </div>
+                    <span className="text-[11px] font-bold text-foreground leading-none">
+                      {item.label}
+                    </span>
                   </MobileCard>
                 );
               })}
             </div>
-          </div>
 
-          {/* Upcoming Deadlines */}
-          {deadlines.length > 0 && (
-            <div className="space-y-2.5">
-              <SectionHeading title="Upcoming Deadlines" />
-              <div className="space-y-2">
-                {deadlines.map((ev) => (
-                  <MobileCard key={ev.id} className="p-3.5 flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-primary flex items-center justify-center shrink-0">
-                      <Calendar className="h-4.5 w-4.5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-foreground truncate">{ev.title}</p>
-                      <p className="text-[11px] text-muted mt-0.5">
-                        {formatShortDate(ev.date)} {ev.time ? `• ${ev.time}` : ''}
-                      </p>
-                    </div>
-                    <StatusPill
-                      label={ev.category}
-                      tone={ev.category === 'Deadline' ? 'danger' : 'info'}
-                    />
-                  </MobileCard>
-                ))}
+            {/* Document Readiness Meter */}
+            <MobileCard
+              onClick={() => navigate('/vault')}
+              className="p-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="h-9 w-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                    <FolderLock className="h-4.5 w-4.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-foreground">
+                      Document Readiness
+                    </p>
+                    <p className="text-[11px] text-muted truncate">
+                      {docStats.readySlots} of 4 core requirements ready
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-extrabold text-primary tabular-nums">
+                  {Math.round((docStats.readySlots / 4) * 100)}%
+                </span>
               </div>
-            </div>
-          )}
-        </>
-      )}
+
+              <div className="h-2 w-full rounded-full bg-surface-2 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    docStats.readySlots >= 4 ? 'bg-emerald-500' : 'bg-primary'
+                  }`}
+                  style={{ width: `${Math.max(8, (docStats.readySlots / 4) * 100)}%` }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-muted">
+                  {docStats.readySlots >= 4 ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> All core files uploaded
+                    </span>
+                  ) : (
+                    `${4 - docStats.readySlots} core requirement${4 - docStats.readySlots > 1 ? 's' : ''} remaining`
+                  )}
+                </span>
+                <span className="font-bold text-primary inline-flex items-center gap-0.5">
+                  Open Vault <ChevronRight className="h-3.5 w-3.5" />
+                </span>
+              </div>
+            </MobileCard>
+
+            {/* Latest QCYDO Announcement */}
+            {latestAnn && (
+              <div className="space-y-2.5">
+                <SectionHeading
+                  title="QCYDO Notice"
+                  actionLabel="View All"
+                  onAction={() => navigate('/schedule')}
+                />
+                <MobileCard
+                  onClick={() => setOpenAnnouncement(latestAnn)}
+                  className="p-3.5 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 dark:from-blue-950/40 dark:to-indigo-950/25 border-blue-200/70 dark:border-blue-900/60 flex items-center gap-3"
+                >
+                  <div className="h-10 w-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Megaphone className="h-4.5 w-4.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                        {latestAnn.sent_by || 'QCYDO'}
+                      </span>
+                      <span className="text-[10px] text-muted">
+                        • {formatShortDate(latestAnn.created_at)}
+                      </span>
+                    </div>
+                    <p className="text-xs font-extrabold text-foreground truncate mt-0.5">
+                      {latestAnn.title}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-primary shrink-0" />
+                </MobileCard>
+              </div>
+            )}
+
+            {/* Upcoming Deadlines with Live Countdowns */}
+            {deadlines.length > 0 && (
+              <div className="space-y-2.5">
+                <SectionHeading
+                  title="Upcoming Schedule"
+                  actionLabel="Full Calendar"
+                  onAction={() => navigate('/schedule')}
+                />
+                <div className="space-y-2">
+                  {deadlines.map((ev) => {
+                    const countdown = daysUntil(ev.date);
+                    return (
+                      <MobileCard
+                        key={ev.id}
+                        onClick={() => navigate('/schedule')}
+                        className="p-3.5 flex items-center gap-3"
+                      >
+                        <div className="h-11 w-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex flex-col items-center justify-center shrink-0 leading-none">
+                          <span className="text-[9px] font-extrabold uppercase">
+                            {new Date(ev.date).toLocaleDateString('en-US', { month: 'short' })}
+                          </span>
+                          <span className="font-heading font-extrabold text-sm mt-0.5 tabular-nums">
+                            {new Date(ev.date).getDate()}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-extrabold text-foreground truncate">
+                            {ev.title}
+                          </p>
+                          <p className="text-[11px] text-muted mt-0.5">
+                            {ev.category}
+                            {ev.time ? ` • ${ev.time}` : ''}
+                          </p>
+                        </div>
+                        {countdown && (
+                          <StatusPill
+                            label={countdown.label}
+                            tone={countdown.urgent ? 'danger' : 'info'}
+                          />
+                        )}
+                      </MobileCard>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {/* Announcement Detail Sheet */}
       <BottomSheet

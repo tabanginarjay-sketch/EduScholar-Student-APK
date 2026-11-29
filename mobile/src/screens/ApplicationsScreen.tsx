@@ -96,6 +96,7 @@ export const ApplicationsScreen: React.FC = () => {
       <SubScreenHeader
         title="My Applications"
         subtitle={`${applications.length} application${applications.length === 1 ? '' : 's'}`}
+        variant="navy"
         onBack={() => navigate(-1)}
       />
 

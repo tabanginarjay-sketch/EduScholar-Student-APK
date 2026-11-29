@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { RealtimeProvider } from './context/RealtimeContext';
 import { MobileShell } from './components/MobileShell';
 
+import { WelcomeScreen, ONBOARDING_KEY } from './screens/WelcomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -19,24 +20,44 @@ import { NotificationsScreen } from './screens/NotificationsScreen';
 import { MessagesSupportScreen } from './screens/MessagesSupportScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { ScheduleScreen } from './screens/ScheduleScreen';
 
 const BootSplash: React.FC = () => (
-  <div className="mobile-shell-frame min-h-[100dvh] bg-navy text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
-    <div className="h-18 w-18 rounded-3xl bg-white/10 p-3 flex items-center justify-center">
-      <img src="/logo-system.webp" alt="EduScholar" className="h-full w-full object-contain" />
+  <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
+    <div className="flex items-center gap-2 bg-white/12 p-3 rounded-3xl border border-white/20">
+      <img
+        src="/logo-system.webp"
+        alt="GovServe"
+        className="h-12 w-12 rounded-full bg-white object-contain p-0.5"
+      />
+      <img
+        src="/qc_seal.webp"
+        alt="Quezon City"
+        className="h-12 w-12 rounded-full bg-white object-contain p-0.5"
+      />
     </div>
     <div>
-      <p className="font-heading font-extrabold text-lg">EduScholar</p>
-      <p className="text-xs text-blue-200/80 mt-0.5">Quezon City GovServe Student App</p>
+      <p className="font-heading font-extrabold text-xl tracking-tight">EduScholar</p>
+      <p className="text-xs text-blue-200/85 mt-0.5">Quezon City GovServe Student App</p>
     </div>
-    <Loader2 className="h-5 w-5 text-blue-300 animate-spin mt-2" />
+    <Loader2 className="h-5 w-5 text-amber-300 animate-spin mt-2" />
   </div>
 );
+
+function hasSeenOnboarding(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
 
 const ProtectedMobileRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <BootSplash />;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) {
+    return <Navigate to={hasSeenOnboarding() ? '/login' : '/welcome'} replace />;
+  }
   return <>{children}</>;
 };
 
@@ -56,10 +77,11 @@ export const App: React.FC = () => (
             position="top-center"
             richColors
             toastOptions={{
-              className: 'text-xs font-medium rounded-2xl',
+              className: 'text-xs font-semibold rounded-2xl',
             }}
           />
           <Routes>
+            <Route path="/welcome" element={<WelcomeScreen />} />
             <Route
               path="/login"
               element={
@@ -94,6 +116,7 @@ export const App: React.FC = () => (
               <Route path="/messages" element={<MessagesSupportScreen />} />
               <Route path="/profile" element={<ProfileScreen />} />
               <Route path="/settings" element={<SettingsScreen />} />
+              <Route path="/schedule" element={<ScheduleScreen />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/home" replace />} />

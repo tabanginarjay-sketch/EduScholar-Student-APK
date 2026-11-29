@@ -134,6 +134,7 @@ export const NotificationsScreen: React.FC = () => {
       <SubScreenHeader
         title="Notifications"
         subtitle={unreadCount > 0 ? `${unreadCount} unread alert${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
+        variant="navy"
         onBack={() => navigate(-1)}
         rightSlot={
           unreadCount > 0 ? (
@@ -141,7 +142,7 @@ export const NotificationsScreen: React.FC = () => {
               type="button"
               disabled={markingAll}
               onClick={handleMarkAllRead}
-              className="h-9 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-primary dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="h-9 px-3 rounded-xl bg-white/15 border border-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <CheckCheck className="h-3.5 w-3.5" /> Read all
             </button>

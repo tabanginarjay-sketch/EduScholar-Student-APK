@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   XCircle,
   Smartphone,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme, type FontScale } from '../context/ThemeContext';
@@ -53,7 +54,7 @@ export const SettingsScreen: React.FC = () => {
     setHealthResult(null);
     try {
       const res = await checkServerHealth();
-      if (res.data?.status === 'ok' || res.status === 200) {
+      if (res.data?.status === 'online' || res.data?.status === 'ok' || res.status === 200) {
         setHealthResult('ok');
         toast.success('Connected to EduScholar backend!');
       } else {
@@ -80,6 +81,7 @@ export const SettingsScreen: React.FC = () => {
       <SubScreenHeader
         title="Settings"
         subtitle="Appearance, server & account"
+        variant="navy"
         onBack={() => navigate(-1)}
       />
 
@@ -93,7 +95,7 @@ export const SettingsScreen: React.FC = () => {
               ) : (
                 <Sun className="h-4 w-4 text-primary" />
               )}
-              <h2 className="font-heading font-bold text-sm text-foreground">Appearance</h2>
+              <h2 className="font-heading font-extrabold text-sm text-foreground">Appearance</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -125,7 +127,7 @@ export const SettingsScreen: React.FC = () => {
           <div className="pt-3 border-t border-border/70 space-y-2">
             <div className="flex items-center gap-2">
               <Type className="h-4 w-4 text-primary" />
-              <h2 className="font-heading font-bold text-sm text-foreground">Text Size</h2>
+              <h2 className="font-heading font-extrabold text-sm text-foreground">Text Size</h2>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {([
@@ -154,14 +156,14 @@ export const SettingsScreen: React.FC = () => {
         <MobileCard className="p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Server className="h-4 w-4 text-primary" />
-            <h2 className="font-heading font-bold text-sm text-foreground">
+            <h2 className="font-heading font-extrabold text-sm text-foreground">
               EduScholar Backend Server
             </h2>
           </div>
 
           <p className="text-xs text-muted leading-relaxed">
             Active API endpoint:{' '}
-            <span className="font-mono font-semibold text-foreground break-all">
+            <span className="font-mono font-bold text-foreground break-all">
               {resolveApiBaseUrl()}
             </span>
           </p>
@@ -189,12 +191,12 @@ export const SettingsScreen: React.FC = () => {
           </div>
 
           {healthResult === 'ok' && (
-            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" /> Backend API is reachable and healthy.
             </div>
           )}
           {healthResult === 'fail' && (
-            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-2">
               <XCircle className="h-4 w-4 shrink-0" /> Could not reach backend API.
             </div>
           )}
@@ -203,13 +205,12 @@ export const SettingsScreen: React.FC = () => {
         {/* Official Resources & App Identity */}
         <MobileCard className="p-4 space-y-3">
           <div className="flex items-center gap-3">
-            <img
-              src="/logo-system.webp"
-              alt="EduScholar"
-              className="h-10 w-10 object-contain shrink-0"
-            />
+            <div className="flex items-center gap-1 bg-surface-2 p-1.5 rounded-xl shrink-0">
+              <img src="/logo-system.webp" alt="GovServe" className="h-8 w-8 object-contain" />
+              <img src="/qc_seal.webp" alt="Quezon City" className="h-8 w-8 object-contain" />
+            </div>
             <div className="min-w-0">
-              <p className="font-heading font-bold text-sm text-foreground">
+              <p className="font-heading font-extrabold text-sm text-foreground">
                 EduScholar Student Mobile
               </p>
               <p className="text-[11px] text-muted truncate">
@@ -221,27 +222,36 @@ export const SettingsScreen: React.FC = () => {
           <div className="p-3 rounded-xl bg-background border border-border/70 text-[11px] text-muted space-y-1">
             <div className="flex items-center justify-between">
               <span>Package ID</span>
-              <span className="font-mono font-semibold text-foreground">
+              <span className="font-mono font-bold text-foreground">
                 ph.gov.qc.eduscholar.student
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span>Runtime</span>
-              <span className="font-semibold text-foreground inline-flex items-center gap-1">
+              <span className="font-bold text-foreground inline-flex items-center gap-1">
                 <Smartphone className="h-3 w-3 text-primary" />
                 {isNativeAndroid() ? 'Android Native (Capacitor)' : 'Mobile Preview'}
               </span>
             </div>
           </div>
 
-          <a
-            href="/citizens_charter.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full min-h-[44px] px-4 rounded-xl bg-background border border-border text-xs font-bold text-foreground inline-flex items-center justify-center gap-2"
-          >
-            <FileText className="h-4 w-4 text-primary" /> View Official Citizen&apos;s Charter
-          </a>
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href="/citizens_charter.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[42px] px-3 rounded-xl bg-background border border-border text-xs font-bold text-foreground inline-flex items-center justify-center gap-1.5"
+            >
+              <FileText className="h-3.5 w-3.5 text-primary" /> Citizen&apos;s Charter
+            </a>
+            <button
+              type="button"
+              onClick={() => navigate('/welcome')}
+              className="min-h-[42px] px-3 rounded-xl bg-background border border-border text-xs font-bold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" /> App Tour
+            </button>
+          </div>
         </MobileCard>
 
         {/* Sign Out */}

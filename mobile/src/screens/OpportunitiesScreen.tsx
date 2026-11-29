@@ -2,24 +2,32 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
+  X,
   GraduationCap,
   Briefcase,
   HandCoins,
-  ExternalLink,
+  Globe,
+  Clock,
   CheckCircle2,
-  Calendar,
-  FileCheck2,
-  X,
+  Sparkles,
+  ExternalLink,
+  ChevronRight,
+  ArrowRight,
+  ArrowLeft,
+  ShieldCheck,
+  FolderLock,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '../context/AuthContext';
 import {
   getScholarships,
   getOpportunities,
   getBursaries,
   getWorkStudyJobs,
   getPortalSettings,
-  createApplication,
   getMyApplications,
+  getMyDocuments,
+  createApplication,
 } from '../api/endpoints';
 import type {
   ScholarshipProgram,
@@ -27,7 +35,7 @@ import type {
   BursaryItem,
   WorkStudyJob,
 } from '../types';
-import { formatCurrency, formatShortDate } from '../utils/sixStage';
+import { formatCurrency, formatShortDate, daysUntil } from '../utils/sixStage';
 import {
   MobileCard,
   StatusPill,
@@ -39,13 +47,32 @@ import {
 
 type Segment = 'scholarships' | 'opportunities' | 'bursaries' | 'workstudy';
 
+function checkProgramMatch(prog: ScholarshipProgram, gpa?: number | null): { matched: boolean; reason: string } {
+  const elig = `${prog.eligibility || ''} ${(prog.qualifications || []).join(' ')}`.toLowerCase();
+  if (gpa == null) return { matched: false, reason: 'Add GWA in Profile for auto-match' };
+  const gwaLimitMatch = elig.match(/(\d\.\d{1,2})/);
+  if (gwaLimitMatch) {
+    const req = parseFloat(gwaLimitMatch[1]);
+    if (req <= 3.0 && gpa <= req) {
+      return { matched: true, reason: `Matches your ${gpa.toFixed(2)} GWA` };
+    }
+    if (req <= 3.0 && gpa > req) {
+      return { matched: false, reason: `Requires GWA ≤ ${req.toFixed(2)}` };
+    }
+  }
+  return { matched: true, reason: 'Open to QC scholars' };
+}
+
 export const OpportunitiesScreen: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [segment, setSegment] = useState<Segment>('scholarships');
   const [search, setSearch] = useState('');
+  const [onlyMatched, setOnlyMatched] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isPortalOpen, setIsPortalOpen] = useState(true);
   const [hasActiveApp, setHasActiveApp] = useState(false);
+  const [vaultCount, setVaultCount] = useState(0);
 
   const [scholarships, setScholarships] = useState<ScholarshipProgram[]>([]);
   const [opportunities, setOpportunities] = useState<ExternalOpportunity[]>([]);
@@ -55,6 +82,17 @@ export const OpportunitiesScreen: React.FC = () => {
   const [selectedProgram, setSelectedProgram] = useState<ScholarshipProgram | null>(null);
   const [selectedOpp, setSelectedOpp] = useState<ExternalOpportunity | null>(null);
   const [selectedBursary, setSelectedBursary] = useState<BursaryItem | null>(null);
+
+  // Guided 2-Step Mobile Application Wizard
+  const [applyWizardProg, setApplyWizardProg] = useState<ScholarshipProgram | null>(null);
+  const [wizardStep, setWizardStep] = useState<1 | 2>(1);
+  const [school, setSchool] = useState(user?.department || '');
+  const [course, setCourse] = useState(user?.major || '');
+  const [studentId, setStudentId] = useState(user?.student_id || user?.studentId || '');
+  const [gpa, setGpa] = useState(user?.gpa != null ? String(user.gpa) : '');
+  const [mobile, setMobile] = useState(user?.phone || '');
+  const [barangay, setBarangay] = useState(user?.barangay || '');
+  const [district, setDistrict] = useState(user?.district || 'District 1');
   const [applying, setApplying] = useState(false);
 
   useEffect(() => {
@@ -62,13 +100,14 @@ export const OpportunitiesScreen: React.FC = () => {
     const load = async () => {
       setLoading(true);
       try {
-        const [sRes, oRes, bRes, wRes, pRes, aRes] = await Promise.allSettled([
+        const [sRes, oRes, bRes, wRes, pRes, aRes, dRes] = await Promise.allSettled([
           getScholarships(),
           getOpportunities(),
           getBursaries(),
           getWorkStudyJobs(),
           getPortalSettings(),
           getMyApplications(),
+          getMyDocuments(),
         ]);
 
         if (!mounted) return;
@@ -96,6 +135,9 @@ export const OpportunitiesScreen: React.FC = () => {
           });
           setHasActiveApp(active);
         }
+        if (dRes.status === 'fulfilled' && Array.isArray(dRes.value.data)) {
+          setVaultCount(dRes.value.data.filter((d: any) => d.status !== 'rejected').length);
+        }
       } finally {
         if (mounted) setLoading(false);
       }
@@ -110,14 +152,17 @@ export const OpportunitiesScreen: React.FC = () => {
 
   const filteredScholarships = useMemo(
     () =>
-      scholarships.filter(
-        (s) =>
+      scholarships.filter((s) => {
+        const matchesSearch =
           !q ||
           s.title.toLowerCase().includes(q) ||
           (s.category || s.category_title || '').toLowerCase().includes(q) ||
-          (s.eligibility || '').toLowerCase().includes(q)
-      ),
-    [scholarships, q]
+          (s.eligibility || '').toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+        if (onlyMatched) return checkProgramMatch(s, user?.gpa).matched;
+        return true;
+      }),
+    [scholarships, q, onlyMatched, user?.gpa]
   );
 
   const filteredOpportunities = useMemo(
@@ -150,7 +195,7 @@ export const OpportunitiesScreen: React.FC = () => {
     [jobs, q]
   );
 
-  const handleApplyProgram = async (prog: ScholarshipProgram) => {
+  const startWizard = (prog: ScholarshipProgram) => {
     if (!isPortalOpen) {
       toast.error('Application intake is currently closed.');
       return;
@@ -159,17 +204,41 @@ export const OpportunitiesScreen: React.FC = () => {
       toast.warning('You already have an active scholarship application on file.');
       return;
     }
+    setSelectedProgram(null);
+    setApplyWizardProg(prog);
+    setWizardStep(1);
+  };
+
+  const handleSubmitWizard = async () => {
+    if (!applyWizardProg) return;
+    if (!school.trim() || !barangay.trim()) {
+      toast.error('Please fill in your school and Quezon City barangay.');
+      setWizardStep(1);
+      return;
+    }
     setApplying(true);
     try {
       await createApplication({
         type: 'Scholarship',
-        programId: prog.program_code || String(prog.id),
-        programName: prog.title,
-        title: prog.title,
-        amount: prog.amount || 0,
+        programId: applyWizardProg.program_code || String(applyWizardProg.id),
+        programName: applyWizardProg.title,
+        title: applyWizardProg.title,
+        amount: applyWizardProg.amount || 0,
+        district,
+        barangay: barangay.trim(),
+        formData: {
+          school: school.trim(),
+          course: course.trim(),
+          studentId: studentId.trim(),
+          gpa: gpa ? Number(gpa) : undefined,
+          mobileNumber: mobile.trim(),
+          barangay: barangay.trim(),
+          district,
+          city: 'Quezon City',
+        },
       });
-      toast.success(`Applied to ${prog.title}! Upload your requirements in Document Vault.`);
-      setSelectedProgram(null);
+      toast.success(`Applied to ${applyWizardProg.title}!`);
+      setApplyWizardProg(null);
       setHasActiveApp(true);
       navigate('/tracker');
     } catch (err: any) {
@@ -181,13 +250,20 @@ export const OpportunitiesScreen: React.FC = () => {
 
   return (
     <div className="px-4 py-4 space-y-4">
-      <div className="space-y-0.5">
-        <h1 className="font-heading font-extrabold text-xl text-foreground">
-          Opportunities &amp; Aid
-        </h1>
-        <p className="text-xs text-muted">
-          Official QCYDO scholarships, bursaries, and campus work-study tracks.
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
+            Programs &amp; Aid
+          </h1>
+          <p className="text-xs text-muted mt-0.5">
+            Official QCYDO scholarships, bursaries &amp; campus work-study
+          </p>
+        </div>
+        <StatusPill
+          label={isPortalOpen ? 'Intake Open' : 'Closed'}
+          tone={isPortalOpen ? 'success' : 'danger'}
+          dot
+        />
       </div>
 
       {/* Search Field */}
@@ -197,8 +273,8 @@ export const OpportunitiesScreen: React.FC = () => {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search programs, providers, or tracks..."
-          className="w-full h-11 pl-10 pr-9 rounded-2xl border border-border bg-surface text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25"
+          placeholder="Search scholarships, grants, or schools..."
+          className="w-full h-11.5 pl-10 pr-9 rounded-2xl border border-border bg-surface card-elevated text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
         />
         {search && (
           <button
@@ -212,7 +288,7 @@ export const OpportunitiesScreen: React.FC = () => {
         )}
       </div>
 
-      {/* Segmented Horizontal Chips */}
+      {/* Segmented Category Chips */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
         {(
           [
@@ -226,175 +302,210 @@ export const OpportunitiesScreen: React.FC = () => {
             key={tab.id}
             type="button"
             onClick={() => setSegment(tab.id)}
-            className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap min-h-[36px] transition-colors cursor-pointer ${
-              segment === tab.id
-                ? 'bg-primary text-white shadow-xs'
-                : 'bg-surface border border-border text-muted'
-            }`}
+            className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap min-h-[36px] transition-colors cursor-pointer ${segment === tab.id
+              ? 'bg-primary text-white shadow-xs'
+              : 'bg-surface border border-border text-muted'
+              }`}
           >
             {tab.label}
           </button>
         ))}
       </div>
 
+      {/* Smart Eligibility Matcher Toggle for QCYDO Scholarships */}
+      {segment === 'scholarships' && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-blue-50/75 dark:bg-blue-950/35 border border-blue-200/70 dark:border-blue-900/60">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="h-4 w-4 text-primary shrink-0" />
+            <p className="text-xs font-bold text-foreground truncate">
+              {user?.gpa != null
+                ? `Smart Match (GWA ${Number(user.gpa).toFixed(2)})`
+                : 'Smart Eligibility Match'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOnlyMatched((v) => !v)}
+            className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer shrink-0 ${onlyMatched
+              ? 'bg-primary text-white'
+              : 'bg-surface border border-border text-primary'
+              }`}
+          >
+            {onlyMatched ? 'Showing Matches' : 'Filter Matches'}
+          </button>
+        </div>
+      )}
+
       {loading ? (
-        <MobileLoading label="Loading available programs..." />
+        <MobileLoading label="Loading available programs..." cards={3} />
       ) : (
         <div className="space-y-3">
-          {/* QCYDO Scholarships */}
+          {/* QCYDO SCHOLARSHIPS */}
           {segment === 'scholarships' &&
             (filteredScholarships.length === 0 ? (
               <MobileEmpty
-                icon={<GraduationCap className="h-6 w-6" />}
-                title="No programs matched"
-                description="Try clearing your search or check back when the next intake opens."
+                icon={<GraduationCap className="h-7 w-7" />}
+                title="No Matching Programs"
+                description="Try clearing your search or turning off the Smart Match filter."
               />
             ) : (
-              filteredScholarships.map((prog) => (
-                <MobileCard
-                  key={prog.id}
-                  onClick={() => setSelectedProgram(prog)}
-                  className="p-4 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                      {prog.category || prog.category_title || 'QCSP Track'}
-                    </span>
-                    <StatusPill
-                      label={prog.status || 'Open'}
-                      tone={
-                        String(prog.status).toLowerCase() === 'closed'
-                          ? 'danger'
-                          : String(prog.status).toLowerCase().includes('closing')
-                          ? 'warning'
-                          : 'success'
-                      }
-                    />
-                  </div>
-                  <h3 className="font-heading font-bold text-sm text-foreground leading-snug">
-                    {prog.title}
-                  </h3>
-                  <p className="text-xs text-muted line-clamp-2 leading-relaxed">
-                    {prog.summary || prog.description || prog.eligibility}
-                  </p>
-                  <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs">
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {prog.amount ? formatCurrency(prog.amount) : prog.tuition_grant || 'Full / Partial Grant'}
-                    </span>
-                    <span className="text-[11px] text-muted inline-flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      {prog.deadline ? formatShortDate(prog.deadline) : 'Open Cycle'}
-                    </span>
-                  </div>
-                </MobileCard>
-              ))
+              filteredScholarships.map((prog) => {
+                const match = checkProgramMatch(prog, user?.gpa);
+                const deadline = daysUntil(prog.deadline);
+                return (
+                  <MobileCard
+                    key={prog.id}
+                    onClick={() => setSelectedProgram(prog)}
+                    className="p-4 space-y-3 relative overflow-hidden"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                            {prog.category_title || prog.category || 'QCYDO Track'}
+                          </span>
+                          {match.matched && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">
+                              <Sparkles className="h-2.5 w-2.5" /> Best Match
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-heading font-extrabold text-[15px] text-foreground leading-snug">
+                          {prog.title}
+                        </h3>
+                      </div>
+                      {deadline && (
+                        <StatusPill
+                          label={deadline.label}
+                          tone={deadline.urgent ? 'danger' : 'info'}
+                        />
+                      )}
+                    </div>
+
+                    {prog.summary && (
+                      <p className="text-xs text-muted line-clamp-2 leading-relaxed">
+                        {prog.summary}
+                      </p>
+                    )}
+
+                    <div className="pt-2 border-t border-border/70 flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase text-muted">Grant Up To</p>
+                        <p className="font-heading font-extrabold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">
+                          {prog.amount ? formatCurrency(prog.amount) : prog.tuition_grant || 'Full Grant'}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-primary">
+                        View &amp; Apply <ChevronRight className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </MobileCard>
+                );
+              })
             ))}
 
-          {/* External Opportunities */}
+          {/* EXTERNAL OPPORTUNITIES */}
           {segment === 'opportunities' &&
             (filteredOpportunities.length === 0 ? (
               <MobileEmpty
-                icon={<ExternalLink className="h-6 w-6" />}
-                title="No external opportunities"
-                description="Partner scholarships and grants will appear here once published."
+                icon={<Globe className="h-7 w-7" />}
+                title="No External Grants Listed"
+                description="Partner foundation and national scholarship listings will appear here."
               />
             ) : (
               filteredOpportunities.map((opp) => (
                 <MobileCard
                   key={opp.id}
                   onClick={() => setSelectedOpp(opp)}
-                  className="p-4 space-y-2"
+                  className="p-4 space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
-                      {opp.provider_name}
-                    </span>
-                    <StatusPill label={opp.category} tone="info" />
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                        {opp.provider_name}
+                      </p>
+                      <h3 className="font-heading font-extrabold text-[15px] text-foreground leading-snug mt-0.5">
+                        {opp.title}
+                      </h3>
+                    </div>
+                    <StatusPill label={opp.category || 'Grant'} tone="info" />
                   </div>
-                  <h3 className="font-heading font-bold text-sm text-foreground leading-snug">
-                    {opp.title}
-                  </h3>
-                  {opp.description && (
-                    <p className="text-xs text-muted line-clamp-2">{opp.description}</p>
-                  )}
-                  <div className="pt-1 flex items-center justify-between text-[11px] text-muted">
-                    <span>{opp.eligibility_badge || opp.provider_type}</span>
-                    {opp.deadline && <span>Due {formatShortDate(opp.deadline)}</span>}
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <span className="font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      {opp.amount ? formatCurrency(opp.amount) : opp.funding_type || 'Scholarship'}
+                    </span>
+                    <span className="text-muted inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5" /> {formatShortDate(opp.deadline)}
+                    </span>
                   </div>
                 </MobileCard>
               ))
             ))}
 
-          {/* Bursaries */}
+          {/* BURSARIES */}
           {segment === 'bursaries' &&
             (filteredBursaries.length === 0 ? (
               <MobileEmpty
-                icon={<HandCoins className="h-6 w-6" />}
-                title="No bursaries available"
-                description="Need-based assistance and hardship relief programs appear here."
+                icon={<HandCoins className="h-7 w-7" />}
+                title="No Active Bursaries"
+                description="Emergency financial relief and special aid grants will be listed here."
               />
             ) : (
               filteredBursaries.map((b) => (
                 <MobileCard
                   key={b.id}
                   onClick={() => setSelectedBursary(b)}
-                  className="p-4 space-y-2"
+                  className="p-4 space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                      {b.type || 'Bursary'}
-                    </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-300">
+                        {b.type || 'Emergency Aid'}
+                      </p>
+                      <h3 className="font-heading font-extrabold text-[15px] text-foreground leading-snug mt-0.5">
+                        {b.title}
+                      </h3>
+                    </div>
                     <StatusPill label={b.status || 'Open'} tone="success" />
                   </div>
-                  <h3 className="font-heading font-bold text-sm text-foreground">{b.title}</h3>
-                  {b.description && (
-                    <p className="text-xs text-muted line-clamp-2">{b.description}</p>
-                  )}
-                  <div className="pt-1 flex items-center justify-between text-xs">
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <span className="font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       {formatCurrency(b.amount)}
                     </span>
-                    {b.deadline && (
-                      <span className="text-[11px] text-muted">
-                        Due {formatShortDate(b.deadline)}
-                      </span>
-                    )}
+                    <span className="text-muted">Due {formatShortDate(b.deadline)}</span>
                   </div>
                 </MobileCard>
               ))
             ))}
 
-          {/* Work-Study Jobs */}
+          {/* WORK STUDY */}
           {segment === 'workstudy' &&
             (filteredJobs.length === 0 ? (
               <MobileEmpty
-                icon={<Briefcase className="h-6 w-6" />}
-                title="No work-study postings"
-                description="Campus assistant roles will appear here when open."
+                icon={<Briefcase className="h-7 w-7" />}
+                title="No Open Work-Study Roles"
+                description="On-campus and Quezon City LGU student assistant positions will appear here."
               />
             ) : (
               filteredJobs.map((job) => (
-                <MobileCard key={job.id} className="p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
-                      {job.department}
-                    </span>
+                <MobileCard key={job.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                        {job.department}
+                      </p>
+                      <h3 className="font-heading font-extrabold text-[15px] text-foreground mt-0.5">
+                        {job.title}
+                      </h3>
+                    </div>
                     <StatusPill
-                      label={job.status || 'Open'}
-                      tone={job.status === 'Open' ? 'success' : 'neutral'}
+                      label={`${formatCurrency(job.hourly_rate)}/hr`}
+                      tone="success"
                     />
                   </div>
-                  <h3 className="font-heading font-bold text-sm text-foreground">{job.title}</h3>
-                  {job.description && (
-                    <p className="text-xs text-muted line-clamp-2">{job.description}</p>
-                  )}
-                  <div className="pt-1.5 border-t border-border/60 flex items-center justify-between text-xs">
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(job.hourly_rate)}/hr
-                    </span>
-                    <span className="text-[11px] text-muted">
-                      Max {job.max_hours_per_week || 20} hrs/wk
-                    </span>
+                  <div className="flex items-center justify-between text-xs text-muted">
+                    <span>{job.location || 'Quezon City Hall / Partner Campus'}</span>
+                    <span>{job.max_hours_per_week || 15} hrs/wk</span>
                   </div>
                 </MobileCard>
               ))
@@ -402,155 +513,328 @@ export const OpportunitiesScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Program Detail Bottom Sheet */}
+      {/* Program Details Bottom Sheet */}
       <BottomSheet
         open={Boolean(selectedProgram)}
         onClose={() => setSelectedProgram(null)}
-        title={selectedProgram?.title || ''}
-        subtitle={selectedProgram?.category || selectedProgram?.category_title}
+        title={selectedProgram?.title || 'Program Details'}
+        subtitle={selectedProgram?.category_title || selectedProgram?.level}
       >
         {selectedProgram && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="p-3 rounded-2xl bg-background border border-border">
-                <span className="text-[10px] uppercase font-bold text-muted block">Grant Value</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm block mt-0.5">
-                  {selectedProgram.amount
-                    ? formatCurrency(selectedProgram.amount)
-                    : selectedProgram.tuition_grant || 'See guidelines'}
-                </span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="p-3 rounded-2xl bg-background border border-border/70">
+                <p className="text-[10px] font-bold uppercase text-muted">Grant Amount</p>
+                <p className="font-heading font-extrabold text-base text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">
+                  {formatCurrency(selectedProgram.amount)}
+                </p>
               </div>
-              <div className="p-3 rounded-2xl bg-background border border-border">
-                <span className="text-[10px] uppercase font-bold text-muted block">Deadline</span>
-                <span className="font-bold text-foreground text-sm block mt-0.5">
-                  {selectedProgram.deadline ? formatShortDate(selectedProgram.deadline) : 'Open Cycle'}
-                </span>
+              <div className="p-3 rounded-2xl bg-background border border-border/70">
+                <p className="text-[10px] font-bold uppercase text-muted">Deadline</p>
+                <p className="font-heading font-extrabold text-sm text-foreground mt-0.5">
+                  {formatShortDate(selectedProgram.deadline)}
+                </p>
               </div>
             </div>
 
-            {(selectedProgram.summary || selectedProgram.description) && (
-              <p className="text-xs text-muted leading-relaxed">
-                {selectedProgram.summary || selectedProgram.description}
-              </p>
+            {selectedProgram.eligibility && (
+              <div className="space-y-1">
+                <p className="text-xs font-extrabold text-foreground">Eligibility</p>
+                <p className="text-xs text-muted leading-relaxed">{selectedProgram.eligibility}</p>
+              </div>
             )}
 
-            <div className="space-y-2">
-              <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-primary" /> Eligibility Criteria
-              </p>
-              {Array.isArray(selectedProgram.qualifications) &&
-              selectedProgram.qualifications.length > 0 ? (
-                <ul className="space-y-1.5 text-xs text-muted list-disc pl-4">
-                  {selectedProgram.qualifications.map((qItem, i) => (
-                    <li key={i}>{qItem}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-muted">
-                  {selectedProgram.eligibility || 'Quezon City resident currently enrolled in an accredited school.'}
-                </p>
-              )}
-            </div>
-
-            {Array.isArray(selectedProgram.required_documents) &&
-              selectedProgram.required_documents.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <FileCheck2 className="h-4 w-4 text-primary" /> Required Documents
-                  </p>
-                  <ul className="space-y-1.5 text-xs text-muted list-disc pl-4">
-                    {selectedProgram.required_documents.map((doc, idx) => (
-                      <li key={idx}>
-                        {typeof doc === 'string' ? doc : doc.label || doc.name || 'Supporting Document'}
-                      </li>
+            {Array.isArray(selectedProgram.qualifications) &&
+              selectedProgram.qualifications.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-extrabold text-foreground">Qualifications</p>
+                  <div className="space-y-1.5">
+                    {selectedProgram.qualifications.map((item) => (
+                      <div key={item} className="flex items-start gap-2 text-xs text-muted">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{item}</span>
+                      </div>
                     ))}
-                  </ul>
+                  </div>
                 </div>
               )}
 
-            <div className="pt-2 space-y-2">
-              <MobileButton
-                size="lg"
-                className="w-full"
-                loading={applying}
-                disabled={
-                  !isPortalOpen ||
-                  hasActiveApp ||
-                  String(selectedProgram.status).toLowerCase() === 'closed'
-                }
-                onClick={() => handleApplyProgram(selectedProgram)}
-              >
-                {hasActiveApp
-                  ? 'Active Application on File'
-                  : !isPortalOpen
-                  ? 'Portal Intake Closed'
-                  : 'Submit Application'}
-              </MobileButton>
-            </div>
+            {Array.isArray(selectedProgram.required_documents) &&
+              selectedProgram.required_documents.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-extrabold text-foreground">Required Documents</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedProgram.required_documents.map((doc, i) => {
+                      const label =
+                        typeof doc === 'string' ? doc : doc.label || doc.name || 'Document';
+                      return (
+                        <span
+                          key={i}
+                          className="px-2.5 py-1 rounded-xl bg-background border border-border text-[11px] font-semibold text-foreground"
+                        >
+                          {label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+            <MobileButton
+              size="lg"
+              className="w-full"
+              disabled={!isPortalOpen || hasActiveApp}
+              onClick={() => startWizard(selectedProgram)}
+            >
+              {hasActiveApp
+                ? 'Active Application Already On File'
+                : !isPortalOpen
+                  ? 'Application Portal Closed'
+                  : 'Start Guided Application'}
+              {!hasActiveApp && isPortalOpen && <ArrowRight className="h-4 w-4" />}
+            </MobileButton>
           </div>
         )}
       </BottomSheet>
 
-      {/* External Opportunity Detail Sheet */}
+      {/* Guided 2-Step Mobile Application Wizard Sheet */}
+      <BottomSheet
+        open={Boolean(applyWizardProg)}
+        onClose={() => setApplyWizardProg(null)}
+        title={applyWizardProg?.title || 'Apply for Scholarship'}
+        subtitle={`Step ${wizardStep} of 2 • ${wizardStep === 1 ? 'Confirm Student & Residency Details' : 'Readiness Check & Submit'
+          }`}
+      >
+        {applyWizardProg && (
+          <div className="space-y-4">
+            {/* Step Progress Bar */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="h-1.5 rounded-full bg-primary" />
+              <div
+                className={`h-1.5 rounded-full ${wizardStep === 2 ? 'bg-primary' : 'bg-surface-2'}`}
+              />
+            </div>
+
+            {wizardStep === 1 ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-bold text-foreground block mb-1">
+                    School / University *
+                  </label>
+                  <input
+                    type="text"
+                    value={school}
+                    onChange={(e) => setSchool(e.target.value)}
+                    placeholder="e.g., Quezon City University"
+                    className="w-full h-11 px-3.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Course / Track
+                    </label>
+                    <input
+                      type="text"
+                      value={course}
+                      onChange={(e) => setCourse(e.target.value)}
+                      placeholder="BSIT / STEM"
+                      className="w-full h-11 px-3 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Latest GWA
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={gpa}
+                      onChange={(e) => setGpa(e.target.value)}
+                      placeholder="1.75"
+                      className="w-full h-11 px-3 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Student ID No.
+                    </label>
+                    <input
+                      type="text"
+                      value={studentId}
+                      onChange={(e) => setStudentId(e.target.value)}
+                      placeholder="2026-00001"
+                      className="w-full h-11 px-3 rounded-xl bg-background border border-border text-sm font-mono focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Mobile Number
+                    </label>
+                    <input
+                      type="tel"
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value)}
+                      placeholder="+63 9XX..."
+                      className="w-full h-11 px-3 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      QC Barangay *
+                    </label>
+                    <input
+                      type="text"
+                      value={barangay}
+                      onChange={(e) => setBarangay(e.target.value)}
+                      placeholder="e.g., Commonwealth"
+                      className="w-full h-11 px-3 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-foreground block mb-1">District</label>
+                    <select
+                      value={district}
+                      onChange={(e) => setDistrict(e.target.value)}
+                      className="w-full h-11 px-3 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:border-primary"
+                    >
+                      {['District 1', 'District 2', 'District 3', 'District 4', 'District 5', 'District 6'].map(
+                        (d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                <MobileButton
+                  size="lg"
+                  className="w-full mt-1"
+                  onClick={() => {
+                    if (!school.trim() || !barangay.trim()) {
+                      toast.error('Please enter your School and QC Barangay.');
+                      return;
+                    }
+                    setWizardStep(2);
+                  }}
+                >
+                  Review &amp; Continue <ArrowRight className="h-4 w-4" />
+                </MobileButton>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-2xl bg-background border border-border space-y-2 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted">Applicant</span>
+                    <span className="font-bold text-foreground truncate">{user?.name}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted">School</span>
+                    <span className="font-bold text-foreground truncate">{school}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted">Residency</span>
+                    <span className="font-bold text-foreground truncate">
+                      Brgy. {barangay}, {district}
+                    </span>
+                  </div>
+                  {gpa && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted">GWA</span>
+                      <span className="font-bold text-foreground tabular-nums">{gpa}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-900/60 flex items-start gap-2.5 text-xs">
+                  <FolderLock className="h-4.5 w-4.5 text-primary shrink-0 mt-0.5" />
+                  <p className="text-muted leading-relaxed">
+                    <span className="font-extrabold text-foreground">
+                      {vaultCount} file{vaultCount === 1 ? '' : 's'} in your Document Vault.
+                    </span>{' '}
+                    You can submit now and upload or snap remaining requirements in Document Vault
+                    right after.
+                  </p>
+                </div>
+
+                <div className="flex items-start gap-2 text-[11px] text-muted">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>
+                    I certify that all information provided is true and accurate for Quezon City
+                    Youth Development Office evaluation.
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <MobileButton variant="outline" onClick={() => setWizardStep(1)}>
+                    <ArrowLeft className="h-4 w-4" /> Edit Info
+                  </MobileButton>
+                  <MobileButton loading={applying} onClick={handleSubmitWizard}>
+                    Submit Now
+                  </MobileButton>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </BottomSheet>
+
+      {/* External Opportunity Sheet */}
       <BottomSheet
         open={Boolean(selectedOpp)}
         onClose={() => setSelectedOpp(null)}
-        title={selectedOpp?.title || ''}
+        title={selectedOpp?.title || 'Opportunity'}
         subtitle={selectedOpp?.provider_name}
       >
         {selectedOpp && (
           <div className="space-y-4">
             <p className="text-xs text-muted leading-relaxed">
-              {selectedOpp.description || 'External partner scholarship opportunity.'}
+              {selectedOpp.description || 'External partner scholarship open to qualified Quezon City students.'}
             </p>
             {selectedOpp.external_url && (
               <a
                 href={selectedOpp.external_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block"
+                className="w-full min-h-[48px] px-4 rounded-2xl bg-primary text-white font-bold text-sm inline-flex items-center justify-center gap-2"
               >
-                <MobileButton size="lg" className="w-full">
-                  <span>Open Partner Portal</span>
-                  <ExternalLink className="h-4 w-4" />
-                </MobileButton>
+                Open Provider Portal <ExternalLink className="h-4 w-4" />
               </a>
             )}
           </div>
         )}
       </BottomSheet>
 
-      {/* Bursary Detail Sheet */}
+      {/* Bursary Sheet */}
       <BottomSheet
         open={Boolean(selectedBursary)}
         onClose={() => setSelectedBursary(null)}
-        title={selectedBursary?.title || ''}
+        title={selectedBursary?.title || 'Bursary'}
         subtitle={selectedBursary?.type}
       >
         {selectedBursary && (
-          <div className="space-y-4 text-xs">
-            <p className="font-bold text-base text-emerald-600 dark:text-emerald-400">
+          <div className="space-y-3 text-xs text-muted leading-relaxed">
+            <p className="font-heading font-extrabold text-lg text-emerald-600 dark:text-emerald-400">
               {formatCurrency(selectedBursary.amount)}
             </p>
-            {selectedBursary.description && (
-              <p className="text-muted leading-relaxed">{selectedBursary.description}</p>
-            )}
-            {selectedBursary.eligibility && (
-              <div className="p-3 rounded-xl bg-background border border-border">
-                <p className="font-bold text-foreground mb-1">Eligibility</p>
-                <p className="text-muted">{selectedBursary.eligibility}</p>
-              </div>
-            )}
+            <p>{selectedBursary.description || selectedBursary.eligibility}</p>
             <MobileButton
-              size="md"
-              variant="secondary"
               className="w-full"
               onClick={() => {
                 setSelectedBursary(null);
-                navigate('/vault');
+                navigate('/messages');
               }}
             >
-              Prepare Requirements in Vault
+              Inquire via QCYDO Help Desk
             </MobileButton>
           </div>
         )}
