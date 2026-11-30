@@ -28,6 +28,7 @@ import {
   StatusPill,
   BottomSheet,
   MobileButton,
+  CollapsingTitle,
 } from '../components/MobilePrimitives';
 import { StaggerList, StaggerItem } from '../components/MotionPrimitives';
 
@@ -199,6 +200,11 @@ export const MoreScreen: React.FC = () => {
 
   return (
     <div className="px-4 py-4 space-y-4">
+      <CollapsingTitle
+        title="More"
+        subtitle="Account, scholarship tools & support"
+      />
+
       {/* Clean Reference-Inspired Circular Avatar Profile Card */}
       <MobileCard
         onClick={() => navigate('/profile')}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -7,27 +7,75 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { RealtimeProvider } from './context/RealtimeContext';
 import { MobileShell } from './components/MobileShell';
 import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
+import { MobileLoading } from './components/MobilePrimitives';
 
-import { WelcomeScreen, ONBOARDING_KEY } from './screens/WelcomeScreen';
+// Eagerly loaded core startup screens for instant first paint
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
-import { QrLoginScreen } from './screens/QrLoginScreen';
-import { RegisterScreen } from './screens/RegisterScreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { OpportunitiesScreen } from './screens/OpportunitiesScreen';
-import { ApplicationsScreen } from './screens/ApplicationsScreen';
-import { TrackerScreen } from './screens/TrackerScreen';
-import { VaultScreen } from './screens/VaultScreen';
-import { ScholarIdScreen } from './screens/ScholarIdScreen';
-import { NotificationsScreen } from './screens/NotificationsScreen';
-import { MessagesSupportScreen } from './screens/MessagesSupportScreen';
-import { ProfileScreen } from './screens/ProfileScreen';
-import { SettingsScreen } from './screens/SettingsScreen';
-import { ScheduleScreen } from './screens/ScheduleScreen';
-import { MoreScreen } from './screens/MoreScreen';
-import { AnnouncementsScreen } from './screens/AnnouncementsScreen';
-import { AccessibilityScreen } from './screens/AccessibilityScreen';
-import { RenewalScreen } from './screens/RenewalScreen';
-import { ScholarshipHistoryScreen } from './screens/ScholarshipHistoryScreen';
+
+// Code-split secondary & sub-screens into lightweight on-demand chunks
+const WelcomeScreen = lazy(() =>
+  import('./screens/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen }))
+);
+const QrLoginScreen = lazy(() =>
+  import('./screens/QrLoginScreen').then((m) => ({ default: m.QrLoginScreen }))
+);
+const RegisterScreen = lazy(() =>
+  import('./screens/RegisterScreen').then((m) => ({ default: m.RegisterScreen }))
+);
+const OpportunitiesScreen = lazy(() =>
+  import('./screens/OpportunitiesScreen').then((m) => ({ default: m.OpportunitiesScreen }))
+);
+const ApplicationsScreen = lazy(() =>
+  import('./screens/ApplicationsScreen').then((m) => ({ default: m.ApplicationsScreen }))
+);
+const TrackerScreen = lazy(() =>
+  import('./screens/TrackerScreen').then((m) => ({ default: m.TrackerScreen }))
+);
+const VaultScreen = lazy(() =>
+  import('./screens/VaultScreen').then((m) => ({ default: m.VaultScreen }))
+);
+const ScholarIdScreen = lazy(() =>
+  import('./screens/ScholarIdScreen').then((m) => ({ default: m.ScholarIdScreen }))
+);
+const NotificationsScreen = lazy(() =>
+  import('./screens/NotificationsScreen').then((m) => ({ default: m.NotificationsScreen }))
+);
+const MessagesSupportScreen = lazy(() =>
+  import('./screens/MessagesSupportScreen').then((m) => ({ default: m.MessagesSupportScreen }))
+);
+const ProfileScreen = lazy(() =>
+  import('./screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+);
+const SettingsScreen = lazy(() =>
+  import('./screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen }))
+);
+const ScheduleScreen = lazy(() =>
+  import('./screens/ScheduleScreen').then((m) => ({ default: m.ScheduleScreen }))
+);
+const MoreScreen = lazy(() =>
+  import('./screens/MoreScreen').then((m) => ({ default: m.MoreScreen }))
+);
+const AnnouncementsScreen = lazy(() =>
+  import('./screens/AnnouncementsScreen').then((m) => ({ default: m.AnnouncementsScreen }))
+);
+const AccessibilityScreen = lazy(() =>
+  import('./screens/AccessibilityScreen').then((m) => ({ default: m.AccessibilityScreen }))
+);
+const RenewalScreen = lazy(() =>
+  import('./screens/RenewalScreen').then((m) => ({ default: m.RenewalScreen }))
+);
+const ScholarshipHistoryScreen = lazy(() =>
+  import('./screens/ScholarshipHistoryScreen').then((m) => ({ default: m.ScholarshipHistoryScreen }))
+);
+
+const ONBOARDING_KEY = 'eduscholar_mobile_onboarded';
+
+const RouteSkeletonFallback: React.FC = () => (
+  <div className="px-4 py-4 flex-1">
+    <MobileLoading label="Loading screen..." cards={3} />
+  </div>
+);
 
 const BootSplash: React.FC = () => (
   <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
@@ -93,53 +141,55 @@ export const App: React.FC = () => (
                 className: 'text-xs font-semibold rounded-2xl',
               }}
             />
-            <Routes>
-              <Route path="/welcome" element={<WelcomeScreen />} />
-              <Route
-                path="/login"
-                element={
-                  <PublicOnlyRoute>
-                    <LoginScreen />
-                  </PublicOnlyRoute>
-                }
-              />
-              <Route path="/qr-login" element={<QrLoginScreen />} />
-              <Route
-                path="/register"
-                element={
-                  <PublicOnlyRoute>
-                    <RegisterScreen />
-                  </PublicOnlyRoute>
-                }
-              />
+            <Suspense fallback={<RouteSkeletonFallback />}>
+              <Routes>
+                <Route path="/welcome" element={<WelcomeScreen />} />
+                <Route
+                  path="/login"
+                  element={
+                    <PublicOnlyRoute>
+                      <LoginScreen />
+                    </PublicOnlyRoute>
+                  }
+                />
+                <Route path="/qr-login" element={<QrLoginScreen />} />
+                <Route
+                  path="/register"
+                  element={
+                    <PublicOnlyRoute>
+                      <RegisterScreen />
+                    </PublicOnlyRoute>
+                  }
+                />
 
-              <Route
-                element={
-                  <ProtectedMobileRoute>
-                    <MobileShell />
-                  </ProtectedMobileRoute>
-                }
-              >
-                <Route path="/home" element={<HomeScreen />} />
-                <Route path="/opportunities" element={<OpportunitiesScreen />} />
-                <Route path="/applications" element={<ApplicationsScreen />} />
-                <Route path="/tracker" element={<TrackerScreen />} />
-                <Route path="/vault" element={<VaultScreen />} />
-                <Route path="/scholar-id" element={<ScholarIdScreen />} />
-                <Route path="/notifications" element={<NotificationsScreen />} />
-                <Route path="/messages" element={<MessagesSupportScreen />} />
-                <Route path="/profile" element={<ProfileScreen />} />
-                <Route path="/settings" element={<SettingsScreen />} />
-                <Route path="/schedule" element={<ScheduleScreen />} />
-                <Route path="/more" element={<MoreScreen />} />
-                <Route path="/announcements" element={<AnnouncementsScreen />} />
-                <Route path="/accessibility" element={<AccessibilityScreen />} />
-                <Route path="/renewal" element={<RenewalScreen />} />
-                <Route path="/history" element={<ScholarshipHistoryScreen />} />
-              </Route>
+                <Route
+                  element={
+                    <ProtectedMobileRoute>
+                      <MobileShell />
+                    </ProtectedMobileRoute>
+                  }
+                >
+                  <Route path="/home" element={<HomeScreen />} />
+                  <Route path="/opportunities" element={<OpportunitiesScreen />} />
+                  <Route path="/applications" element={<ApplicationsScreen />} />
+                  <Route path="/tracker" element={<TrackerScreen />} />
+                  <Route path="/vault" element={<VaultScreen />} />
+                  <Route path="/scholar-id" element={<ScholarIdScreen />} />
+                  <Route path="/notifications" element={<NotificationsScreen />} />
+                  <Route path="/messages" element={<MessagesSupportScreen />} />
+                  <Route path="/profile" element={<ProfileScreen />} />
+                  <Route path="/settings" element={<SettingsScreen />} />
+                  <Route path="/schedule" element={<ScheduleScreen />} />
+                  <Route path="/more" element={<MoreScreen />} />
+                  <Route path="/announcements" element={<AnnouncementsScreen />} />
+                  <Route path="/accessibility" element={<AccessibilityScreen />} />
+                  <Route path="/renewal" element={<RenewalScreen />} />
+                  <Route path="/history" element={<ScholarshipHistoryScreen />} />
+                </Route>
 
-              <Route path="*" element={<Navigate to="/home" replace />} />
-            </Routes>
+                <Route path="*" element={<Navigate to="/home" replace />} />
+              </Routes>
+            </Suspense>
           </DesktopShowcaseFrame>
         </BrowserRouter>
       </RealtimeProvider>

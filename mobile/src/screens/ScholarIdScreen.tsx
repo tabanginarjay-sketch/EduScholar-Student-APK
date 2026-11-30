@@ -21,7 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { getMyScholarRecord } from '../api/endpoints';
 import type { ScholarRegistryRecord } from '../types';
 import { formatCurrency, getInitials } from '../utils/sixStage';
-import { tapHaptic } from '../utils/serverConfig';
+import { tapHaptic, hapticSuccess } from '../utils/serverConfig';
 import {
   MobileCard,
   MobileButton,
@@ -103,11 +103,12 @@ export const ScholarIdScreen: React.FC = () => {
   });
 
   const handleCopyId = async () => {
-    tapHaptic();
     try {
       await navigator.clipboard.writeText(studentId);
+      hapticSuccess();
       toast.success(`Scholar ID (${studentId}) copied.`);
     } catch {
+      tapHaptic();
       toast.info(`Scholar ID: ${studentId}`);
     }
   };

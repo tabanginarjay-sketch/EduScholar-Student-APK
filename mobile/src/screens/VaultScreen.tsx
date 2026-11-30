@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import {
   UploadCloud,
   FileText,
@@ -31,11 +31,14 @@ import type { VaultDocument, ScholarshipProgram } from '../types';
 import { formatShortDate } from '../utils/sixStage';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
-import { tapHaptic } from '../utils/serverConfig';
 import {
-  DocumentScannerModal,
-  type ScannedDocumentResult,
-} from '../components/DocumentScannerModal';
+  tapHaptic,
+  hapticSuccess,
+  hapticWarning,
+  hapticError,
+  hapticSelection,
+} from '../utils/serverConfig';
+import type { ScannedDocumentResult } from '../components/DocumentScannerModal';
 import {
   MobileCard,
   StatusPill,
@@ -44,7 +47,12 @@ import {
   MobileLoading,
   MobileEmpty,
   MobileError,
+  CollapsingTitle,
 } from '../components/MobilePrimitives';
+
+const DocumentScannerModal = lazy(() =>
+  import('../components/DocumentScannerModal').then((m) => ({ default: m.DocumentScannerModal }))
+);
 import {
   PullToRefresh,
   StaggerList,
@@ -104,15 +112,15 @@ const DEFAULT_CHECKLIST: ChecklistSpec[] = [
 function buildChecklistForProgram(program: ScholarshipProgram | null): ChecklistSpec[] {
   const reqDocs: Array<{ title: string; description?: string }> = Array.isArray(program?.required_documents)
     ? program.required_documents
-        .map((item) => {
-          if (typeof item === 'string') {
-            return { title: item.trim() };
-          }
-          const title = (item?.label || item?.name || '').trim();
-          const description = typeof item?.description === 'string' ? item.description.trim() : undefined;
-          return { title, description };
-        })
-        .filter((x) => x.title.length > 0)
+      .map((item) => {
+        if (typeof item === 'string') {
+          return { title: item.trim() };
+        }
+        const title = (item?.label || item?.name || '').trim();
+        const description = typeof item?.description === 'string' ? item.description.trim() : undefined;
+        return { title, description };
+      })
+      .filter((x) => x.title.length > 0)
     : [];
 
   if (reqDocs.length === 0) return DEFAULT_CHECKLIST;
@@ -138,10 +146,10 @@ function buildChecklistForProgram(program: ScholarshipProgram | null): Checklist
     const inferredCat = /endorsement|recommend|dean|coach/i.test(t)
       ? 'Endorsement / Recommendation Letter'
       : /cor|registration|enroll/i.test(t)
-      ? 'Certificate of Registration (COR)'
-      : /grade|tor|transcript|cog/i.test(t)
-      ? 'Certificate of Grades (COG) / Transcript'
-      : 'Supporting Document';
+        ? 'Certificate of Registration (COR)'
+        : /grade|tor|transcript|cog/i.test(t)
+          ? 'Certificate of Grades (COG) / Transcript'
+          : 'Supporting Document';
 
     return {
       id: `prog-req-${idx}`,
@@ -214,27 +222,27 @@ export const VaultScreen: React.FC = () => {
       const vaultList: VaultDocument[] =
         docsRes.status === 'fulfilled' && Array.isArray(docsRes.value.data)
           ? docsRes.value.data.map((d: any) => ({
-              id: String(d.id),
-              name: d.name || d.file_name || 'document.pdf',
-              category: d.category || 'Supporting Document',
-              uploadDate: d.upload_date || d.created_at || new Date().toISOString(),
-              status:
-                d.status === 'verified'
-                  ? 'verified'
-                  : d.status === 'rejected'
+            id: String(d.id),
+            name: d.name || d.file_name || 'document.pdf',
+            category: d.category || 'Supporting Document',
+            uploadDate: d.upload_date || d.created_at || new Date().toISOString(),
+            status:
+              d.status === 'verified'
+                ? 'verified'
+                : d.status === 'rejected'
                   ? 'rejected'
                   : 'pending',
-              size: d.size || '—',
-              file_data: d.file_data,
-              file_path: d.file_path,
-              mime_type: d.mime_type,
-              remarks: d.remarks,
-              reviewer_feedback: d.reviewer_feedback || d.remarks || null,
-              reviewer_name: d.reviewer_name || null,
-              reviewed_at: d.reviewed_at || null,
-              resubmission_of_id: d.resubmission_of_id || null,
-              source: 'vault',
-            }))
+            size: d.size || '—',
+            file_data: d.file_data,
+            file_path: d.file_path,
+            mime_type: d.mime_type,
+            remarks: d.remarks,
+            reviewer_feedback: d.reviewer_feedback || d.remarks || null,
+            reviewer_name: d.reviewer_name || null,
+            reviewed_at: d.reviewed_at || null,
+            resubmission_of_id: d.resubmission_of_id || null,
+            source: 'vault',
+          }))
           : [];
 
       const apps =
@@ -283,8 +291,8 @@ export const VaultScreen: React.FC = () => {
               d.status === 'verified'
                 ? 'verified'
                 : d.status === 'rejected'
-                ? 'rejected'
-                : 'pending',
+                  ? 'rejected'
+                  : 'pending',
             size: d.size || '—',
             file_data: d.fileData || d.file_data,
             mime_type: d.mimeType || d.mime_type,
@@ -353,6 +361,14 @@ export const VaultScreen: React.FC = () => {
     (d) => d.status === 'rejected' && !supersededIds.has(d.id)
   );
 
+  const warnedRejectCountRef = useRef<number>(0);
+  useEffect(() => {
+    if (activeRejectedDocs.length > 0 && activeRejectedDocs.length !== warnedRejectCountRef.current) {
+      warnedRejectCountRef.current = activeRejectedDocs.length;
+      hapticWarning();
+    }
+  }, [activeRejectedDocs.length]);
+
   const filteredDocs = useMemo(() => {
     if (filterTab === 'action') return activeRejectedDocs;
     if (filterTab === 'approved') return docs.filter((d) => d.status === 'verified');
@@ -398,6 +414,7 @@ export const VaultScreen: React.FC = () => {
           mimeType: scan.mimeType,
           applicationId: activeAppId,
         });
+        hapticSuccess();
         toast.success(
           scan.mimeType === 'application/pdf'
             ? 'Scanned PDF uploaded to your Document Vault!'
@@ -409,6 +426,7 @@ export const VaultScreen: React.FC = () => {
       setPreview(null);
       await load();
     } catch (err: any) {
+      hapticError();
       toast.error(
         toFriendlyErrorMessage(err, 'Could not upload your scanned document right now.')
       );
@@ -452,6 +470,7 @@ export const VaultScreen: React.FC = () => {
         mimeType,
         applicationId: activeAppId,
       });
+      hapticSuccess();
       toast.success('Document uploaded for verification!');
       setUploadOpen(false);
       setFile(null);
@@ -459,6 +478,7 @@ export const VaultScreen: React.FC = () => {
       setDocName('');
       await load();
     } catch (err: any) {
+      hapticError();
       toast.error(toFriendlyErrorMessage(err, 'Could not upload your document right now.'));
     } finally {
       setUploading(false);
@@ -513,37 +533,33 @@ export const VaultScreen: React.FC = () => {
   return (
     <PullToRefresh onRefresh={load}>
       <div className="px-4 py-4 space-y-4">
-        {/* Header & Primary Scan/Upload Pill Row (matching unified GovTech reference) */}
+        {/* Collapsing Header & Primary Scan/Upload Pill Row */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
-                Documents
-              </h1>
-              <p className="text-xs text-muted mt-0.5">
-                Smart checklist, PDF scanner &amp; reviewer feedback
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                aria-label="Refresh documents"
-                data-compact-touch="true"
-                onClick={() => void load()}
-                className="h-9 w-9 rounded-full bg-surface border border-border inline-flex items-center justify-center text-muted cursor-pointer shrink-0 active:scale-95 transition-transform"
-              >
-                <RefreshCw className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                data-compact-touch="true"
-                onClick={() => openFileUploadFor(CATEGORIES[0])}
-                className="h-9 px-3.5 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
-              >
-                <UploadCloud className="h-3.5 w-3.5" /> Upload
-              </button>
-            </div>
-          </div>
+          <CollapsingTitle
+            title="Documents"
+            subtitle="Smart checklist, PDF scanner & reviewer feedback"
+            rightSlot={
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  aria-label="Refresh documents"
+                  data-compact-touch="true"
+                  onClick={() => void load()}
+                  className="h-9 w-9 rounded-full bg-surface border border-border inline-flex items-center justify-center text-muted cursor-pointer shrink-0 active:scale-95 transition-transform"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  data-compact-touch="true"
+                  onClick={() => openFileUploadFor(CATEGORIES[0])}
+                  className="h-9 px-3.5 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
+                >
+                  <UploadCloud className="h-3.5 w-3.5" /> Upload
+                </button>
+              </div>
+            }
+          />
 
           {/* Soft Blue Reassurance & Built-in PDF Scanner Callout */}
           <div className="p-3.5 rounded-[22px] bg-[#EBF3FF]/90 dark:bg-blue-950/45 border border-blue-200/75 dark:border-blue-800/60 flex items-center justify-between gap-3">
@@ -642,13 +658,12 @@ export const VaultScreen: React.FC = () => {
             {checklistWithState.map((item) => (
               <div
                 key={item.id}
-                className={`p-3 rounded-2xl border space-y-2 ${
-                  item.state === 'rejected'
-                    ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/60'
-                    : item.state === 'approved'
+                className={`p-3 rounded-2xl border space-y-2 ${item.state === 'rejected'
+                  ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/60'
+                  : item.state === 'approved'
                     ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50'
                     : 'bg-background border-border/80'
-                }`}
+                  }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2 min-w-0">
@@ -726,12 +741,14 @@ export const VaultScreen: React.FC = () => {
               key={chip.id}
               type="button"
               data-compact-touch="true"
-              onClick={() => setFilterTab(chip.id)}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
-                filterTab === chip.id
-                  ? 'bg-primary text-white border-primary'
-                  : 'bg-surface border-border text-muted'
-              }`}
+              onClick={() => {
+                hapticSelection();
+                setFilterTab(chip.id);
+              }}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${filterTab === chip.id
+                ? 'bg-primary text-white border-primary'
+                : 'bg-surface border-border text-muted'
+                }`}
             >
               {chip.label}
             </button>
@@ -770,15 +787,14 @@ export const VaultScreen: React.FC = () => {
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 border ${
-                          doc.status === 'rejected'
-                            ? 'bg-rose-50 border-rose-200/70 dark:bg-rose-950/60 dark:border-rose-800/50 text-rose-600 dark:text-rose-300'
-                            : doc.status === 'pending'
+                        className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 border ${doc.status === 'rejected'
+                          ? 'bg-rose-50 border-rose-200/70 dark:bg-rose-950/60 dark:border-rose-800/50 text-rose-600 dark:text-rose-300'
+                          : doc.status === 'pending'
                             ? 'bg-amber-50 border-amber-200/70 dark:bg-amber-950/55 dark:border-amber-800/50 text-amber-700 dark:text-amber-300'
                             : isPdf
-                            ? 'bg-[#EBF3FF] border-blue-200/70 dark:bg-blue-950/60 dark:border-blue-800/50 text-primary'
-                            : 'bg-emerald-50 border-emerald-200/70 dark:bg-emerald-950/60 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300'
-                        }`}
+                              ? 'bg-[#EBF3FF] border-blue-200/70 dark:bg-blue-950/60 dark:border-blue-800/50 text-primary'
+                              : 'bg-emerald-50 border-emerald-200/70 dark:bg-emerald-950/60 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300'
+                          }`}
                       >
                         {isPdf ? <FileText className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
                       </div>
@@ -800,19 +816,19 @@ export const VaultScreen: React.FC = () => {
                             isSuperseded
                               ? 'Replaced'
                               : doc.status === 'verified'
-                              ? 'Approved'
-                              : doc.status === 'rejected'
-                              ? 'Rejected'
-                              : 'Pending'
+                                ? 'Approved'
+                                : doc.status === 'rejected'
+                                  ? 'Rejected'
+                                  : 'Pending'
                           }
                           tone={
                             isSuperseded
                               ? 'neutral'
                               : doc.status === 'verified'
-                              ? 'success'
-                              : doc.status === 'rejected'
-                              ? 'danger'
-                              : 'warning'
+                                ? 'success'
+                                : doc.status === 'rejected'
+                                  ? 'danger'
+                                  : 'warning'
                           }
                         />
                       </div>
@@ -820,11 +836,10 @@ export const VaultScreen: React.FC = () => {
 
                     {doc.reviewer_feedback && (
                       <div
-                        className={`p-2.5 rounded-xl text-[11px] leading-relaxed ${
-                          doc.status === 'rejected'
-                            ? 'bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200 border border-rose-200/70 dark:border-rose-900/50'
-                            : 'bg-surface-2 text-muted'
-                        }`}
+                        className={`p-2.5 rounded-xl text-[11px] leading-relaxed ${doc.status === 'rejected'
+                          ? 'bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200 border border-rose-200/70 dark:border-rose-900/50'
+                          : 'bg-surface-2 text-muted'
+                          }`}
                       >
                         <strong>
                           {doc.reviewer_name ? `${doc.reviewer_name}: ` : 'Reviewer Feedback: '}
@@ -839,20 +854,24 @@ export const VaultScreen: React.FC = () => {
           </StaggerList>
         )}
 
-        {/* Built-In Camera Document Scanner & PDF Exporter */}
-        <DocumentScannerModal
-          open={scannerOpen}
-          initialCategory={scannerCategory}
-          initialName={scannerName}
-          categories={CATEGORIES}
-          modeLabel={resubmitTarget ? 'Scan Replacement Document' : 'Built-in Document Scanner'}
-          submitting={scannerUploading}
-          onClose={() => {
-            setScannerOpen(false);
-            setResubmitTarget(null);
-          }}
-          onConfirm={handleScannerConfirm}
-        />
+        {/* Built-In Camera Document Scanner & PDF Exporter (Lazy-loaded chunk) */}
+        {scannerOpen && (
+          <Suspense fallback={null}>
+            <DocumentScannerModal
+              open={scannerOpen}
+              initialCategory={scannerCategory}
+              initialName={scannerName}
+              categories={CATEGORIES}
+              modeLabel={resubmitTarget ? 'Scan Replacement Document' : 'Built-in Document Scanner'}
+              submitting={scannerUploading}
+              onClose={() => {
+                setScannerOpen(false);
+                setResubmitTarget(null);
+              }}
+              onConfirm={handleScannerConfirm}
+            />
+          </Suspense>
+        )}
 
         {/* Direct File Upload Sheet (PDF / Existing Image) */}
         <BottomSheet
@@ -979,11 +998,10 @@ export const VaultScreen: React.FC = () => {
 
               {preview.reviewer_feedback && (
                 <div
-                  className={`p-3.5 rounded-2xl text-xs leading-relaxed space-y-1 ${
-                    preview.status === 'rejected'
-                      ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
-                      : 'bg-surface-2 text-foreground'
-                  }`}
+                  className={`p-3.5 rounded-2xl text-xs leading-relaxed space-y-1 ${preview.status === 'rejected'
+                    ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
+                    : 'bg-surface-2 text-foreground'
+                    }`}
                 >
                   <p className="font-extrabold">
                     Authorized Reviewer Feedback

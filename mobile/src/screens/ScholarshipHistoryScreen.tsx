@@ -17,6 +17,7 @@ import {
 import type { StudentApplication } from '../types';
 import { resolveSixStageStatus, formatCurrency, formatShortDate } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
+import { hapticSelection } from '../utils/serverConfig';
 import {
   SubScreenHeader,
   MobileCard,
@@ -142,7 +143,10 @@ export const ScholarshipHistoryScreen: React.FC = () => {
                     key={chip.id}
                     type="button"
                     data-compact-touch="true"
-                    onClick={() => setTab(chip.id)}
+                    onClick={() => {
+                      hapticSelection();
+                      setTab(chip.id);
+                    }}
                     className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
                       tab === chip.id
                         ? 'bg-primary text-white border-primary'

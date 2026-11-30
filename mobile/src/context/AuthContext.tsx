@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { toast } from 'sonner';
 import { TOKEN_KEY, SESSION_EXPIRED_EVENT } from '../api/client';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
+import { hapticSuccess, hapticError } from '../utils/serverConfig';
 import {
   getCurrentUser,
   loginRequest as apiLoginRequest,
@@ -152,6 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const res = await verifyLoginOtp(email.trim(), otp.trim());
     if (res.data?.token && res.data?.user) {
       persistSession(res.data.token, res.data.user);
+      hapticSuccess();
       toast.success(`Welcome back, ${res.data.user.name}!`);
       return true;
     }
@@ -199,6 +201,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const isAvatarOnly =
         Object.keys(payload).length === 1 && Object.prototype.hasOwnProperty.call(payload, 'avatar');
+      hapticSuccess();
       if (isAvatarOnly) {
         toast.success(payload.avatar ? 'Profile photo updated!' : 'Profile photo removed.');
       } else {
@@ -206,6 +209,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       return true;
     } catch (err: any) {
+      hapticError();
       toast.error(toFriendlyErrorMessage(err, 'Could not update your profile right now.'));
       return false;
     }

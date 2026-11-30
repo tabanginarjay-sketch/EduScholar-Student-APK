@@ -1,6 +1,7 @@
-import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { motion, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 import type { StatusTone } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
 
@@ -212,6 +213,96 @@ export const SubScreenHeader: React.FC<{
   );
 };
 
+/**
+ * GPU-friendly collapsing large-title header for mobile tab screens.
+ * Smoothly transitions from large editorial title into a compact sticky bar on scroll.
+ */
+export const CollapsingTitle: React.FC<{
+  title: string;
+  subtitle?: string;
+  rightSlot?: React.ReactNode;
+  stickyTopClass?: string;
+}> = ({ title, subtitle, rightSlot, stickyTopClass = 'top-14' }) => {
+  const { reducedMotion } = useTheme();
+  const osReduced = useReducedMotion();
+  const prefersReduced = Boolean(osReduced || reducedMotion);
+  const scrollY = useMotionValue(0);
+  const [collapsed, setCollapsed] = useState(false);
+
+  const largeOpacity = useTransform(scrollY, [0, 48], [1, 0]);
+  const largeY = useTransform(scrollY, [0, 48], [0, -10]);
+  const compactOpacity = useTransform(scrollY, [28, 56], [0, 1]);
+  const compactY = useTransform(scrollY, [28, 56], [-6, 0]);
+
+  useEffect(() => {
+    let rafId = 0;
+    const innerEl = document.querySelector('#mobile-viewport-root > div') as HTMLElement | null;
+
+    const readScroll = () => {
+      rafId = 0;
+      const y = Math.max(window.scrollY || 0, innerEl?.scrollTop || 0);
+      scrollY.set(y);
+      setCollapsed((prev) => {
+        const next = y >= 48;
+        return prev === next ? prev : next;
+      });
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(readScroll);
+    };
+
+    readScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    innerEl?.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      innerEl?.removeEventListener('scroll', onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [scrollY]);
+
+  return (
+    <>
+      {/* Compact Sticky Collapsed Bar (zero layout shift & zero horizontal overflow) */}
+      <motion.div
+        aria-hidden={!collapsed}
+        style={
+          prefersReduced
+            ? { opacity: collapsed ? 1 : 0 }
+            : { opacity: compactOpacity, y: compactY }
+        }
+        className={`sticky ${stickyTopClass} z-20 -mx-4 h-0 overflow-visible ${
+          collapsed ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
+      >
+        <div className="h-11 px-4 bg-surface/94 dark:bg-[#0F1B31]/94 backdrop-blur-md border-b border-border/80 flex items-center justify-between gap-2 shadow-xs">
+          <p className="font-heading font-extrabold text-sm text-foreground truncate">{title}</p>
+          {rightSlot && <div className="shrink-0 scale-90 origin-right">{rightSlot}</div>}
+        </div>
+      </motion.div>
+
+      {/* Large Top-of-Screen Title */}
+      <motion.div
+        style={
+          prefersReduced
+            ? { opacity: collapsed ? 0 : 1 }
+            : { opacity: largeOpacity, y: largeY }
+        }
+        className="flex items-center justify-between gap-2 will-change-transform"
+      >
+        <div className="min-w-0">
+          <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight truncate">
+            {title}
+          </h1>
+          {subtitle && <p className="text-xs text-muted mt-0.5 truncate">{subtitle}</p>}
+        </div>
+        {rightSlot && <div className="shrink-0">{rightSlot}</div>}
+      </motion.div>
+    </>
+  );
+};
+
 export const BottomSheet: React.FC<{
   open: boolean;
   onClose: () => void;
@@ -222,6 +313,7 @@ export const BottomSheet: React.FC<{
   <AnimatePresence>
     {open && (
       <motion.div
+        data-bottom-sheet-open="true"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

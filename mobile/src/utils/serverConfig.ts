@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
 const STORAGE_KEY = 'eduscholar_mobile_api_origin';
 // Production cloud HTTPS backend (can be overridden anytime via Settings -> Backend Server)
@@ -84,7 +84,44 @@ export function resolveWebSocketUrl(): string {
   return `${proto}//${host}/ws`;
 }
 
+function canVibrate(): boolean {
+  if (!isNativeAndroid()) return false;
+  try {
+    if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-motion') === 'reduced') {
+      return false;
+    }
+  } catch {
+    // ignore
+  }
+  return true;
+}
+
 export function tapHaptic(): void {
-  if (!isNativeAndroid()) return;
+  if (!canVibrate()) return;
   Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+}
+
+export function hapticSuccess(): void {
+  if (!canVibrate()) return;
+  Haptics.notification({ type: NotificationType.Success }).catch(() => {});
+}
+
+export function hapticWarning(): void {
+  if (!canVibrate()) return;
+  Haptics.notification({ type: NotificationType.Warning }).catch(() => {});
+}
+
+export function hapticError(): void {
+  if (!canVibrate()) return;
+  Haptics.notification({ type: NotificationType.Error }).catch(() => {});
+}
+
+export function hapticSelection(): void {
+  if (!canVibrate()) return;
+  Haptics.selectionStart()
+    .then(() => Haptics.selectionChanged())
+    .then(() => Haptics.selectionEnd())
+    .catch(() => {
+      Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+    });
 }

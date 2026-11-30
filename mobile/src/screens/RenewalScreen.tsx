@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   RefreshCw,
@@ -24,11 +24,12 @@ import { formatCurrency, formatShortDate } from '../utils/sixStage';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import { formatByteSize } from '../utils/documentPdf';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
-import { tapHaptic } from '../utils/serverConfig';
-import {
-  DocumentScannerModal,
-  type ScannedDocumentResult,
-} from '../components/DocumentScannerModal';
+import { tapHaptic, hapticSuccess, hapticError } from '../utils/serverConfig';
+import type { ScannedDocumentResult } from '../components/DocumentScannerModal';
+
+const DocumentScannerModal = lazy(() =>
+  import('../components/DocumentScannerModal').then((m) => ({ default: m.DocumentScannerModal }))
+);
 import {
   SubScreenHeader,
   MobileCard,
@@ -213,9 +214,11 @@ export const RenewalScreen: React.FC = () => {
           fileData: d.fileData,
         })),
       });
+      hapticSuccess();
       toast.success('Semestral renewal submitted to QCYDO for review!');
       navigate('/history', { replace: true });
     } catch (err: any) {
+      hapticError();
       toast.error(toFriendlyErrorMessage(err, 'Could not submit your renewal right now.'));
     } finally {
       setSubmitting(false);
@@ -530,22 +533,26 @@ export const RenewalScreen: React.FC = () => {
         )}
       </div>
 
-      <DocumentScannerModal
-        open={Boolean(scannerSlot)}
-        initialCategory={
-          scannerSlot === 'cor'
-            ? 'Certificate of Registration (COR)'
-            : 'Certificate of Grades (COG) / Transcript'
-        }
-        initialName={
-          scannerSlot === 'cor'
-            ? `COR_${targetTerm.replace(/[^A-Za-z0-9]+/g, '_')}`
-            : `COG_${targetTerm.replace(/[^A-Za-z0-9]+/g, '_')}`
-        }
-        modeLabel={scannerSlot === 'cor' ? 'Scan Renewal COR' : 'Scan Renewal Grades (COG)'}
-        onClose={() => setScannerSlot(null)}
-        onConfirm={handleScanComplete}
-      />
+      {scannerSlot && (
+        <Suspense fallback={null}>
+          <DocumentScannerModal
+            open={Boolean(scannerSlot)}
+            initialCategory={
+              scannerSlot === 'cor'
+                ? 'Certificate of Registration (COR)'
+                : 'Certificate of Grades (COG) / Transcript'
+            }
+            initialName={
+              scannerSlot === 'cor'
+                ? `COR_${targetTerm.replace(/[^A-Za-z0-9]+/g, '_')}`
+                : `COG_${targetTerm.replace(/[^A-Za-z0-9]+/g, '_')}`
+            }
+            modeLabel={scannerSlot === 'cor' ? 'Scan Renewal COR' : 'Scan Renewal Grades (COG)'}
+            onClose={() => setScannerSlot(null)}
+            onConfirm={handleScanComplete}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

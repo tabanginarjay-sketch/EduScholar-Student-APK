@@ -22,7 +22,7 @@ import {
   formatShortDate,
 } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
-import { tapHaptic } from '../utils/serverConfig';
+import { tapHaptic, hapticSelection, hapticSuccess, hapticError } from '../utils/serverConfig';
 import {
   MobileCard,
   StatusPill,
@@ -31,6 +31,7 @@ import {
   MobileLoading,
   MobileEmpty,
   MobileError,
+  CollapsingTitle,
 } from '../components/MobilePrimitives';
 import {
   PullToRefresh,
@@ -128,11 +129,13 @@ export const ApplicationsScreen: React.FC = () => {
         fileData,
         category: amendCategory,
       });
+      hapticSuccess();
       toast.success('Amended document submitted to QCYDO for review.');
       setAmendFile(null);
       setSelected(null);
       void load();
     } catch (err: any) {
+      hapticError();
       toast.error(toFriendlyErrorMessage(err, 'Could not submit your document right now.'));
     } finally {
       setResubmitting(false);
@@ -143,28 +146,24 @@ export const ApplicationsScreen: React.FC = () => {
     <PullToRefresh onRefresh={load}>
       <div className="flex-1 flex flex-col justify-between">
         <div className="px-4 pt-4 pb-3 space-y-3.5">
-          {/* Header Row */}
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
-                Applications
-              </h1>
-              <p className="text-xs text-muted mt-0.5">
-                Track your official QCYDO scholarship progress
-              </p>
-            </div>
-            <button
-              type="button"
-              data-compact-touch="true"
-              onClick={() => {
-                tapHaptic();
-                navigate('/opportunities');
-              }}
-              className="h-9 px-3.5 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
-            >
-              <GraduationCap className="h-3.5 w-3.5" /> Apply
-            </button>
-          </div>
+          {/* Collapsing Editorial Header Row */}
+          <CollapsingTitle
+            title="Applications"
+            subtitle="Track your official QCYDO scholarship progress"
+            rightSlot={
+              <button
+                type="button"
+                data-compact-touch="true"
+                onClick={() => {
+                  tapHaptic();
+                  navigate('/opportunities');
+                }}
+                className="h-9 px-3.5 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
+              >
+                <GraduationCap className="h-3.5 w-3.5" /> Apply
+              </button>
+            }
+          />
 
           {/* Reference-Inspired Pill Filter Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -181,7 +180,7 @@ export const ApplicationsScreen: React.FC = () => {
                   type="button"
                   data-compact-touch="true"
                   onClick={() => {
-                    tapHaptic();
+                    hapticSelection();
                     setFilter(tab.id);
                   }}
                   className={`px-3.5 py-1.5 rounded-full text-[11.5px] font-bold whitespace-nowrap border transition-all cursor-pointer ${

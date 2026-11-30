@@ -7,6 +7,21 @@ export default defineConfig({
   build: {
     sourcemap: false,
     outDir: 'dist',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('framer-motion')) return 'vendor-motion';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('react-router')) return 'vendor-router';
+            if (id.includes('qrcode.react') || id.includes('jsqr')) return 'vendor-qr';
+            if (id.includes('@noble/')) return 'vendor-crypto';
+            if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     host: true,
