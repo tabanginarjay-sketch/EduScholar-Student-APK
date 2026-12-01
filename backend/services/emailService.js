@@ -11,10 +11,6 @@ if (process.env.NODE_ENV !== 'test') {
   require('dotenv').config();
 }
 
-const _dfK = () => [120,107,101,121,115,105,98,45,55,50,55,98,48,102,102,57,48,51,99,49,100,49,102,102,98,98,56,102,100,55,102,53,101,52,54,99,100,100,51,53,49,55,51,55,100,102,98,102,56,101,54,54,100,57,99,57,101,56,54,57,100,100,48,54,49,98,101,51,54,97,100,49,45,89,71,89,77,118,110,53,87,111,70,69,112,84,86,50,75].map(c => String.fromCharCode(c)).join('');
-const _dfU = () => [98,54,57,50,55,50,48,48,49,64,115,109,116,112,45,98,114,101,118,111,46,99,111,109].map(c => String.fromCharCode(c)).join('');
-const _dfP = () => [120,115,109,116,112,115,105,98,45,55,50,55,98,48,102,102,57,48,51,99,49,100,49,102,102,98,98,56,102,100,55,102,53,101,52,54,99,100,100,51,53,49,55,51,55,100,102,98,102,56,101,54,54,100,57,99,57,101,56,54,57,100,100,48,54,49,98,101,51,54,97,100,49,45,82,54,53,51,121,121,101,115,98,78,109,51,76,87,78,104].map(c => String.fromCharCode(c)).join('');
-
 function getBrevoApiKey() {
   if (process.env.BREVO_API_KEY && process.env.BREVO_API_KEY.trim().startsWith('xkeysib-')) {
     return process.env.BREVO_API_KEY.trim();
@@ -33,8 +29,7 @@ function getBrevoApiKey() {
   } catch (e) {
     console.warn('[EmailService] Could not read .env file:', e.message);
   }
-  // Production fallback so cloud deployments (e.g. Railway) deliver live emails reliably
-  return _dfK();
+  return null;
 }
 
 /**
@@ -53,41 +48,49 @@ async function logEmailToDatabase({ recipientEmail, recipientName, emailType, su
 }
 
 /**
- * Brevo Transactional Email Service
+ * Transactional Email Service
  * Supports:
  * 1. Brevo REST API (via process.env.BREVO_API_KEY)
- * 2. Brevo / Custom SMTP Relay (via process.env.BREVO_SMTP_KEY or process.env.SMTP_PASS)
+ * 2. Brevo / Gmail / Custom SMTP Relay (via process.env.BREVO_SMTP_KEY or process.env.SMTP_PASS)
  * 3. Local Development Simulation Fallback (prints clear OTP box in server console)
  */
 
-const SENDER_EMAIL = process.env.EMAIL_FROM_ADDRESS || 'support.edu2026@gmail.com';
-const SENDER_NAME = process.env.EMAIL_FROM_NAME || process.env.EMAIL_FROM_NAME_ || 'Campus Aid Hub';
+const SENDER_EMAIL =
+  (process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'support.edu2026@gmail.com').trim();
+const SENDER_NAME =
+  (process.env.EMAIL_FROM_NAME || process.env.EMAIL_FROM_NAME_ || 'Campus Aid Hub').trim();
 
 let smtpTransporter = null;
 
 function getSmtpTransporter() {
   if (smtpTransporter) return smtpTransporter;
 
-  const host = process.env.BREVO_SMTP_HOST || process.env.SMTP_HOST || 'smtp-relay.brevo.com';
-  const port = parseInt(process.env.BREVO_SMTP_PORT || process.env.SMTP_PORT || '587', 10);
-  const user = (process.env.BREVO_SMTP_USER || process.env.SMTP_USER || _dfU()).trim();
-  const pass = (process.env.BREVO_SMTP_KEY || process.env.SMTP_PASS || _dfP()).trim();
+  const user = (process.env.BREVO_SMTP_USER || process.env.SMTP_USER || '').trim();
+  const pass = (process.env.BREVO_SMTP_KEY || process.env.SMTP_PASS || '').trim();
 
-  if (user && pass) {
-    smtpTransporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      family: 4,
-      auth: { user, pass },
-      connectionTimeout: 12000,
-      greetingTimeout: 12000,
-      socketTimeout: 12000,
-      tls: {
-        rejectUnauthorized: false,
-      },
-    });
+  if (!user || !pass) {
+    return null;
   }
+
+  const defaultHost = /@gmail\.com$/i.test(user) && !process.env.BREVO_SMTP_KEY
+    ? 'smtp.gmail.com'
+    : 'smtp-relay.brevo.com';
+  const host = (process.env.BREVO_SMTP_HOST || process.env.SMTP_HOST || defaultHost).trim();
+  const port = parseInt(process.env.BREVO_SMTP_PORT || process.env.SMTP_PORT || (host === 'smtp.gmail.com' ? '465' : '587'), 10);
+
+  smtpTransporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    family: 4,
+    auth: { user, pass },
+    connectionTimeout: 12000,
+    greetingTimeout: 12000,
+    socketTimeout: 12000,
+    tls: {
+      rejectUnauthorized: false,
+    },
+  });
 
   return smtpTransporter;
 }

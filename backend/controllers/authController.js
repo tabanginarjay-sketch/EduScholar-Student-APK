@@ -278,12 +278,16 @@ const resendVerification = async (req, res) => {
     const clientUrl = resolveClientUrl(req);
     const verifyUrl = `${clientUrl}/verify-email?token=${tokenRecord.otp_code}&email=${encodeURIComponent(user.email)}`;
 
-    emailService.sendVerificationLinkEmail({
-      to: user.email,
-      name: user.name,
-      verifyUrl,
-      expiresInMinutes: 60,
-    }).catch((err) => console.warn('[authController] Email verification dispatch warning:', err.message));
+    try {
+      await emailService.sendVerificationLinkEmail({
+        to: user.email,
+        name: user.name,
+        verifyUrl,
+        expiresInMinutes: 60,
+      });
+    } catch (err) {
+      console.warn('[authController] Email verification dispatch warning:', err.message);
+    }
 
     res.json({
       success: true,
@@ -671,13 +675,17 @@ const forgotPassword = async (req, res) => {
     const clientUrl = resolveClientUrl(req);
     const resetUrl = `${clientUrl}/login?view=reset-password&token=${tokenRecord.otp_code}&email=${encodeURIComponent(user.email)}`;
 
-    // Dispatch verification link email
-    emailService.sendPasswordResetEmail({
-      to: user.email,
-      name: user.name,
-      resetUrl,
-      expiresInMinutes: 30,
-    }).catch((err) => console.warn('[authController] Password reset email dispatch error:', err.message));
+    // Dispatch verification link email (awaited so serverless runtimes complete delivery)
+    try {
+      await emailService.sendPasswordResetEmail({
+        to: user.email,
+        name: user.name,
+        resetUrl,
+        expiresInMinutes: 30,
+      });
+    } catch (err) {
+      console.warn('[authController] Password reset email dispatch error:', err.message);
+    }
 
     res.json({
       success: true,
