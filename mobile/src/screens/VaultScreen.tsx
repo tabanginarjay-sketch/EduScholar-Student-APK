@@ -38,6 +38,7 @@ import {
   hapticError,
   hapticSelection,
 } from '../utils/serverConfig';
+import { playSound } from '../utils/soundManager';
 import type { ScannedDocumentResult } from '../components/DocumentScannerModal';
 import {
   MobileCard,
@@ -58,6 +59,8 @@ import {
   StaggerList,
   StaggerItem,
   AnimatedProgressBar,
+  AnimatedCheckmark,
+  ShakeOnError,
 } from '../components/MotionPrimitives';
 
 const CATEGORIES = [
@@ -184,7 +187,10 @@ export const VaultScreen: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadConfirmedName, setUploadConfirmedName] = useState<string | null>(null);
   const pickerRef = useRef<HTMLInputElement | null>(null);
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Built-in Document Scanner modal state
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -197,7 +203,7 @@ export const VaultScreen: React.FC = () => {
   const [preview, setPreview] = useState<VaultDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     setError(null);
     try {
@@ -216,7 +222,7 @@ export const VaultScreen: React.FC = () => {
           )
         );
         setLoading(false);
-        return;
+        return false;
       }
 
       const vaultList: VaultDocument[] =
@@ -304,11 +310,19 @@ export const VaultScreen: React.FC = () => {
       });
 
       setDocs([...vaultList, ...appDocs]);
+      return true;
     } catch (err: any) {
       setError(toFriendlyErrorMessage(err, "We're temporarily unable to load your Document Vault."));
+      return false;
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -404,6 +418,8 @@ export const VaultScreen: React.FC = () => {
           fileData: scan.dataUrl,
           mimeType: scan.mimeType,
         });
+        hapticSuccess();
+        playSound('uploadComplete');
         toast.success('Corrected document scan submitted for review!');
       } else {
         await uploadVaultDocument({
@@ -415,18 +431,23 @@ export const VaultScreen: React.FC = () => {
           applicationId: activeAppId,
         });
         hapticSuccess();
+        playSound('uploadComplete');
         toast.success(
           scan.mimeType === 'application/pdf'
             ? 'Scanned PDF uploaded to your Document Vault!'
             : 'Enhanced document image uploaded!'
         );
       }
+      setUploadConfirmedName(scan.name);
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = setTimeout(() => setUploadConfirmedName(null), 4000);
       setScannerOpen(false);
       setResubmitTarget(null);
       setPreview(null);
       await load();
     } catch (err: any) {
       hapticError();
+      playSound('error');
       toast.error(
         toFriendlyErrorMessage(err, 'Could not upload your scanned document right now.')
       );
@@ -452,26 +473,38 @@ export const VaultScreen: React.FC = () => {
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) {
+      playSound('error', { fromUserGesture: true });
+      hapticError();
       toast.error('Please choose a PDF or image file.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
+      playSound('error', { fromUserGesture: true });
+      hapticError();
       toast.error('File exceeds the 10 MB limit.');
       return;
     }
     setUploading(true);
+    setUploadProgress(28);
     try {
       const { dataUrl, approxBytes, mimeType } = await compressImageToDataUrl(file, 1200, 0.8);
+      setUploadProgress(68);
+      const uploadedName = docName.trim() || file.name;
       await uploadVaultDocument({
-        name: docName.trim() || file.name,
+        name: uploadedName,
         category,
         size: formatSize(approxBytes),
         fileData: dataUrl,
         mimeType,
         applicationId: activeAppId,
       });
+      setUploadProgress(100);
       hapticSuccess();
+      playSound('uploadComplete');
       toast.success('Document uploaded for verification!');
+      setUploadConfirmedName(uploadedName);
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = setTimeout(() => setUploadConfirmedName(null), 4000);
       setUploadOpen(false);
       setFile(null);
       setFilePreview(null);
@@ -479,9 +512,11 @@ export const VaultScreen: React.FC = () => {
       await load();
     } catch (err: any) {
       hapticError();
+      playSound('error');
       toast.error(toFriendlyErrorMessage(err, 'Could not upload your document right now.'));
     } finally {
       setUploading(false);
+      setUploadProgress(0);
     }
   };
 
@@ -587,9 +622,22 @@ export const VaultScreen: React.FC = () => {
           </div>
         </div>
 
+        {/* Confirmed Upload Feedback Banner (only rendered after real backend confirmation) */}
+        {uploadConfirmedName && (
+          <div className="p-3.5 rounded-2xl glass-surface border border-blue-400/45 flex items-center gap-2.5 text-xs font-bold text-[#1D4ED8] dark:text-sky-200">
+            <span className="h-7 w-7 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+              <AnimatedCheckmark size={15} className="text-white" strokeWidth={2.8} />
+            </span>
+            <span className="min-w-0 truncate">
+              {uploadConfirmedName} uploaded &amp; queued for verification
+            </span>
+          </div>
+        )}
+
         {/* Rejected Document Reviewer Feedback Callout */}
         {activeRejectedDocs.length > 0 && (
-          <MobileCard className="p-4 border-rose-300/90 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 space-y-3">
+          <ShakeOnError triggerKey={activeRejectedDocs.length}>
+            <MobileCard className="p-4 border-rose-300/90 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 space-y-3">
             <div className="flex items-start gap-3">
               <div className="h-10 w-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
                 <MessageSquareWarning className="h-5 w-5" />
@@ -625,6 +673,7 @@ export const VaultScreen: React.FC = () => {
               <Camera className="h-4 w-4" /> Scan &amp; Resubmit Replacement
             </MobileButton>
           </MobileCard>
+          </ShakeOnError>
         )}
 
         {/* Smart Program-Based Document Checklist */}
@@ -957,6 +1006,16 @@ export const VaultScreen: React.FC = () => {
                 className="w-full h-11 px-3.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
               />
             </div>
+
+            {uploading && uploadProgress > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-bold text-primary">
+                  <span>{uploadProgress < 65 ? 'Optimizing file...' : 'Uploading to Vault...'}</span>
+                  <span className="tabular-nums">{uploadProgress}%</span>
+                </div>
+                <AnimatedProgressBar percent={uploadProgress} colorClass="bg-primary" />
+              </div>
+            )}
 
             <MobileButton type="submit" size="lg" loading={uploading} className="w-full">
               Upload to Document Vault

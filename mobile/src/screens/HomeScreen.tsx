@@ -135,7 +135,7 @@ export const HomeScreen: React.FC = () => {
   const [heroExpanded, setHeroExpanded] = useState(false);
   const [showAllActions, setShowAllActions] = useState(false);
 
-  const loadData = useCallback(async (isRefresh = false) => {
+  const loadData = useCallback(async (isRefresh = false): Promise<boolean> => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     try {
@@ -169,6 +169,9 @@ export const HomeScreen: React.FC = () => {
       if (regRes.status === 'fulfilled' && regRes.value.data) {
         setScholarRecord(regRes.value.data);
       }
+      return appsRes.status === 'fulfilled' || docsRes.status === 'fulfilled';
+    } catch {
+      return false;
     } finally {
       setLoading(false);
       setRefreshing(false);

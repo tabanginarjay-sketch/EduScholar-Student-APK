@@ -385,7 +385,7 @@ export const OpportunitiesScreen: React.FC = () => {
                         onClick={() => setSelectedProgram(prog)}
                         className="overflow-hidden"
                       >
-                        {/* Animated Description-Driven Program GIF */}
+                        {/* Real Looping Muted H.264 MP4 Background Video */}
                         <ProgramMotionBanner
                           code={prog.program_code}
                           title={prog.title}

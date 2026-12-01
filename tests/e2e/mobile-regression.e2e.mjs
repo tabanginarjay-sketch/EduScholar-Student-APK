@@ -617,20 +617,42 @@ async function run() {
       const ov = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
       if (ov > 2) throw new Error(`Horizontal overflow on ${item.route}: ${ov}px`);
       if (item.route === '/opportunities') {
-        // Wait for lazy route chunk + /scholarships API response before checking GIF banners
-        let gifSrcs = [];
+        // Wait for lazy route chunk + /scholarships API response before checking looping <video> cards
+        let videoCheck = null;
         for (let w = 0; w < 24; w++) {
-          gifSrcs = await cdp.evalExpr(`Array.from(document.querySelectorAll('img[src*="/media/programs/"]')).map((el) => el.getAttribute('src'))`);
-          if (Array.isArray(gifSrcs) && gifSrcs.length >= 10) break;
+          videoCheck = await cdp.evalExpr(`(() => {
+            const vids = Array.from(document.querySelectorAll('video[poster*="/media/videos/"]'));
+            const visibleLoaded = vids.filter((v) => v.getAttribute('src')?.endsWith('.mp4'));
+            const first = visibleLoaded[0];
+            return {
+              count: vids.length,
+              posters: vids.map((v) => v.getAttribute('poster')),
+              loadedCount: visibleLoaded.length,
+              firstState: first ? {
+                src: first.getAttribute('src'),
+                muted: first.muted,
+                loop: first.loop,
+                playsInline: first.playsInline,
+                controls: first.hasAttribute('controls'),
+                readyState: first.readyState,
+                paused: first.paused,
+                videoWidth: first.videoWidth,
+                videoHeight: first.videoHeight,
+              } : null,
+            };
+          })()`);
+          if (videoCheck && videoCheck.count >= 10 && videoCheck.firstState?.readyState >= 2) break;
           await new Promise((r) => setTimeout(r, 250));
         }
-        if (!Array.isArray(gifSrcs) || gifSrcs.length < 10) {
+        if (!videoCheck || videoCheck.count < 10) {
           const diag = await cdp.evalExpr(`document.body.innerText.slice(0, 400)`);
-          throw new Error(`Expected >= 10 unique program GIF banners on QCYDO tab, found ${JSON.stringify(gifSrcs)} | body: ${diag}`);
+          throw new Error(`Expected >= 10 looping <video> banners on QCYDO tab, found ${JSON.stringify(videoCheck)} | body: ${diag}`);
         }
-        const uniqueGifs = new Set(gifSrcs);
-        if (uniqueGifs.size !== gifSrcs.length) {
-          throw new Error(`Expected unique GIF per card on QCYDO tab, duplicates found: ${JSON.stringify(gifSrcs)}`);
+        if (new Set(videoCheck.posters).size !== videoCheck.posters.length) {
+          throw new Error(`Expected unique video poster/clip per QCYDO card, duplicates found: ${JSON.stringify(videoCheck.posters)}`);
+        }
+        if (!videoCheck.firstState?.muted || !videoCheck.firstState?.loop || !videoCheck.firstState?.playsInline || videoCheck.firstState?.controls || (videoCheck.firstState?.videoWidth || 0) < 300) {
+          throw new Error(`Top card <video> failed mobile autoplay/metadata checks: ${JSON.stringify(videoCheck.firstState)}`);
         }
       }
       if (screenshotDir) {
@@ -638,13 +660,25 @@ async function run() {
         fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
 
         if (item.route === '/opportunities') {
-          // Scroll to capture Specialized & Athletic/Arts GIF banners cleanly
-          await cdp.evalExpr(`window.scrollTo({ top: 380, behavior: 'instant' })`);
-          await new Promise((r) => setTimeout(r, 450));
+          // Scroll to trigger lazy-load playback on lower cards & pause offscreen upper cards
+          await cdp.evalExpr(`window.scrollTo({ top: 420, behavior: 'instant' })`);
+          await new Promise((r) => setTimeout(r, 700));
+          const midCheck = await cdp.evalExpr(`(() => {
+            const vids = Array.from(document.querySelectorAll('video[poster*="/media/videos/"]'));
+            return vids.map((v) => ({
+              poster: v.getAttribute('poster'),
+              src: v.getAttribute('src'),
+              dataPlaying: v.getAttribute('data-playing'),
+            }));
+          })()`);
+          const activeMid = midCheck.filter((v) => v.dataPlaying === 'true');
+          if (activeMid.length < 1 || activeMid.length >= midCheck.length) {
+            throw new Error(`Expected viewport-scoped video playback (subset playing), got ${JSON.stringify(midCheck)}`);
+          }
           const sOppMid = await cdp.send('Page.captureScreenshot', { format: 'png' });
           fs.writeFileSync(path.join(screenshotDir, 'opportunities_scrolled.png'), Buffer.from(sOppMid.data, 'base64'));
 
-          // Switch to External, Bursaries, Work-Study tabs & capture screenshots + verify unique GIFs
+          // Switch to External, Bursaries, Work-Study tabs & capture screenshots + verify unique MP4 videos
           for (const [tabText, shotName] of [
             ['External', 'opportunities_external.png'],
             ['Bursaries', 'opportunities_bursaries.png'],
@@ -652,10 +686,10 @@ async function run() {
           ]) {
             await cdp.evalExpr(`window.scrollTo({ top: 0, behavior: 'instant' })`);
             await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('${tabText}'))?.click()`);
-            await new Promise((r) => setTimeout(r, 500));
-            const tabGifs = await cdp.evalExpr(`Array.from(document.querySelectorAll('img[src*="/media/programs/"]')).map((el) => el.getAttribute('src'))`);
-            if (!Array.isArray(tabGifs) || tabGifs.length < 3 || new Set(tabGifs).size !== tabGifs.length) {
-              throw new Error(`Expected >= 3 unique GIF banners in ${tabText} tab, found ${JSON.stringify(tabGifs)}`);
+            await new Promise((r) => setTimeout(r, 700));
+            const tabVids = await cdp.evalExpr(`Array.from(document.querySelectorAll('video[poster*="/media/videos/"]')).map((v) => ({ poster: v.getAttribute('poster'), src: v.getAttribute('src'), readyState: v.readyState }))`);
+            if (!Array.isArray(tabVids) || tabVids.length < 3 || new Set(tabVids.map((x) => x.poster)).size !== tabVids.length) {
+              throw new Error(`Expected >= 3 unique video banners in ${tabText} tab, found ${JSON.stringify(tabVids)}`);
             }
             const tabSnap = await cdp.send('Page.captureScreenshot', { format: 'png' });
             fs.writeFileSync(path.join(screenshotDir, shotName), Buffer.from(tabSnap.data, 'base64'));
@@ -762,6 +796,51 @@ async function run() {
         check();
       })
     `);
+
+    // Verify Sound, Haptics & Motion settings controls + persistence + 360px/390px/430px widths
+    const motionSoundState = await cdp.evalExpr(`(() => {
+      const soundSw = document.querySelector('button[role="switch"][aria-label="Sound Effects"]');
+      const hapticSw = document.querySelector('button[role="switch"][aria-label="Haptic Feedback"]');
+      const motionSw = document.querySelector('button[role="switch"][aria-label="Reduce Motion"]');
+      const vol = document.querySelector('input[type="range"][aria-label="Sound Volume"]');
+      if (!soundSw || !hapticSw || !motionSw || !vol) {
+        return { ok: false, reason: 'Missing sound/haptics/motion control on Settings' };
+      }
+      soundSw.click();
+      motionSw.click();
+      return {
+        ok: true,
+        soundSaved: localStorage.getItem('eduscholar_mobile_sound_enabled'),
+        motionSaved: localStorage.getItem('eduscholar_mobile_reduced_motion'),
+        dataMotion: document.documentElement.getAttribute('data-motion'),
+      };
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const persisted = await cdp.evalExpr(`({
+      soundSaved: localStorage.getItem('eduscholar_mobile_sound_enabled'),
+      motionSaved: localStorage.getItem('eduscholar_mobile_reduced_motion'),
+      dataMotion: document.documentElement.getAttribute('data-motion'),
+    })`);
+    if (!motionSoundState?.ok || persisted.soundSaved !== '0' || persisted.motionSaved !== '1' || persisted.dataMotion !== 'reduced') {
+      throw new Error('Sound/Motion preference persistence failed: ' + JSON.stringify({ motionSoundState, persisted }));
+    }
+    // Restore standard defaults after checking reduced-motion toggle
+    await cdp.evalExpr(`(() => {
+      document.querySelector('button[role="switch"][aria-label="Sound Effects"]')?.click();
+      document.querySelector('button[role="switch"][aria-label="Reduce Motion"]')?.click();
+    })()`);
+
+    // Verify 360px, 390px, and 430px viewports have zero horizontal overflow across key routes (including /opportunities videos)
+    for (const width of [360, 390, 430]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true });
+      for (const r of ['/home', '/opportunities', '/tracker', '/vault', '/notifications', '/messages', '/settings']) {
+        await cdp.send('Page.navigate', { url: `${origin}${r}` });
+        await new Promise((res) => setTimeout(res, 450));
+        const ov = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+        if (ov > 2) throw new Error(`Horizontal overflow at ${width}px on ${r}: ${ov}px`);
+      }
+    }
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 
     // Sign out via Log Out + confirmation sheet & verify Quick Unlock Split Card + MPIN Login + Biometrics Login
     await cdp.send('Page.navigate', { url: `${origin}/more` });

@@ -20,11 +20,16 @@ import {
   Accessibility,
   ChevronRight,
   Cloud,
+  Volume2,
+  VolumeX,
+  Vibrate,
+  Sliders,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme, type FontScale } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { tapHaptic, hapticSuccess } from '../utils/serverConfig';
+import { tapHaptic, hapticSuccess, hapticSelection } from '../utils/serverConfig';
+import { playSound, isSoundSupported } from '../utils/soundManager';
 import {
   toFriendlyErrorMessage,
   SERVICE_STATUS_META,
@@ -72,8 +77,22 @@ import {
 
 export const SettingsScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { theme, setTheme, fontScale, setFontScale } = useTheme();
+  const {
+    theme,
+    setTheme,
+    fontScale,
+    setFontScale,
+    reducedMotion,
+    setReducedMotion,
+    soundEnabled,
+    setSoundEnabled,
+    soundVolume,
+    setSoundVolume,
+    hapticsEnabled,
+    setHapticsEnabled,
+  } = useTheme();
   const { user, logout } = useAuth();
+  const audioSupported = isSoundSupported();
 
   const [serviceStatus, setServiceStatus] = useState<ServiceStatus>('reconnecting');
   const [testing, setTesting] = useState(false);
@@ -132,6 +151,7 @@ export const SettingsScreen: React.FC = () => {
     try {
       const created = await enrollDevicePasskey(user?.email);
       hapticSuccess();
+      playSound('submitSuccess');
       toast.success(
         `${passkeyCap?.shortLabel || 'Passkey'} enabled (${created.device_name})! You can now sign in with 1 tap.`
       );
@@ -140,6 +160,7 @@ export const SettingsScreen: React.FC = () => {
       if (err instanceof PasskeyCancelledError) {
         toast.info(err.message);
       } else {
+        playSound('error');
         toast.error(
           toFriendlyErrorMessage(err, 'Could not set up biometric passkey on this device.')
         );
@@ -189,6 +210,7 @@ export const SettingsScreen: React.FC = () => {
     setMpinError('');
     if (val.length === 4) {
       if (val !== firstMpin) {
+        playSound('error', { fromUserGesture: true });
         setMpinError('MPINs do not match. Please enter again.');
         setConfirmMpin('');
         return;
@@ -204,9 +226,11 @@ export const SettingsScreen: React.FC = () => {
         }
         setMpinEnabled(true);
         hapticSuccess();
+        playSound('submitSuccess');
         toast.success('4-digit MPIN Quick Unlock activated for this device!');
         setMpinSheetOpen(false);
       } catch (err: any) {
+        playSound('error');
         setMpinError(
           toFriendlyErrorMessage(err, 'Choose a stronger 4-digit MPIN (avoid 1234 or repeating digits).')
         );
@@ -717,6 +741,180 @@ export const SettingsScreen: React.FC = () => {
                 High Contrast, Motion &amp; Touch Settings
               </span>
               <ChevronRight className="h-4 w-4 text-muted" />
+            </button>
+          </div>
+        </MobileCard>
+
+        {/* Sound, Haptics & Motion Preferences */}
+        <MobileCard className="p-4 space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-blue-500/12 border border-blue-500/25 text-[#1D4ED8] dark:text-sky-300 flex items-center justify-center shrink-0">
+                {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+              </div>
+              <div>
+                <h2 className="font-heading font-extrabold text-sm text-foreground">
+                  Sound, Haptics &amp; Motion
+                </h2>
+                <p className="text-[11px] text-muted leading-snug">
+                  Subtle interface audio, tactile feedback &amp; comfort
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {!audioSupported && (
+            <p className="text-[11px] text-muted bg-background border border-border/80 rounded-xl p-2.5 leading-relaxed">
+              Web Audio playback is unavailable in this environment; all visual and status feedback remains active.
+            </p>
+          )}
+
+          {/* Sound Effects Toggle */}
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-foreground">Sound Effects</p>
+              <p className="text-[11px] text-muted leading-snug">
+                Soft confirmations, airy refresh cues &amp; quiet pings
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={soundEnabled}
+              aria-label="Sound Effects"
+              data-compact-touch="true"
+              onClick={() => {
+                hapticSelection();
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (next) {
+                  setTimeout(() => playSound('buttonPress', { fromUserGesture: true }), 10);
+                }
+              }}
+              className={`relative h-7 w-12 rounded-full transition-colors shrink-0 cursor-pointer ${
+                soundEnabled ? 'bg-primary' : 'bg-surface-2 border border-border'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  soundEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Sound Volume Slider */}
+          <div
+            className={`space-y-2 pt-3 border-t border-border/70 transition-opacity ${
+              soundEnabled ? 'opacity-100' : 'opacity-50'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="eduscholar-sound-volume"
+                className="text-xs font-bold text-foreground inline-flex items-center gap-1.5"
+              >
+                <Sliders className="h-3.5 w-3.5 text-primary" />
+                Sound Volume
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-extrabold text-primary tabular-nums">
+                  {Math.round(soundVolume * 100)}%
+                </span>
+                <button
+                  type="button"
+                  disabled={!soundEnabled || soundVolume <= 0}
+                  onClick={() => {
+                    tapHaptic();
+                    playSound('submitSuccess', { fromUserGesture: true });
+                  }}
+                  className="px-2 py-0.5 rounded-lg glass-tile text-[10.5px] font-bold text-[#1D4ED8] dark:text-sky-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Preview
+                </button>
+              </div>
+            </div>
+            <input
+              id="eduscholar-sound-volume"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              disabled={!soundEnabled}
+              aria-label="Sound Volume"
+              value={Math.round(soundVolume * 100)}
+              onChange={(e) => setSoundVolume(Number(e.target.value) / 100)}
+              onMouseUp={() => playSound('buttonPress', { fromUserGesture: true })}
+              onTouchEnd={() => playSound('buttonPress', { fromUserGesture: true })}
+              className="w-full accent-[#1D4ED8] h-2 rounded-lg cursor-pointer disabled:cursor-not-allowed"
+            />
+          </div>
+
+          {/* Haptic Feedback Toggle */}
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/70">
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-foreground inline-flex items-center gap-1.5">
+                <Vibrate className="h-3.5 w-3.5 text-primary" />
+                Haptic Feedback
+              </p>
+              <p className="text-[11px] text-muted leading-snug">
+                Device vibration on key taps &amp; submissions (native mobile)
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hapticsEnabled}
+              aria-label="Haptic Feedback"
+              data-compact-touch="true"
+              onClick={() => {
+                const next = !hapticsEnabled;
+                setHapticsEnabled(next);
+                if (next) {
+                  setTimeout(() => hapticSelection(), 10);
+                }
+                playSound('buttonPress', { fromUserGesture: true });
+              }}
+              className={`relative h-7 w-12 rounded-full transition-colors shrink-0 cursor-pointer ${
+                hapticsEnabled ? 'bg-primary' : 'bg-surface-2 border border-border'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  hapticsEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Reduce Motion Toggle */}
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/70">
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-foreground">Reduce Motion</p>
+              <p className="text-[11px] text-muted leading-snug">
+                Minimizes transitions and continuous waves; syncs with device setting
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={reducedMotion}
+              aria-label="Reduce Motion"
+              data-compact-touch="true"
+              onClick={() => {
+                hapticSelection();
+                playSound('buttonPress', { fromUserGesture: true });
+                setReducedMotion(!reducedMotion);
+              }}
+              className={`relative h-7 w-12 rounded-full transition-colors shrink-0 cursor-pointer ${
+                reducedMotion ? 'bg-primary' : 'bg-surface-2 border border-border'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  reducedMotion ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
             </button>
           </div>
         </MobileCard>

@@ -84,8 +84,30 @@ export function resolveWebSocketUrl(): string {
   return `${proto}//${host}/ws`;
 }
 
+const HAPTICS_ENABLED_KEY = 'eduscholar_mobile_haptics_enabled';
+
+export function getSavedHapticsEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(HAPTICS_ENABLED_KEY);
+    if (raw === '0' || raw === 'false') return false;
+    if (raw === '1' || raw === 'true') return true;
+  } catch {
+    // ignore storage errors
+  }
+  return true;
+}
+
+export function saveHapticsEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(HAPTICS_ENABLED_KEY, enabled ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function canVibrate(): boolean {
   if (!isNativeAndroid()) return false;
+  if (!getSavedHapticsEnabled()) return false;
   try {
     if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-motion') === 'reduced') {
       return false;

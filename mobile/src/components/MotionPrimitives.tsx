@@ -1,23 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { WifiOff, RefreshCw, Bell } from 'lucide-react';
-import { tapHaptic } from '../utils/serverConfig';
+import { WifiOff, RefreshCw, Bell, AlertCircle } from 'lucide-react';
+import {
+  tapHaptic,
+  hapticSelection,
+  hapticSuccess,
+  hapticError,
+} from '../utils/serverConfig';
+import { playSound } from '../utils/soundManager';
+import {
+  SPRING_SNAPPY,
+  SPRING_GENTLE,
+  EASE_SMOOTH,
+  DURATION,
+  elasticPullDistance,
+} from '../utils/motion';
 
-export const SPRING_SNAPPY = {
-  type: 'spring' as const,
-  stiffness: 420,
-  damping: 34,
-  mass: 0.8,
-};
-
-export const SPRING_GENTLE = {
-  type: 'spring' as const,
-  stiffness: 340,
-  damping: 32,
-  mass: 0.9,
-};
-
-export const EASE_SMOOTH = [0.22, 1, 0.36, 1] as const;
+export { SPRING_SNAPPY, SPRING_GENTLE, EASE_SMOOTH, DURATION };
 
 /**
  * Signature GovServe flowing royal-blue & warm-gold decorative wave ribbon.
@@ -317,13 +316,14 @@ export const NotificationBellButton: React.FC<{
       return;
     }
     if (seen === -1) {
-      // First load in this session with unread notices -> gentle one-time chime
+      // First load in this session with unread notices -> gentle one-time visual chime
       setSessionSeenUnread(unreadCount);
       if (!prefersReduced) setChimeNonce((n) => n + 1);
     } else if (unreadCount > seen) {
-      // Genuine new notification arrived -> tasteful chime
+      // Genuine new notification arrived -> tasteful chime + quiet notification ping (if audio unlocked)
       setSessionSeenUnread(unreadCount);
       if (!prefersReduced) setChimeNonce((n) => n + 1);
+      playSound('notificationPing');
     } else if (unreadCount < seen) {
       // User read notifications -> sync lowered baseline without animating
       setSessionSeenUnread(unreadCount);
@@ -412,57 +412,202 @@ export const OfflineBanner: React.FC = () => {
 };
 
 /**
- * Native-style touch Pull-to-Refresh wrapper for mobile screens.
+ * Refined SVG stroke-draw checkmark (400-550ms) for confirmed success states.
+ */
+export const AnimatedCheckmark: React.FC<{
+  size?: number;
+  className?: string;
+  strokeWidth?: number;
+}> = ({ size = 18, className = 'text-current', strokeWidth = 2.6 }) => {
+  const prefersReduced = useReducedMotion();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <motion.path
+        d="M5 12.5l4.2 4.3L19 7"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={prefersReduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.4 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={
+          prefersReduced
+            ? { duration: 0 }
+            : { duration: 0.44, ease: EASE_SMOOTH }
+        }
+      />
+    </svg>
+  );
+};
+
+/**
+ * Subtle damped shake wrapper for warning/error states without flashing.
+ */
+export const ShakeOnError: React.FC<{
+  triggerKey: string | number | boolean;
+  children: React.ReactNode;
+  className?: string;
+}> = ({ triggerKey, children, className = '' }) => {
+  const prefersReduced = useReducedMotion();
+  return (
+    <motion.div
+      key={String(triggerKey)}
+      initial={prefersReduced ? false : { x: -6 }}
+      animate={prefersReduced ? { x: 0 } : { x: [0, -6, 6, -4, 3, 0] }}
+      transition={prefersReduced ? { duration: 0 } : { duration: 0.34, ease: EASE_SMOOTH }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+/**
+ * Smooth accordion/expandable panel (reduced-motion safe).
+ */
+export const ExpandableSection: React.FC<{
+  open: boolean;
+  children: React.ReactNode;
+  className?: string;
+}> = ({ open, children, className = '' }) => {
+  const prefersReduced = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          initial={prefersReduced ? false : { height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={prefersReduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          transition={
+            prefersReduced
+              ? { duration: 0 }
+              : { duration: DURATION.small, ease: EASE_SMOOTH }
+          }
+          className={`overflow-hidden ${className}`}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+/**
+ * Native-style elastic Pull-to-Refresh wrapper with Blue Liquid Glass indicator,
+ * lock-guarded in-flight protection, completion confirmation, failure state,
+ * and coordinated sound/haptic feedback.
  */
 export const PullToRefresh: React.FC<{
-  onRefresh: () => Promise<void> | void;
+  onRefresh: () => Promise<boolean | void> | boolean | void;
   children: React.ReactNode;
   className?: string;
 }> = ({ onRefresh, children, className = '' }) => {
+  const prefersReduced = useReducedMotion();
   const startY = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
+  const thresholdTriggeredRef = useRef(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [pullY, setPullY] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'pulling' | 'refreshing' | 'success' | 'error'>('idle');
 
   const THRESHOLD = 68;
 
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    };
+  }, []);
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (window.scrollY <= 2 && !refreshing) {
+    if (window.scrollY <= 2 && !inFlightRef.current) {
       startY.current = e.touches[0].clientY;
+      thresholdTriggeredRef.current = false;
     } else {
       startY.current = null;
     }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (startY.current === null || refreshing) return;
+    if (startY.current === null || inFlightRef.current) return;
     const dy = e.touches[0].clientY - startY.current;
     if (dy > 0 && window.scrollY <= 2) {
-      const damped = Math.min(96, dy * 0.45);
+      const damped = prefersReduced
+        ? Math.min(THRESHOLD + 6, dy * 0.45)
+        : elasticPullDistance(dy, 102);
       setPullY(damped);
+      setPhase('pulling');
+
+      if (damped >= THRESHOLD && !thresholdTriggeredRef.current) {
+        thresholdTriggeredRef.current = true;
+        hapticSelection();
+        playSound('refreshPull', { fromUserGesture: true });
+      } else if (damped < THRESHOLD * 0.85) {
+        thresholdTriggeredRef.current = false;
+      }
     } else {
       setPullY(0);
+      setPhase('idle');
     }
   };
 
   const handleTouchEnd = async () => {
     if (startY.current === null) return;
     startY.current = null;
-    if (pullY >= THRESHOLD && !refreshing) {
-      tapHaptic();
-      setRefreshing(true);
-      setPullY(46);
-      try {
-        await onRefresh();
-      } finally {
-        setTimeout(() => {
-          setRefreshing(false);
-          setPullY(0);
-        }, 320);
+
+    if (pullY >= THRESHOLD && !inFlightRef.current) {
+      inFlightRef.current = true;
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (!thresholdTriggeredRef.current) {
+        playSound('refreshPull', { fromUserGesture: true });
       }
+      tapHaptic();
+      setPhase('refreshing');
+      setPullY(46);
+
+      let succeeded = true;
+      try {
+        const result = await onRefresh();
+        if (result === false) {
+          succeeded = false;
+        }
+      } catch {
+        succeeded = false;
+      }
+
+      if (succeeded) {
+        setPhase('success');
+        hapticSuccess();
+        playSound('refreshComplete');
+      } else {
+        setPhase('error');
+        hapticError();
+        playSound('error');
+      }
+
+      settleTimerRef.current = setTimeout(() => {
+        inFlightRef.current = false;
+        setPhase('idle');
+        setPullY(0);
+      }, succeeded ? 620 : 880);
     } else {
       setPullY(0);
+      if (!inFlightRef.current) setPhase('idle');
     }
   };
+
+  const visible = pullY > 10 || phase === 'refreshing' || phase === 'success' || phase === 'error';
+  const progress = Math.min(1, pullY / THRESHOLD);
+  const ringR = 7;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringOffset = ringCirc * (1 - progress);
 
   return (
     <div
@@ -472,24 +617,65 @@ export const PullToRefresh: React.FC<{
       className={`relative flex-1 flex flex-col ${className}`}
     >
       <AnimatePresence>
-        {(pullY > 10 || refreshing) && (
+        {visible && (
           <motion.div
-            initial={{ opacity: 0, y: -24 }}
-            animate={{ opacity: 1, y: Math.min(18, pullY * 0.3) }}
-            exit={{ opacity: 0, y: -24 }}
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -24, scale: 0.92 }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              y: phase === 'pulling' ? Math.min(20, pullY * 0.28) : 14,
+            }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -20, scale: 0.94 }}
+            transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
             className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none"
           >
-            <div className="px-3.5 py-1.5 rounded-full bg-surface border border-border card-floating flex items-center gap-2 text-[11px] font-bold text-primary">
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
-                style={
-                  !refreshing
-                    ? { transform: `rotate(${Math.min(360, pullY * 4)}deg)` }
-                    : undefined
-                }
-              />
+            <div
+              className={`px-3.5 py-1.5 rounded-full backdrop-blur-xl border flex items-center gap-2 text-[11px] font-extrabold shadow-[0_12px_28px_-10px_rgba(29,78,216,0.45)] ${
+                phase === 'error'
+                  ? 'bg-rose-50/95 dark:bg-rose-950/90 border-rose-300/80 dark:border-rose-700/70 text-rose-700 dark:text-rose-200'
+                  : phase === 'success'
+                  ? 'glass-pill-blue text-white'
+                  : 'glass-hero-card text-[#1D4ED8] dark:text-sky-200'
+              }`}
+            >
+              {phase === 'success' ? (
+                <AnimatedCheckmark size={14} className="text-sky-200 shrink-0" strokeWidth={2.8} />
+              ) : phase === 'error' ? (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              ) : phase === 'refreshing' ? (
+                <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${prefersReduced ? '' : 'animate-spin'}`} />
+              ) : (
+                <span className="relative h-4 w-4 inline-flex items-center justify-center shrink-0">
+                  <svg className="h-4 w-4 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
+                    <circle
+                      cx="9"
+                      cy="9"
+                      r={ringR}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeOpacity="0.22"
+                      strokeWidth="2"
+                    />
+                    <circle
+                      cx="9"
+                      cy="9"
+                      r={ringR}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCirc}
+                      strokeDashoffset={ringOffset}
+                    />
+                  </svg>
+                </span>
+              )}
               <span>
-                {refreshing
+                {phase === 'success'
+                  ? 'Updated'
+                  : phase === 'error'
+                  ? "Couldn't refresh"
+                  : phase === 'refreshing'
                   ? 'Updating...'
                   : pullY >= THRESHOLD
                   ? 'Release to refresh'
@@ -499,7 +685,19 @@ export const PullToRefresh: React.FC<{
           </motion.div>
         )}
       </AnimatePresence>
-      {children}
+      <motion.div
+        animate={
+          prefersReduced
+            ? undefined
+            : {
+                y: phase === 'pulling' ? Math.min(24, pullY * 0.25) : 0,
+              }
+        }
+        transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+        className="flex-1 flex flex-col"
+      >
+        {children}
+      </motion.div>
     </div>
   );
 };

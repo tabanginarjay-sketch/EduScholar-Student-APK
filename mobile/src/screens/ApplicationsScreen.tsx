@@ -77,16 +77,18 @@ export const ApplicationsScreen: React.FC = () => {
   const [amendCategory, setAmendCategory] = useState('Amended Requirement');
   const [resubmitting, setResubmitting] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     setError(null);
     try {
       const res = await getMyApplications();
       setApplications(Array.isArray(res.data) ? res.data : []);
+      return true;
     } catch (err: any) {
       setError(
         toFriendlyErrorMessage(err, "We're temporarily unable to retrieve your applications.")
       );
+      return false;
     } finally {
       setLoading(false);
     }

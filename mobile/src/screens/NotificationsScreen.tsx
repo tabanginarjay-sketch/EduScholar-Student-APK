@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Bell,
   CheckCheck,
@@ -19,6 +20,8 @@ import { useRealtime } from '../context/RealtimeContext';
 import type { AppNotification } from '../types';
 import { formatShortDate } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
+import { hapticSuccess, hapticError } from '../utils/serverConfig';
+import { playSound } from '../utils/soundManager';
 import {
   SubScreenHeader,
   MobileCard,
@@ -28,9 +31,11 @@ import {
   BottomSheet,
   StatusPill,
 } from '../components/MobilePrimitives';
+import { StaggerList, StaggerItem, EASE_SMOOTH } from '../components/MotionPrimitives';
 
 export const NotificationsScreen: React.FC = () => {
   const navigate = useNavigate();
+  const prefersReduced = useReducedMotion();
   const { refreshUnreadCount, subscribe } = useRealtime();
 
   const [items, setItems] = useState<AppNotification[]>([]);
@@ -96,8 +101,12 @@ export const NotificationsScreen: React.FC = () => {
       await markAllNotificationsRead();
       setItems((prev) => prev.map((n) => ({ ...n, read: true })));
       await refreshUnreadCount();
+      hapticSuccess();
+      playSound('submitSuccess', { fromUserGesture: true });
       toast.success('All notifications marked as read.');
     } catch {
+      hapticError();
+      playSound('error', { fromUserGesture: true });
       toast.error('Failed to mark notifications as read.');
     } finally {
       setMarkingAll(false);
@@ -183,41 +192,52 @@ export const NotificationsScreen: React.FC = () => {
             description="Application updates, document verification results, and disbursement notices will appear here."
           />
         ) : (
-          <div className="space-y-2.5">
+          <StaggerList className="space-y-2.5" staggerDelay={0.035}>
             {filtered.map((item) => {
               const style = getTypeIcon(item.type);
               return (
-                <MobileCard
-                  key={item.id}
-                  onClick={() => handleOpenItem(item)}
-                  className={`p-3.5 flex items-start gap-3 ${!item.read ? 'border-primary/40 bg-blue-50/35 dark:bg-blue-950/20' : ''
+                <StaggerItem key={item.id}>
+                  <MobileCard
+                    onClick={() => handleOpenItem(item)}
+                    className={`p-3.5 flex items-start gap-3 transition-colors duration-200 ${
+                      !item.read ? 'border-primary/40 bg-blue-50/35 dark:bg-blue-950/20' : ''
                     }`}
-                >
-                  <div
-                    className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${style.cls}`}
                   >
-                    {style.icon}
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-foreground truncate">{item.title}</p>
-                      {!item.read && (
-                        <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
-                      )}
+                    <div
+                      className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${style.cls}`}
+                    >
+                      {style.icon}
                     </div>
-                    <p className="text-xs text-muted line-clamp-2 leading-relaxed">
-                      {item.message}
-                    </p>
-                    <p className="text-[10px] text-muted font-medium">
-                      {formatShortDate(item.created_at)}
-                      {item.sender ? ` • ${item.sender}` : ''}
-                    </p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-muted shrink-0 self-center" />
-                </MobileCard>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-foreground truncate">{item.title}</p>
+                        {!item.read && (
+                          <span className="relative flex h-2 w-2 shrink-0" aria-label="Unread">
+                            {!prefersReduced && (
+                              <motion.span
+                                animate={{ scale: [1, 1.8, 1], opacity: [0.65, 0, 0.65] }}
+                                transition={{ duration: 2.2, repeat: Infinity, ease: EASE_SMOOTH }}
+                                className="absolute inset-0 rounded-full bg-primary"
+                              />
+                            )}
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted line-clamp-2 leading-relaxed">
+                        {item.message}
+                      </p>
+                      <p className="text-[10px] text-muted font-medium">
+                        {formatShortDate(item.created_at)}
+                        {item.sender ? ` • ${item.sender}` : ''}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted shrink-0 self-center" />
+                  </MobileCard>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerList>
         )}
       </div>
 

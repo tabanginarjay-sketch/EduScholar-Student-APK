@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { tapHaptic } from '../utils/serverConfig';
-import { EASE_SMOOTH, SPRING_GENTLE } from './MotionPrimitives';
+import { playSound } from '../utils/soundManager';
+import { EASE_SMOOTH, SPRING_GENTLE, DURATION } from './MotionPrimitives';
 
 /**
  * Translucent GovServe Blue Liquid Glass Card with subtle specular top edge,
@@ -52,12 +53,14 @@ export const LiquidGlassCard: React.FC<{
         tabIndex={0}
         onClick={() => {
           tapHaptic();
+          playSound('buttonPress', { fromUserGesture: true });
           onClick();
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             tapHaptic();
+            playSound('buttonPress', { fromUserGesture: true });
             onClick();
           }
         }}
@@ -121,6 +124,7 @@ export const LiquidServiceTile: React.FC<{
       transition={SPRING_GENTLE}
       onClick={() => {
         tapHaptic();
+        playSound('buttonPress', { fromUserGesture: true });
         onClick();
       }}
       className="group relative flex flex-col items-center gap-1.5 w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-2xl py-0.5"
@@ -199,6 +203,7 @@ export const AskGovServeAssistant: React.FC<{
 
   const handleNavigate = (to: string) => {
     tapHaptic();
+    playSound('buttonPress', { fromUserGesture: true });
     setOpen(false);
     navigate(to);
   };
@@ -223,14 +228,33 @@ export const AskGovServeAssistant: React.FC<{
               <motion.button
                 type="button"
                 layoutId={prefersReduced ? undefined : 'askGovServeGlassShell'}
+                animate={
+                  prefersReduced
+                    ? undefined
+                    : { y: [0, -2.5, 0] }
+                }
+                transition={
+                  prefersReduced
+                    ? undefined
+                    : { y: { duration: 3.4, repeat: Infinity, ease: 'easeInOut' } }
+                }
                 whileTap={prefersReduced ? undefined : { scale: 0.94 }}
                 onClick={() => {
                   tapHaptic();
+                  playSound('modalOpen', { fromUserGesture: true });
                   setOpen(true);
                 }}
                 aria-label="Open Ask GovServe Assistant"
-                className="pointer-events-auto glass-pill-blue glass-sheen h-9 px-3 rounded-full text-white inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                className="pointer-events-auto relative glass-pill-blue glass-sheen h-9 px-3 rounded-full text-white inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
               >
+                {!prefersReduced && (
+                  <motion.span
+                    aria-hidden="true"
+                    animate={{ opacity: [0.18, 0.45, 0.18], scale: [0.96, 1.05, 0.96] }}
+                    transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute -inset-0.5 rounded-full bg-sky-400/25 blur-[2px] -z-10"
+                  />
+                )}
                 <span className="h-5.5 w-5.5 rounded-full bg-white/18 border border-white/30 inline-flex items-center justify-center shrink-0">
                   <Sparkles className="h-3 w-3 text-sky-100" />
                 </span>
@@ -250,7 +274,7 @@ export const AskGovServeAssistant: React.FC<{
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReduced ? 0 : 0.18 }}
+            transition={{ duration: prefersReduced ? 0 : DURATION.modal * 0.7 }}
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-50 flex items-end justify-center bg-[#06122A]/45 backdrop-blur-[4px] px-3 pb-[calc(16px+env(safe-area-inset-bottom,0px))]"
           >
@@ -262,7 +286,7 @@ export const AskGovServeAssistant: React.FC<{
               initial={prefersReduced ? false : { y: 24, opacity: 0.85 }}
               animate={{ y: 0, opacity: 1 }}
               exit={prefersReduced ? { opacity: 0 } : { y: 20, opacity: 0 }}
-              transition={prefersReduced ? { duration: 0 } : { duration: 0.24, ease: EASE_SMOOTH }}
+              transition={prefersReduced ? { duration: 0 } : { duration: DURATION.modal, ease: EASE_SMOOTH }}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-[404px] rounded-[28px] glass-hero-card overflow-hidden"
             >

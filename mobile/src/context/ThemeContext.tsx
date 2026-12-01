@@ -1,7 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { isNativeAndroid } from '../utils/serverConfig';
+import {
+  isNativeAndroid,
+  getSavedHapticsEnabled,
+  saveHapticsEnabled,
+} from '../utils/serverConfig';
+import {
+  getSavedSoundEnabled,
+  saveSoundEnabled,
+  getSavedSoundVolume,
+  saveSoundVolume,
+  clampVolume,
+  bindSoundGestureUnlock,
+  disposeSoundManager,
+} from '../utils/soundManager';
 
 export type ThemeMode = 'light' | 'dark';
 export type FontScale = 'sm' | 'md' | 'lg' | 'xl';
@@ -12,12 +25,18 @@ interface ThemeContextValue {
   highContrast: boolean;
   reducedMotion: boolean;
   largeTouchTargets: boolean;
+  soundEnabled: boolean;
+  soundVolume: number;
+  hapticsEnabled: boolean;
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
   setFontScale: (scale: FontScale) => void;
   setHighContrast: (enabled: boolean) => void;
   setReducedMotion: (enabled: boolean) => void;
   setLargeTouchTargets: (enabled: boolean) => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  setSoundVolume: (volume: number) => void;
+  setHapticsEnabled: (enabled: boolean) => void;
   resetAccessibility: () => void;
 }
 
@@ -59,8 +78,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const saved = localStorage.getItem(MOTION_KEY);
       if (saved === '1') return true;
       if (saved === '0') return false;
-      return typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      return (
+        typeof window !== 'undefined' &&
+        Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      );
     } catch {
       return false;
     }
@@ -73,6 +94,41 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return false;
     }
   });
+
+  const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => getSavedSoundEnabled());
+  const [soundVolume, setSoundVolumeState] = useState<number>(() => getSavedSoundVolume());
+  const [hapticsEnabled, setHapticsEnabledState] = useState<boolean>(() =>
+    getSavedHapticsEnabled()
+  );
+
+  // Bind passive autoplay gesture unlock for Web Audio & clean up audio context on teardown
+  useEffect(() => {
+    const unbind = bindSoundGestureUnlock();
+    return () => {
+      unbind();
+      void disposeSoundManager();
+    };
+  }, []);
+
+  // Dynamically follow system prefers-reduced-motion if user has not set an explicit app override
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (evt: MediaQueryListEvent) => {
+      try {
+        const saved = localStorage.getItem(MOTION_KEY);
+        if (saved === null) {
+          setReducedMotionState(evt.matches);
+        }
+      } catch {
+        setReducedMotionState(evt.matches);
+      }
+    };
+    mq.addEventListener?.('change', onChange);
+    return () => {
+      mq.removeEventListener?.('change', onChange);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -134,12 +190,28 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {}
   }, [largeTouchTargets]);
 
+  useEffect(() => {
+    saveSoundEnabled(soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    saveSoundVolume(soundVolume);
+  }, [soundVolume]);
+
+  useEffect(() => {
+    saveHapticsEnabled(hapticsEnabled);
+  }, [hapticsEnabled]);
+
   const setTheme = (mode: ThemeMode) => setThemeState(mode);
   const toggleTheme = () => setThemeState((t) => (t === 'dark' ? 'light' : 'dark'));
   const setFontScale = (scale: FontScale) => setFontScaleState(scale);
   const setHighContrast = (enabled: boolean) => setHighContrastState(enabled);
   const setReducedMotion = (enabled: boolean) => setReducedMotionState(enabled);
   const setLargeTouchTargets = (enabled: boolean) => setLargeTouchTargetsState(enabled);
+  const setSoundEnabled = (enabled: boolean) => setSoundEnabledState(enabled);
+  const setSoundVolume = (volume: number) => setSoundVolumeState(clampVolume(volume));
+  const setHapticsEnabled = (enabled: boolean) => setHapticsEnabledState(enabled);
+
   const resetAccessibility = () => {
     setFontScaleState('md');
     setHighContrastState(false);
@@ -155,12 +227,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         highContrast,
         reducedMotion,
         largeTouchTargets,
+        soundEnabled,
+        soundVolume,
+        hapticsEnabled,
         setTheme,
         toggleTheme,
         setFontScale,
         setHighContrast,
         setReducedMotion,
         setLargeTouchTargets,
+        setSoundEnabled,
+        setSoundVolume,
+        setHapticsEnabled,
         resetAccessibility,
       }}
     >

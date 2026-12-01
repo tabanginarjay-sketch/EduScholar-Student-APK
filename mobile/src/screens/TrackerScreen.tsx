@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
-  Check,
   Clock,
   AlertTriangle,
   XCircle,
@@ -34,11 +33,13 @@ import {
   PullToRefresh,
   StaggerList,
   StaggerItem,
+  AnimatedCheckmark,
   EASE_SMOOTH,
 } from '../components/MotionPrimitives';
 
 export const TrackerScreen: React.FC = () => {
   const navigate = useNavigate();
+  const prefersReduced = useReducedMotion();
   const { subscribe, isConnected } = useRealtime();
   const [applications, setApplications] = useState<StudentApplication[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -46,16 +47,18 @@ export const TrackerScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (isRefresh = false) => {
+  const load = useCallback(async (isRefresh = false): Promise<boolean> => {
     if (isRefresh) setRefreshing(true);
     setError(null);
     try {
       const res = await getMyApplications();
       setApplications(Array.isArray(res.data) ? res.data : []);
+      return true;
     } catch (err: any) {
       setError(
         toFriendlyErrorMessage(err, "We're temporarily unable to load your verification timeline.")
       );
+      return false;
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -247,7 +250,7 @@ export const TrackerScreen: React.FC = () => {
                       >
                         <div className="flex flex-col items-center shrink-0">
                           <div
-                            className={`h-9 w-9 rounded-2xl flex items-center justify-center text-xs font-extrabold transition-all ${
+                            className={`relative h-9 w-9 rounded-2xl flex items-center justify-center text-xs font-extrabold transition-all ${
                               isErrorStage
                                 ? 'bg-rose-500 text-white shadow-sm'
                                 : isActionStage
@@ -259,12 +262,20 @@ export const TrackerScreen: React.FC = () => {
                                 : 'bg-surface-2 text-muted border border-border'
                             }`}
                           >
+                            {isCurrent && !isErrorStage && !isActionStage && !prefersReduced && (
+                              <motion.span
+                                aria-hidden="true"
+                                animate={{ scale: [1, 1.24, 1], opacity: [0.45, 0, 0.45] }}
+                                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                                className="absolute inset-0 rounded-2xl border-2 border-blue-400 pointer-events-none"
+                              />
+                            )}
                             {isErrorStage ? (
                               <XCircle className="h-4.5 w-4.5" />
                             ) : isActionStage ? (
                               <AlertTriangle className="h-4.5 w-4.5" />
                             ) : isCompleted ? (
-                              <Check className="h-4.5 w-4.5" strokeWidth={2.8} />
+                              <AnimatedCheckmark size={18} className="text-white" strokeWidth={2.8} />
                             ) : isCurrent ? (
                               <Clock className="h-4.5 w-4.5" />
                             ) : (
@@ -272,7 +283,15 @@ export const TrackerScreen: React.FC = () => {
                             )}
                           </div>
                           {!isLast && (
-                            <div
+                            <motion.div
+                              initial={prefersReduced ? false : { scaleY: 0 }}
+                              animate={{ scaleY: 1 }}
+                              transition={{
+                                duration: prefersReduced ? 0 : 0.35,
+                                delay: prefersReduced ? 0 : idx * 0.055 + 0.08,
+                                ease: EASE_SMOOTH,
+                              }}
+                              style={{ transformOrigin: 'top' }}
                               className={`w-[2.5px] flex-1 min-h-[26px] my-1 rounded-full ${
                                 isCompleted ? 'bg-emerald-400' : 'bg-border'
                               }`}
@@ -280,7 +299,13 @@ export const TrackerScreen: React.FC = () => {
                           )}
                         </div>
 
-                        <div className={`min-w-0 flex-1 ${isLast ? 'pb-1' : 'pb-4'}`}>
+                        <div
+                          className={`min-w-0 flex-1 ${isLast ? 'pb-1' : 'pb-4'} ${
+                            isCurrent && !isErrorStage && !isActionStage
+                              ? 'rounded-2xl px-3 py-2 -mx-1 bg-blue-500/6 dark:bg-blue-400/10 border border-blue-400/25'
+                              : ''
+                          }`}
+                        >
                           <div className="flex items-center justify-between gap-2">
                             <p
                               className={`font-heading font-extrabold text-[13.5px] ${

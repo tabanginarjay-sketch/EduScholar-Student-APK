@@ -1,4 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
+import { useTheme } from '../context/ThemeContext';
 
 export type ProgramVisualScene =
   | 'honors_shs'
@@ -24,111 +26,49 @@ export type ProgramVisualScene =
 
 export interface ProgramVisualMeta {
   scene: ProgramVisualScene;
-  gifSrc: string;
+  videoSrc: string;
+  posterSrc: string;
   backdropSrc: string;
   gradientClass: string;
   motionTag: string;
 }
 
+function makeMeta(
+  scene: ProgramVisualScene,
+  slug: string,
+  motionTag: string,
+  gradientClass = 'from-[#071430]/85 via-[#0B1E45]/22 to-[#071430]/55'
+): ProgramVisualMeta {
+  const posterSrc = `/media/videos/${slug}.jpg`;
+  return {
+    scene,
+    videoSrc: `/media/videos/${slug}.mp4`,
+    posterSrc,
+    backdropSrc: posterSrc,
+    gradientClass,
+    motionTag,
+  };
+}
+
 const CODE_TO_VISUAL: Record<string, ProgramVisualMeta> = {
-  'shs-academic': {
-    scene: 'honors_shs',
-    gifSrc: '/media/programs/shs-academic.gif',
-    backdropSrc: '/media/programs/shs-academic.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'SHS Academic Honors',
-  },
-  'shs-specialized': {
-    scene: 'specialized_shs',
-    gifSrc: '/media/programs/shs-specialized.gif',
-    backdropSrc: '/media/programs/shs-specialized.gif',
-    gradientClass: 'from-[#071633]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Specialized Science High',
-  },
-  'shs-athletic': {
-    scene: 'athletic_arts',
-    gifSrc: '/media/programs/shs-athletic.gif',
-    backdropSrc: '/media/programs/shs-athletic.gif',
-    gradientClass: 'from-[#081633]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Athletic & Creative Arts',
-  },
-  'shs-youth-leaders': {
-    scene: 'youth_leaders',
-    gifSrc: '/media/programs/shs-youth-leaders.gif',
-    backdropSrc: '/media/programs/shs-youth-leaders.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Youth Civic Leadership',
-  },
-  'tertiary-excel': {
-    scene: 'tertiary_merit',
-    gifSrc: '/media/programs/tertiary-excel.gif',
-    backdropSrc: '/media/programs/tertiary-excel.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Tertiary Excellence',
-  },
-  'tertiary-academic': {
-    scene: 'tertiary_academic',
-    gifSrc: '/media/programs/tertiary-academic.gif',
-    backdropSrc: '/media/programs/tertiary-academic.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Tertiary Academic',
-  },
-  'tertiary-economic': {
-    scene: 'economic_aid',
-    gifSrc: '/media/programs/tertiary-economic.gif',
-    backdropSrc: '/media/programs/tertiary-economic.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Need-Based Equity Aid',
-  },
-  'tertiary-filipino': {
-    scene: 'filipino_lit',
-    gifSrc: '/media/programs/tertiary-filipino.gif',
-    backdropSrc: '/media/programs/tertiary-filipino.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Heritage & Panitikan',
-  },
-  'postgrad-thesis': {
-    scene: 'postgrad_thesis',
-    gifSrc: '/media/programs/postgrad-thesis.gif',
-    backdropSrc: '/media/programs/postgrad-thesis.gif',
-    gradientClass: 'from-[#081633]/78 via-transparent to-[#081736]/45',
-    motionTag: 'Postgrad & Thesis Defense',
-  },
-  'continuing-vocational': {
-    scene: 'vocational_review',
-    gifSrc: '/media/programs/continuing-vocational.gif',
-    backdropSrc: '/media/programs/continuing-vocational.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'Vocational & Exam Review',
-  },
-  'ws-qc-001': {
-    scene: 'ws_library',
-    gifSrc: '/media/programs/ws-library.gif',
-    backdropSrc: '/media/programs/ws-library.gif',
-    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
-    motionTag: 'QCU Library Aide',
-  },
-  'ws-qc-002': {
-    scene: 'ws_it_lab',
-    gifSrc: '/media/programs/ws-it-lab.gif',
-    backdropSrc: '/media/programs/ws-it-lab.gif',
-    gradientClass: 'from-[#081736]/65 via-transparent to-[#081736]/35',
-    motionTag: 'IT Computer Lab Aide',
-  },
-  'ws-qc-003': {
-    scene: 'ws_registrar',
-    gifSrc: '/media/programs/ws-registrar.gif',
-    backdropSrc: '/media/programs/ws-registrar.gif',
-    gradientClass: 'from-[#081736]/65 via-transparent to-[#081736]/35',
-    motionTag: 'Registrar Records Assistant',
-  },
-  'ws-qc-004': {
-    scene: 'ws_facilitator',
-    gifSrc: '/media/programs/ws-facilitator.gif',
-    backdropSrc: '/media/programs/ws-facilitator.gif',
-    gradientClass: 'from-[#081736]/65 via-transparent to-[#081736]/35',
-    motionTag: 'Youth Program Facilitator',
-  },
+  'shs-academic': makeMeta('honors_shs', 'shs-academic', 'SHS Academic Honors'),
+  'shs-specialized': makeMeta('specialized_shs', 'shs-specialized', 'Specialized Science High'),
+  'shs-athletic': makeMeta('athletic_arts', 'shs-athletic', 'Athletic & Creative Arts'),
+  'shs-youth-leaders': makeMeta('youth_leaders', 'shs-youth-leaders', 'Youth Civic Leadership'),
+  'tertiary-excel': makeMeta('tertiary_merit', 'tertiary-excel', 'Tertiary Excellence'),
+  'tertiary-academic': makeMeta('tertiary_academic', 'tertiary-academic', 'Tertiary Academic'),
+  'tertiary-economic': makeMeta('economic_aid', 'tertiary-economic', 'Need-Based Equity Aid'),
+  'tertiary-filipino': makeMeta('filipino_lit', 'tertiary-filipino', 'Heritage & Panitikan'),
+  'postgrad-thesis': makeMeta('postgrad_thesis', 'postgrad-thesis', 'Postgrad & Research'),
+  'continuing-vocational': makeMeta(
+    'vocational_review',
+    'continuing-vocational',
+    'Vocational & Technical Training'
+  ),
+  'ws-qc-001': makeMeta('ws_library', 'ws-library', 'QCU Library Aide'),
+  'ws-qc-002': makeMeta('ws_it_lab', 'ws-it-lab', 'IT Computer Lab Aide'),
+  'ws-qc-003': makeMeta('ws_registrar', 'ws-registrar', 'Registrar Records Assistant'),
+  'ws-qc-004': makeMeta('ws_facilitator', 'ws-facilitator', 'Youth Program Facilitator'),
 };
 
 export function inferProgramVisual(input: {
@@ -166,77 +106,78 @@ export function inferProgramVisual(input: {
   if (title.includes('registrar') || hay.includes('transcripts') || hay.includes('enrollment files')) {
     return CODE_TO_VISUAL['ws-qc-003'];
   }
-  if (title.includes('facilitator') || hay.includes('youth workshops') || hay.includes('seminar logistics')) {
+  if (
+    title.includes('facilitator') ||
+    hay.includes('youth workshops') ||
+    hay.includes('seminar logistics')
+  ) {
     return CODE_TO_VISUAL['ws-qc-004'];
   }
 
   // External opportunities distinct tracks
-  if (hay.includes('tech giants') || hay.includes('artificial intelligence') || hay.includes('data science')) {
-    return {
-      scene: 'ext_tech',
-      gifSrc: '/media/programs/ext-qc-tech.gif',
-      backdropSrc: '/media/programs/ext-qc-tech.gif',
-      gradientClass: 'from-[#071633]/75 via-transparent to-[#081736]/45',
-      motionTag: 'CS & AI STEM Grant',
-    };
+  if (
+    hay.includes('tech giants') ||
+    hay.includes('artificial intelligence') ||
+    hay.includes('data science')
+  ) {
+    return makeMeta('ext_tech', 'ext-qc-tech', 'CS & AI STEM Grant');
   }
-  if (hay.includes('dost') || hay.includes('junior level science') || hay.includes('physics') || hay.includes('robotics')) {
-    return {
-      scene: 'ext_dost',
-      gifSrc: '/media/programs/ext-dost-science.gif',
-      backdropSrc: '/media/programs/ext-dost-science.gif',
-      gradientClass: 'from-[#071633]/75 via-transparent to-[#081736]/45',
-      motionTag: 'DOST Science & Engineering',
-    };
+  if (
+    hay.includes('dost') ||
+    hay.includes('junior level science') ||
+    hay.includes('physics') ||
+    hay.includes('robotics')
+  ) {
+    return makeMeta('ext_dost', 'ext-dost-science', 'DOST Science & Engineering');
   }
   if (hay.includes('ched') || hay.includes('tulong dunong')) {
-    return {
-      scene: 'ext_ched',
-      gifSrc: '/media/programs/ext-ched-dunong.gif',
-      backdropSrc: '/media/programs/ext-ched-dunong.gif',
-      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
-      motionTag: 'CHED Tertiary Subsidy',
-    };
+    return makeMeta('ext_ched', 'ext-ched-dunong', 'CHED Tertiary Subsidy');
   }
 
   // Bursaries distinct tracks
-  if (title.includes('emergency') || hay.includes('calamities') || hay.includes('fire') || hay.includes('medical/economic')) {
-    return {
-      scene: 'emergency_relief',
-      gifSrc: '/media/programs/bursary-emergency.gif',
-      backdropSrc: '/media/programs/bursary-emergency.gif',
-      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
-      motionTag: 'Emergency Calamity Relief',
-    };
+  if (
+    title.includes('emergency') ||
+    hay.includes('calamities') ||
+    hay.includes('fire') ||
+    hay.includes('medical/economic')
+  ) {
+    return makeMeta('emergency_relief', 'bursary-emergency', 'Emergency Calamity Relief');
   }
-  if (title.includes('pwd') || title.includes('inclusive access') || hay.includes('assistive device') || hay.includes('sped')) {
-    return {
-      scene: 'pwd_access',
-      gifSrc: '/media/programs/bursary-pwd.gif',
-      backdropSrc: '/media/programs/bursary-pwd.gif',
-      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
-      motionTag: 'PWD & Inclusive Access',
-    };
+  if (
+    title.includes('pwd') ||
+    title.includes('inclusive access') ||
+    hay.includes('assistive device') ||
+    hay.includes('sped')
+  ) {
+    return makeMeta('pwd_access', 'bursary-pwd', 'PWD & Inclusive Access');
   }
   if (title.includes('solo-parent') || title.includes('solo parent')) {
-    return {
-      scene: 'solo_parent',
-      gifSrc: '/media/programs/bursary-solo-parent.gif',
-      backdropSrc: '/media/programs/bursary-solo-parent.gif',
-      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
-      motionTag: 'Solo-Parent Dependent Aid',
-    };
+    return makeMeta('solo_parent', 'bursary-solo-parent', 'Solo-Parent Dependent Aid');
   }
 
   // QCYDO scholarships title/description fallbacks
   if (hay.includes('specialized')) return CODE_TO_VISUAL['shs-specialized'];
   if (hay.includes('athletic') || hay.includes('performer')) return CODE_TO_VISUAL['shs-athletic'];
-  if (hay.includes('youth leader') || hay.includes('sangguniang kabataan')) return CODE_TO_VISUAL['shs-youth-leaders'];
-  if (hay.includes('filipino') || hay.includes('panitikan') || hay.includes('quezonian')) return CODE_TO_VISUAL['tertiary-filipino'];
-  if (hay.includes('postgrad') || hay.includes('doctorate') || hay.includes('master') || hay.includes('thesis')) {
+  if (hay.includes('youth leader') || hay.includes('sangguniang kabataan')) {
+    return CODE_TO_VISUAL['shs-youth-leaders'];
+  }
+  if (hay.includes('filipino') || hay.includes('panitikan') || hay.includes('quezonian')) {
+    return CODE_TO_VISUAL['tertiary-filipino'];
+  }
+  if (
+    hay.includes('postgrad') ||
+    hay.includes('doctorate') ||
+    hay.includes('master') ||
+    hay.includes('thesis')
+  ) {
     return CODE_TO_VISUAL['postgrad-thesis'];
   }
-  if (hay.includes('continuing') || hay.includes('vocational') || hay.includes('tesda') || hay.includes('board/bar')) {
+  if (
+    hay.includes('continuing') ||
+    hay.includes('vocational') ||
+    hay.includes('tesda') ||
+    hay.includes('board/bar')
+  ) {
     return CODE_TO_VISUAL['continuing-vocational'];
   }
   if (hay.includes('economic') || hay.includes('need-based') || hay.includes('kasambahay')) {
@@ -247,9 +188,23 @@ export function inferProgramVisual(input: {
   return CODE_TO_VISUAL['tertiary-academic'];
 }
 
+function isDataSaverActive(): boolean {
+  try {
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
+    return Boolean(conn?.saveData);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Unique description-accurate animated GIF banner per program/aid/work-study card.
- * Uses true looping .gif visual scenes without floating Lucide icon badges.
+ * Viewport-aware, seamless looping H.264 MP4 video banner for Programs & Aid cards.
+ *
+ * Performance & Accessibility:
+ * - Lazy loads video source only when near viewport (`rootMargin: 240px`).
+ * - Plays only while card is visible in viewport; pauses immediately when scrolled away or tab hidden.
+ * - Falls back cleanly to a sharp static JPEG poster under Reduced Motion, Data Saver (`saveData`),
+ *   or if video decoding fails.
  */
 export const ProgramMotionBanner: React.FC<{
   code?: string;
@@ -278,6 +233,23 @@ export const ProgramMotionBanner: React.FC<{
   bottomLeftSlot,
   bottomRightSlot,
 }) => {
+  const { reducedMotion } = useTheme();
+  const osReduced = useReducedMotion();
+  const prefersReduced = Boolean(osReduced || reducedMotion);
+  const saveData = isDataSaverActive();
+  const useStaticPoster = prefersReduced || saveData;
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const [nearViewport, setNearViewport] = useState(
+    () => typeof IntersectionObserver === 'undefined'
+  );
+  const [inViewport, setInViewport] = useState(
+    () => typeof IntersectionObserver === 'undefined'
+  );
+  const [videoFailed, setVideoFailed] = useState(false);
+
   const visual = useMemo(
     () =>
       inferProgramVisual({
@@ -292,18 +264,118 @@ export const ProgramMotionBanner: React.FC<{
     [code, title, description, category, level, provider, fallbackBanner]
   );
 
+  // Reset error state if clip changes
+  useEffect(() => {
+    setVideoFailed(false);
+  }, [visual.videoSrc]);
+
+  // Preload/mount observer (`240px` margin) + active playback observer
+  useEffect(() => {
+    if (useStaticPoster || videoFailed) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      setInViewport(true);
+      return;
+    }
+
+    const nearObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNearViewport(true);
+        }
+      },
+      { rootMargin: '240px 0px', threshold: 0.01 }
+    );
+
+    const playObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.15);
+        setInViewport(visible);
+      },
+      { threshold: [0, 0.15, 0.5] }
+    );
+
+    nearObserver.observe(el);
+    playObserver.observe(el);
+
+    return () => {
+      nearObserver.disconnect();
+      playObserver.disconnect();
+    };
+  }, [useStaticPoster, videoFailed]);
+
+  // Synchronize muted play / pause strictly with viewport visibility & page visibility
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || useStaticPoster || videoFailed || !nearViewport) return;
+
+    const syncPlayback = () => {
+      if (!v) return;
+      v.muted = true;
+      v.defaultMuted = true;
+      if (inViewport && document.visibilityState !== 'hidden') {
+        const p = v.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // Browser blocked autoplay; static poster attribute remains crisp and visible
+          });
+        }
+      } else {
+        v.pause();
+      }
+    };
+
+    syncPlayback();
+    document.addEventListener('visibilitychange', syncPlayback);
+    return () => {
+      document.removeEventListener('visibilitychange', syncPlayback);
+      try {
+        v.pause();
+      } catch {
+        // ignore pause on unmount
+      }
+    };
+  }, [inViewport, nearViewport, useStaticPoster, videoFailed, visual.videoSrc]);
+
+  const showVideo = !useStaticPoster && !videoFailed;
+
   return (
-    <div className={`relative w-full overflow-hidden bg-[#081736] ${heightClass}`}>
-      {/* True animated looping GIF specific to this program track */}
+    <div
+      ref={containerRef}
+      className={`relative w-full overflow-hidden bg-[#071430] ${heightClass}`}
+    >
+      {/* Crisp static poster base (visible immediately during load and fallback) */}
       <img
-        src={visual.gifSrc}
+        src={visual.posterSrc}
         alt={title}
         loading="lazy"
-        data-program-scene={visual.scene}
         className="w-full h-full object-cover block"
       />
 
-      {/* Clean top/bottom edge scrims for badge & amount readability without hiding center motion */}
+      {/* Real looping muted MP4 video layered seamlessly over poster when eligible */}
+      {showVideo && (
+        <video
+          ref={videoRef}
+          src={nearViewport ? visual.videoSrc : undefined}
+          poster={visual.posterSrc}
+          muted
+          autoPlay={inViewport}
+          loop
+          playsInline
+          controls={false}
+          preload="metadata"
+          disablePictureInPicture
+          disableRemotePlayback
+          aria-hidden="true"
+          data-program-scene={visual.scene}
+          data-playing={inViewport ? 'true' : 'false'}
+          onError={() => setVideoFailed(true)}
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+        />
+      )}
+
+      {/* Subtle GovServe sapphire gradient scrim preserving text contrast across video frames */}
       <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${visual.gradientClass}`} />
 
       {/* Overlay Metadata Slots */}

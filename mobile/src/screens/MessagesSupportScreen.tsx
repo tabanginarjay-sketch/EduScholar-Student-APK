@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   MessageSquare,
   LifeBuoy,
@@ -23,6 +24,8 @@ import {
 import type { ConversationThread, ChatMessageItem, SupportTicketItem } from '../types';
 import { formatShortDate } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
+import { hapticSuccess, hapticError, hapticSelection } from '../utils/serverConfig';
+import { playSound } from '../utils/soundManager';
 import {
   SubScreenHeader,
   MobileCard,
@@ -32,6 +35,7 @@ import {
   MobileLoading,
   MobileEmpty,
 } from '../components/MobilePrimitives';
+import { ExpandableSection, EASE_SMOOTH, DURATION } from '../components/MotionPrimitives';
 
 type SupportTab = 'chat' | 'tickets' | 'faqs';
 
@@ -74,6 +78,7 @@ function isHelpDeskOpenPHT(): boolean {
 
 export const MessagesSupportScreen: React.FC = () => {
   const navigate = useNavigate();
+  const prefersReduced = useReducedMotion();
   const { user } = useAuth();
   const { subscribe } = useRealtime();
 
@@ -179,8 +184,12 @@ export const MessagesSupportScreen: React.FC = () => {
         await loadMessages(convId);
       }
       setDraft('');
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
+      hapticSuccess();
+      playSound('submitSuccess');
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' }), 60);
     } catch (err: any) {
+      hapticError();
+      playSound('error');
       toast.error(toFriendlyErrorMessage(err, 'Could not send your message right now.'));
     } finally {
       setSending(false);
@@ -190,6 +199,8 @@ export const MessagesSupportScreen: React.FC = () => {
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ticketSubject.trim() || !ticketDesc.trim()) {
+      hapticError();
+      playSound('error', { fromUserGesture: true });
       toast.error('Please enter both a subject and description.');
       return;
     }
@@ -203,12 +214,16 @@ export const MessagesSupportScreen: React.FC = () => {
         applicant_name: user?.name,
         applicant_email: user?.email,
       });
+      hapticSuccess();
+      playSound('submitSuccess');
       toast.success('Support ticket submitted to QCYDO!');
       setShowNewTicket(false);
       setTicketSubject('');
       setTicketDesc('');
       await loadTickets();
     } catch (err: any) {
+      hapticError();
+      playSound('error');
       toast.error(toFriendlyErrorMessage(err, 'Could not submit your support ticket right now.'));
     } finally {
       setCreatingTicket(false);
@@ -302,8 +317,19 @@ export const MessagesSupportScreen: React.FC = () => {
                     String(msg.sender_id) === String(user?.id) ||
                     msg.sender_role === 'student';
                   return (
-                    <div
+                    <motion.div
                       key={msg.id}
+                      initial={
+                        prefersReduced
+                          ? false
+                          : { opacity: 0, x: isMine ? 14 : -14, scale: 0.97 }
+                      }
+                      animate={{ opacity: 1, x: 0, scale: 1 }}
+                      transition={
+                        prefersReduced
+                          ? { duration: 0 }
+                          : { duration: DURATION.small, ease: EASE_SMOOTH }
+                      }
                       className={`flex flex-col max-w-[85%] ${isMine ? 'self-end items-end' : 'self-start items-start'
                         }`}
                     >
@@ -323,7 +349,7 @@ export const MessagesSupportScreen: React.FC = () => {
                       <span className="text-[10px] text-muted mt-1 px-1">
                         {formatShortDate(msg.created_at)}
                       </span>
-                    </div>
+                    </motion.div>
                   );
                 })
               )}
@@ -412,7 +438,11 @@ export const MessagesSupportScreen: React.FC = () => {
                 <MobileCard key={faq.q} className="overflow-hidden">
                   <button
                     type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    onClick={() => {
+                      hapticSelection();
+                      playSound('buttonPress', { fromUserGesture: true });
+                      setOpenFaq(isOpen ? null : idx);
+                    }}
                     className="w-full p-4 flex items-center justify-between gap-3 text-left cursor-pointer"
                   >
                     <span className="font-heading font-bold text-xs text-foreground leading-snug">
@@ -424,11 +454,11 @@ export const MessagesSupportScreen: React.FC = () => {
                       <ChevronDown className="h-4 w-4 text-muted shrink-0" />
                     )}
                   </button>
-                  {isOpen && (
-                    <div className="px-4 pb-4 pt-0 text-xs text-muted leading-relaxed border-t border-border/50 pt-3">
+                  <ExpandableSection open={isOpen}>
+                    <div className="px-4 pb-4 text-xs text-muted leading-relaxed border-t border-border/50 pt-3">
                       {faq.a}
                     </div>
-                  )}
+                  </ExpandableSection>
                 </MobileCard>
               );
             })}

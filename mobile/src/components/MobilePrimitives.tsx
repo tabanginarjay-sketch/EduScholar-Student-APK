@@ -4,6 +4,9 @@ import { ArrowLeft, AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import type { StatusTone } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
+import { playSound } from '../utils/soundManager';
+import { SPRING_SHEET } from '../utils/motion';
+import { ShakeOnError } from './MotionPrimitives';
 
 export const StatusPill: React.FC<{
   label: string;
@@ -84,6 +87,7 @@ export const MobileButton: React.FC<
       disabled={disabled || loading}
       onClick={(e) => {
         tapHaptic();
+        playSound('buttonPress', { fromUserGesture: true });
         onClick?.(e);
       }}
       className={`inline-flex items-center justify-center gap-2 font-bold transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
@@ -108,6 +112,7 @@ export const MobileCard: React.FC<{
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               tapHaptic();
+              playSound('buttonPress', { fromUserGesture: true });
               onClick();
             }
           }
@@ -117,6 +122,7 @@ export const MobileCard: React.FC<{
       onClick
         ? () => {
             tapHaptic();
+            playSound('buttonPress', { fromUserGesture: true });
             onClick();
           }
         : undefined
@@ -309,37 +315,48 @@ export const BottomSheet: React.FC<{
   title: string;
   subtitle?: string;
   children: React.ReactNode;
-}> = ({ open, onClose, title, subtitle, children }) => (
-  <AnimatePresence>
-    {open && (
-      <motion.div
-        data-bottom-sheet-open="true"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-        className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-[3px]"
-        onClick={onClose}
-      >
+}> = ({ open, onClose, title, subtitle, children }) => {
+  const prefersReduced = useReducedMotion();
+  const wasOpenRef = React.useRef(false);
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      playSound('modalOpen');
+    }
+    wasOpenRef.current = open;
+  }, [open]);
+
+  return (
+    <AnimatePresence>
+      {open && (
         <motion.div
-          initial={{ y: '100%' }}
-          animate={{ y: 0 }}
-          exit={{ y: '100%' }}
-          transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }}
-          drag="y"
-          dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={{ top: 0, bottom: 0.35 }}
-          onDragEnd={(_, info) => {
-            if (info.offset.y > 95 || info.velocity.y > 500) {
-              onClose();
-            }
-          }}
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-[430px] max-h-[89dvh] glass-hero-card rounded-t-[28px] flex flex-col overflow-hidden safe-bottom"
+          data-bottom-sheet-open="true"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: prefersReduced ? 0 : 0.22 }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-[3px]"
+          onClick={onClose}
         >
+          <motion.div
+            initial={prefersReduced ? false : { y: '100%' }}
+            animate={{ y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { y: '100%' }}
+            transition={prefersReduced ? { duration: 0 } : SPRING_SHEET}
+            drag={prefersReduced ? false : 'y'}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.35 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 95 || info.velocity.y > 500) {
+                onClose();
+              }
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[430px] max-h-[89dvh] glass-hero-card rounded-t-[28px] flex flex-col overflow-hidden safe-bottom"
+          >
           <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8] shrink-0" />
           <div className="pt-3 pb-1 flex justify-center shrink-0 cursor-grab active:cursor-grabbing">
             <div className="h-1.5 w-11 rounded-full bg-blue-300/60 dark:bg-blue-400/30" />
@@ -361,11 +378,12 @@ export const BottomSheet: React.FC<{
             </button>
           </div>
           <div className="p-5 overflow-y-auto flex-1">{children}</div>
+          </motion.div>
         </motion.div>
-      </motion.div>
-    )}
-  </AnimatePresence>
-);
+      )}
+    </AnimatePresence>
+  );
+};
 
 export const MobileLoading: React.FC<{ label?: string; cards?: number }> = ({
   label = 'Loading...',
@@ -416,15 +434,17 @@ export const MobileError: React.FC<{ message: string; onRetry?: () => void }> = 
   message,
   onRetry,
 }) => (
-  <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 text-center space-y-3">
-    <div className="flex items-center justify-center gap-2 text-rose-700 dark:text-rose-300 text-xs font-bold">
-      <AlertCircle className="h-4 w-4 shrink-0" />
-      <span>{message}</span>
+  <ShakeOnError triggerKey={message}>
+    <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 text-center space-y-3">
+      <div className="flex items-center justify-center gap-2 text-rose-700 dark:text-rose-300 text-xs font-bold">
+        <AlertCircle className="h-4 w-4 shrink-0" />
+        <span>{message}</span>
+      </div>
+      {onRetry && (
+        <MobileButton variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw className="h-3.5 w-3.5" /> Try Again
+        </MobileButton>
+      )}
     </div>
-    {onRetry && (
-      <MobileButton variant="outline" size="sm" onClick={onRetry}>
-        <RefreshCw className="h-3.5 w-3.5" /> Try Again
-      </MobileButton>
-    )}
-  </div>
+  </ShakeOnError>
 );

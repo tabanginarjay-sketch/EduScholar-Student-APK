@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Camera,
   X,
@@ -26,7 +27,9 @@ import {
   type ScanFilterMode,
 } from '../utils/documentPdf';
 import { tapHaptic } from '../utils/serverConfig';
+import { playSound } from '../utils/soundManager';
 import { MobileButton } from './MobilePrimitives';
+import { AnimatedProgressBar } from './MotionPrimitives';
 
 export interface ScannedDocumentResult {
   name: string;
@@ -85,6 +88,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
   const [exportFormat, setExportFormat] = useState<'pdf' | 'jpeg'>('pdf');
   const [docName, setDocName] = useState('');
   const [category, setCategory] = useState(initialCategory);
+  const prefersReduced = useReducedMotion();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -157,6 +161,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
     setFilter('crisp');
     setExportFormat('pdf');
     setShowCropSliders(false);
+    playSound('modalOpen');
     void startCamera();
     return () => stopCamera();
   }, [open, initialCategory, initialName, startCamera, stopCamera]);
@@ -361,12 +366,23 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
                 muted
                 className="w-full h-full object-cover"
               />
-              {/* Document Edge Framing Guides */}
-              <div className="absolute inset-6 pointer-events-none">
+              {/* Document Edge Framing Guides + Subtle Blue Scanning Beam */}
+              <div className="absolute inset-6 pointer-events-none overflow-hidden rounded-xl">
                 <span className="absolute top-0 left-0 h-8 w-8 border-t-[3.5px] border-l-[3.5px] border-amber-400 rounded-tl-xl" />
                 <span className="absolute top-0 right-0 h-8 w-8 border-t-[3.5px] border-r-[3.5px] border-amber-400 rounded-tr-xl" />
                 <span className="absolute bottom-0 left-0 h-8 w-8 border-b-[3.5px] border-l-[3.5px] border-amber-400 rounded-bl-xl" />
                 <span className="absolute bottom-0 right-0 h-8 w-8 border-b-[3.5px] border-r-[3.5px] border-amber-400 rounded-br-xl" />
+                {!prefersReduced && (
+                  <motion.div
+                    aria-hidden="true"
+                    data-testid="scanner-beam"
+                    animate={{ y: ['0%', '100%', '0%'] }}
+                    transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                    className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-transparent via-sky-400/28 to-transparent pointer-events-none flex items-center"
+                  >
+                    <div className="w-full h-[1.5px] bg-gradient-to-r from-transparent via-sky-300/90 to-transparent shadow-[0_0_12px_rgba(56,189,248,0.75)]" />
+                  </motion.div>
+                )}
               </div>
               <div className="absolute bottom-3 inset-x-4 text-center">
                 <span className="inline-block px-3 py-1 rounded-full bg-black/65 backdrop-blur-md text-[11px] font-semibold text-blue-100">
@@ -633,6 +649,19 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
               </div>
             </div>
           </div>
+
+          {submitting && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-sky-200">
+                <span>Encrypting &amp; uploading document...</span>
+              </div>
+              <AnimatedProgressBar
+                percent={78}
+                trackClass="bg-white/15"
+                colorClass="bg-gradient-to-r from-blue-500 to-sky-400"
+              />
+            </div>
+          )}
 
           <MobileButton
             size="lg"
