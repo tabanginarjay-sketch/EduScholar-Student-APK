@@ -385,8 +385,9 @@ export const OpportunitiesScreen: React.FC = () => {
                         onClick={() => setSelectedProgram(prog)}
                         className="overflow-hidden"
                       >
-                        {/* Animated Description-Driven Program Visual */}
+                        {/* Animated Description-Driven Program GIF */}
                         <ProgramMotionBanner
+                          code={prog.program_code}
                           title={prog.title}
                           description={`${prog.summary || ''} ${prog.eligibility || ''} ${(prog.qualifications || []).join(' ')}`}
                           category={prog.category_title || prog.category}
@@ -559,6 +560,7 @@ export const OpportunitiesScreen: React.FC = () => {
                   <StaggerItem key={job.id}>
                     <MobileCard className="overflow-hidden">
                       <ProgramMotionBanner
+                        code={job.job_code}
                         title={job.title}
                         description={`${job.description || ''} ${job.department || ''} work-study`}
                         category="work-study"
@@ -599,6 +601,7 @@ export const OpportunitiesScreen: React.FC = () => {
             <div className="space-y-4">
               <div className="rounded-2xl overflow-hidden">
                 <ProgramMotionBanner
+                  code={selectedProgram.program_code}
                   title={selectedProgram.title}
                   description={`${selectedProgram.summary || ''} ${selectedProgram.eligibility || ''}`}
                   category={selectedProgram.category_title || selectedProgram.category}

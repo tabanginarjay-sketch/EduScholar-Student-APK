@@ -1,44 +1,138 @@
 import React, { useMemo } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import {
-  GraduationCap,
-  Cpu,
-  Trophy,
-  Users,
-  BookOpen,
-  Microscope,
-  Wrench,
-  ShieldPlus,
-  HeartHandshake,
-  Briefcase,
-  Sparkles,
-} from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
-import { GovServeLiquidWave } from './MotionPrimitives';
 
 export type ProgramVisualScene =
   | 'honors_shs'
-  | 'stem_tech'
+  | 'specialized_shs'
   | 'athletic_arts'
   | 'youth_leaders'
   | 'tertiary_merit'
+  | 'tertiary_academic'
   | 'economic_aid'
   | 'filipino_lit'
   | 'postgrad_thesis'
   | 'vocational_review'
+  | 'ext_tech'
+  | 'ext_dost'
+  | 'ext_ched'
   | 'emergency_relief'
   | 'pwd_access'
-  | 'work_study';
+  | 'solo_parent'
+  | 'ws_library'
+  | 'ws_it_lab'
+  | 'ws_registrar'
+  | 'ws_facilitator';
 
 export interface ProgramVisualMeta {
   scene: ProgramVisualScene;
+  gifSrc: string;
   backdropSrc: string;
   gradientClass: string;
-  accentHex: string;
   motionTag: string;
 }
 
+const CODE_TO_VISUAL: Record<string, ProgramVisualMeta> = {
+  'shs-academic': {
+    scene: 'honors_shs',
+    gifSrc: '/media/programs/shs-academic.gif',
+    backdropSrc: '/media/programs/shs-academic.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'SHS Academic Honors',
+  },
+  'shs-specialized': {
+    scene: 'specialized_shs',
+    gifSrc: '/media/programs/shs-specialized.gif',
+    backdropSrc: '/media/programs/shs-specialized.gif',
+    gradientClass: 'from-[#071633]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Specialized Science High',
+  },
+  'shs-athletic': {
+    scene: 'athletic_arts',
+    gifSrc: '/media/programs/shs-athletic.gif',
+    backdropSrc: '/media/programs/shs-athletic.gif',
+    gradientClass: 'from-[#081633]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Athletic & Creative Arts',
+  },
+  'shs-youth-leaders': {
+    scene: 'youth_leaders',
+    gifSrc: '/media/programs/shs-youth-leaders.gif',
+    backdropSrc: '/media/programs/shs-youth-leaders.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Youth Civic Leadership',
+  },
+  'tertiary-excel': {
+    scene: 'tertiary_merit',
+    gifSrc: '/media/programs/tertiary-excel.gif',
+    backdropSrc: '/media/programs/tertiary-excel.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Tertiary Excellence',
+  },
+  'tertiary-academic': {
+    scene: 'tertiary_academic',
+    gifSrc: '/media/programs/tertiary-academic.gif',
+    backdropSrc: '/media/programs/tertiary-academic.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Tertiary Academic',
+  },
+  'tertiary-economic': {
+    scene: 'economic_aid',
+    gifSrc: '/media/programs/tertiary-economic.gif',
+    backdropSrc: '/media/programs/tertiary-economic.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Need-Based Equity Aid',
+  },
+  'tertiary-filipino': {
+    scene: 'filipino_lit',
+    gifSrc: '/media/programs/tertiary-filipino.gif',
+    backdropSrc: '/media/programs/tertiary-filipino.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Heritage & Panitikan',
+  },
+  'postgrad-thesis': {
+    scene: 'postgrad_thesis',
+    gifSrc: '/media/programs/postgrad-thesis.gif',
+    backdropSrc: '/media/programs/postgrad-thesis.gif',
+    gradientClass: 'from-[#081633]/78 via-transparent to-[#081736]/45',
+    motionTag: 'Postgrad & Thesis Defense',
+  },
+  'continuing-vocational': {
+    scene: 'vocational_review',
+    gifSrc: '/media/programs/continuing-vocational.gif',
+    backdropSrc: '/media/programs/continuing-vocational.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'Vocational & Exam Review',
+  },
+  'ws-qc-001': {
+    scene: 'ws_library',
+    gifSrc: '/media/programs/ws-library.gif',
+    backdropSrc: '/media/programs/ws-library.gif',
+    gradientClass: 'from-[#081736]/75 via-transparent to-[#081736]/45',
+    motionTag: 'QCU Library Aide',
+  },
+  'ws-qc-002': {
+    scene: 'ws_it_lab',
+    gifSrc: '/media/programs/ws-it-lab.gif',
+    backdropSrc: '/media/programs/ws-it-lab.gif',
+    gradientClass: 'from-[#081736]/65 via-transparent to-[#081736]/35',
+    motionTag: 'IT Computer Lab Aide',
+  },
+  'ws-qc-003': {
+    scene: 'ws_registrar',
+    gifSrc: '/media/programs/ws-registrar.gif',
+    backdropSrc: '/media/programs/ws-registrar.gif',
+    gradientClass: 'from-[#081736]/65 via-transparent to-[#081736]/35',
+    motionTag: 'Registrar Records Assistant',
+  },
+  'ws-qc-004': {
+    scene: 'ws_facilitator',
+    gifSrc: '/media/programs/ws-facilitator.gif',
+    backdropSrc: '/media/programs/ws-facilitator.gif',
+    gradientClass: 'from-[#081736]/65 via-transparent to-[#081736]/35',
+    motionTag: 'Youth Program Facilitator',
+  },
+};
+
 export function inferProgramVisual(input: {
+  code?: string;
   title?: string;
   description?: string;
   category?: string;
@@ -46,6 +140,12 @@ export function inferProgramVisual(input: {
   provider?: string;
   fallbackBanner?: string;
 }): ProgramVisualMeta {
+  const normalizedCode = (input.code || '').trim().toLowerCase();
+  if (normalizedCode && CODE_TO_VISUAL[normalizedCode]) {
+    return CODE_TO_VISUAL[normalizedCode];
+  }
+
+  const title = (input.title || '').toLowerCase();
   const hay = [
     input.title || '',
     input.description || '',
@@ -56,416 +156,103 @@ export function inferProgramVisual(input: {
     .join(' ')
     .toLowerCase();
 
-  if (hay.includes('work-study') || hay.includes('assistant') || hay.includes('hourly') || hay.includes('hrs/wk')) {
+  // Work-study distinct tracks
+  if (title.includes('library') || hay.includes('book shelving') || hay.includes('circulation')) {
+    return CODE_TO_VISUAL['ws-qc-001'];
+  }
+  if (title.includes('computer lab') || hay.includes('troubleshoot campus printers')) {
+    return CODE_TO_VISUAL['ws-qc-002'];
+  }
+  if (title.includes('registrar') || hay.includes('transcripts') || hay.includes('enrollment files')) {
+    return CODE_TO_VISUAL['ws-qc-003'];
+  }
+  if (title.includes('facilitator') || hay.includes('youth workshops') || hay.includes('seminar logistics')) {
+    return CODE_TO_VISUAL['ws-qc-004'];
+  }
+
+  // External opportunities distinct tracks
+  if (hay.includes('tech giants') || hay.includes('artificial intelligence') || hay.includes('data science')) {
     return {
-      scene: 'work_study',
-      backdropSrc: '/media/program-vocational-review.jpg',
-      gradientClass: 'from-[#081A3E]/90 via-[#123370]/75 to-[#1D4ED8]/65',
-      accentHex: '#60A5FA',
-      motionTag: 'Campus Work-Study',
+      scene: 'ext_tech',
+      gifSrc: '/media/programs/ext-qc-tech.gif',
+      backdropSrc: '/media/programs/ext-qc-tech.gif',
+      gradientClass: 'from-[#071633]/75 via-transparent to-[#081736]/45',
+      motionTag: 'CS & AI STEM Grant',
+    };
+  }
+  if (hay.includes('dost') || hay.includes('junior level science') || hay.includes('physics') || hay.includes('robotics')) {
+    return {
+      scene: 'ext_dost',
+      gifSrc: '/media/programs/ext-dost-science.gif',
+      backdropSrc: '/media/programs/ext-dost-science.gif',
+      gradientClass: 'from-[#071633]/75 via-transparent to-[#081736]/45',
+      motionTag: 'DOST Science & Engineering',
+    };
+  }
+  if (hay.includes('ched') || hay.includes('tulong dunong')) {
+    return {
+      scene: 'ext_ched',
+      gifSrc: '/media/programs/ext-ched-dunong.gif',
+      backdropSrc: '/media/programs/ext-ched-dunong.gif',
+      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
+      motionTag: 'CHED Tertiary Subsidy',
     };
   }
 
-  if (hay.includes('pwd') || hay.includes('disabilit') || hay.includes('inclusive') || hay.includes('accessibility')) {
-    return {
-      scene: 'pwd_access',
-      backdropSrc: '/media/program-aid.jpg',
-      gradientClass: 'from-[#0A1F44]/90 via-[#1E40AF]/72 to-[#0EA5E9]/65',
-      accentHex: '#38BDF8',
-      motionTag: 'Inclusive Support',
-    };
-  }
-
-  if (hay.includes('emergency') || hay.includes('calamity') || hay.includes('relief') || hay.includes('displacement')) {
+  // Bursaries distinct tracks
+  if (title.includes('emergency') || hay.includes('calamities') || hay.includes('fire') || hay.includes('medical/economic')) {
     return {
       scene: 'emergency_relief',
-      backdropSrc: '/media/program-aid.jpg',
-      gradientClass: 'from-[#091B3A]/90 via-[#1E3A8A]/78 to-[#2563EB]/65',
-      accentHex: '#93C5FD',
-      motionTag: 'Rapid Relief Aid',
+      gifSrc: '/media/programs/bursary-emergency.gif',
+      backdropSrc: '/media/programs/bursary-emergency.gif',
+      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
+      motionTag: 'Emergency Calamity Relief',
     };
   }
-
-  if (hay.includes('filipino') || hay.includes('panitikan') || hay.includes('literature') || hay.includes('quezon')) {
+  if (title.includes('pwd') || title.includes('inclusive access') || hay.includes('assistive device') || hay.includes('sped')) {
     return {
-      scene: 'filipino_lit',
-      backdropSrc: '/media/program-leadership-lit.jpg',
-      gradientClass: 'from-[#0B1C40]/92 via-[#1E3A8A]/78 to-[#92400E]/55',
-      accentHex: '#FBBF24',
-      motionTag: 'Heritage & Panitikan',
+      scene: 'pwd_access',
+      gifSrc: '/media/programs/bursary-pwd.gif',
+      backdropSrc: '/media/programs/bursary-pwd.gif',
+      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
+      motionTag: 'PWD & Inclusive Access',
     };
   }
-
-  if (hay.includes('postgrad') || hay.includes('thesis') || hay.includes('master') || hay.includes('doctorate') || hay.includes('civil servant')) {
+  if (title.includes('solo-parent') || title.includes('solo parent')) {
     return {
-      scene: 'postgrad_thesis',
-      backdropSrc: '/media/program-tertiary.jpg',
-      gradientClass: 'from-[#081633]/92 via-[#172554]/80 to-[#1D4ED8]/65',
-      accentHex: '#60A5FA',
-      motionTag: 'Research & Thesis',
+      scene: 'solo_parent',
+      gifSrc: '/media/programs/bursary-solo-parent.gif',
+      backdropSrc: '/media/programs/bursary-solo-parent.gif',
+      gradientClass: 'from-[#071633]/65 via-transparent to-[#081736]/35',
+      motionTag: 'Solo-Parent Dependent Aid',
     };
   }
 
-  if (hay.includes('vocational') || hay.includes('tesda') || hay.includes('tech-voc') || hay.includes('board/bar') || hay.includes('review')) {
-    return {
-      scene: 'vocational_review',
-      backdropSrc: '/media/program-vocational-review.jpg',
-      gradientClass: 'from-[#0A1935]/90 via-[#1E3A8A]/76 to-[#0284C7]/65',
-      accentHex: '#38BDF8',
-      motionTag: 'Skills & Board Review',
-    };
+  // QCYDO scholarships title/description fallbacks
+  if (hay.includes('specialized')) return CODE_TO_VISUAL['shs-specialized'];
+  if (hay.includes('athletic') || hay.includes('performer')) return CODE_TO_VISUAL['shs-athletic'];
+  if (hay.includes('youth leader') || hay.includes('sangguniang kabataan')) return CODE_TO_VISUAL['shs-youth-leaders'];
+  if (hay.includes('filipino') || hay.includes('panitikan') || hay.includes('quezonian')) return CODE_TO_VISUAL['tertiary-filipino'];
+  if (hay.includes('postgrad') || hay.includes('doctorate') || hay.includes('master') || hay.includes('thesis')) {
+    return CODE_TO_VISUAL['postgrad-thesis'];
   }
-
-  if (hay.includes('athletic') || hay.includes('athlete') || hay.includes('creative') || hay.includes('performers') || hay.includes('arts')) {
-    return {
-      scene: 'athletic_arts',
-      backdropSrc: '/media/hero-campus.jpg',
-      gradientClass: 'from-[#091836]/90 via-[#1D4ED8]/75 to-[#D97706]/55',
-      accentHex: '#FBBF24',
-      motionTag: 'Sports & Creative Arts',
-    };
+  if (hay.includes('continuing') || hay.includes('vocational') || hay.includes('tesda') || hay.includes('board/bar')) {
+    return CODE_TO_VISUAL['continuing-vocational'];
   }
-
-  if (hay.includes('leader') || hay.includes('youth') || hay.includes('ssg') || hay.includes('sk')) {
-    return {
-      scene: 'youth_leaders',
-      backdropSrc: '/media/program-leadership-lit.jpg',
-      gradientClass: 'from-[#091836]/90 via-[#1E40AF]/78 to-[#2563EB]/65',
-      accentHex: '#93C5FD',
-      motionTag: 'Youth Civic Leadership',
-    };
+  if (hay.includes('economic') || hay.includes('need-based') || hay.includes('kasambahay')) {
+    return CODE_TO_VISUAL['tertiary-economic'];
   }
-
-  if (
-    hay.includes('stem') ||
-    hay.includes('specialized') ||
-    hay.includes('data science') ||
-    hay.includes('computer science') ||
-    hay.includes('science') ||
-    hay.includes('engineering') ||
-    hay.includes('dost')
-  ) {
-    return {
-      scene: 'stem_tech',
-      backdropSrc: '/media/program-vocational-review.jpg',
-      gradientClass: 'from-[#071633]/92 via-[#1E3A8A]/78 to-[#0EA5E9]/68',
-      accentHex: '#38BDF8',
-      motionTag: 'STEM & Innovation',
-    };
-  }
-
-  if (
-    hay.includes('economic') ||
-    hay.includes('need-based') ||
-    hay.includes('low-income') ||
-    hay.includes('kasambahay') ||
-    hay.includes('solo parent') ||
-    hay.includes('solo-parent') ||
-    hay.includes('dunong')
-  ) {
-    return {
-      scene: 'economic_aid',
-      backdropSrc: '/media/program-aid.jpg',
-      gradientClass: 'from-[#091A3A]/90 via-[#1E40AF]/74 to-[#3B82F6]/60',
-      accentHex: '#93C5FD',
-      motionTag: 'Need-Based Equity Aid',
-    };
-  }
-
-  if (hay.includes('shs') || hay.includes('senior high') || hay.includes('junior high') || hay.includes('grades 11')) {
-    return {
-      scene: 'honors_shs',
-      backdropSrc: '/media/program-shs.jpg',
-      gradientClass: 'from-[#081736]/88 via-[#1D4ED8]/68 to-[#0F172A]/60',
-      accentHex: '#FCD34D',
-      motionTag: 'SHS Academic Honors',
-    };
-  }
-
-  return {
-    scene: 'tertiary_merit',
-    backdropSrc: input.fallbackBanner || '/media/program-tertiary.jpg',
-    gradientClass: 'from-[#081736]/90 via-[#1E3A8A]/72 to-[#2563EB]/60',
-    accentHex: '#60A5FA',
-    motionTag: 'Tertiary Excellence',
-  };
+  if (hay.includes('excellence') || hay.includes('freshmen')) return CODE_TO_VISUAL['tertiary-excel'];
+  if (hay.includes('senior high') || hay.includes('grades 11')) return CODE_TO_VISUAL['shs-academic'];
+  return CODE_TO_VISUAL['tertiary-academic'];
 }
 
-const SceneForegroundGlyph: React.FC<{
-  scene: ProgramVisualScene;
-  reduced: boolean;
-}> = ({ scene, reduced }) => {
-  const floatAnim = reduced
-    ? undefined
-    : {
-        y: [0, -6, 0],
-        rotate: [0, 1.5, -1.5, 0],
-      };
-
-  const floatTrans = {
-    duration: 4.4,
-    repeat: Infinity,
-    ease: 'easeInOut' as const,
-  };
-
-  switch (scene) {
-    case 'stem_tech':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          <svg viewBox="0 0 120 88" className="absolute inset-0 w-full h-full opacity-90">
-            <g className={reduced ? '' : 'program-orbit-spin'} style={{ transformOrigin: '60px 44px' }}>
-              <ellipse cx="60" cy="44" rx="44" ry="16" stroke="#7DD3FC" strokeWidth="1.4" strokeDasharray="6 4" fill="none" opacity="0.7" />
-            </g>
-            <g className={reduced ? '' : 'program-orbit-spin-rev'} style={{ transformOrigin: '60px 44px' }}>
-              <ellipse cx="60" cy="44" rx="18" ry="38" stroke="#93C5FD" strokeWidth="1.3" fill="none" opacity="0.6" />
-              <circle cx="60" cy="6" r="3.2" fill="#FBBF24" />
-            </g>
-          </svg>
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="h-11 w-11 rounded-2xl bg-sky-400/20 border border-sky-200/45 backdrop-blur-md flex items-center justify-center shadow-[0_0_24px_rgba(56,189,248,0.45)]"
-          >
-            <Cpu className="h-5 w-5 text-sky-100" />
-          </motion.div>
-        </div>
-      );
-
-    case 'athletic_arts':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          <motion.div
-            animate={reduced ? undefined : { scale: [1, 1.18, 1], opacity: [0.35, 0.7, 0.35] }}
-            transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute h-16 w-16 rounded-full bg-amber-400/25 blur-md"
-          />
-          <svg viewBox="0 0 120 88" className="absolute inset-0 w-full h-full">
-            <motion.path
-              d="M12 64 Q 40 24 68 48 T 112 22"
-              stroke="#FBBF24"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              fill="none"
-              strokeDasharray="16 8"
-              animate={reduced ? undefined : { strokeDashoffset: [0, -48] }}
-              transition={{ duration: 2.6, repeat: Infinity, ease: 'linear' }}
-            />
-          </svg>
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-amber-400/22 border border-amber-200/50 backdrop-blur-md flex items-center justify-center shadow-[0_0_22px_rgba(251,191,36,0.4)]"
-          >
-            <Trophy className="h-5 w-5 text-amber-100" />
-          </motion.div>
-        </div>
-      );
-
-    case 'youth_leaders':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          {[0, 1].map((idx) => (
-            <motion.span
-              key={idx}
-              animate={reduced ? undefined : { scale: [0.7, 1.45], opacity: [0.65, 0] }}
-              transition={{ duration: 2.6, repeat: Infinity, delay: idx * 1.3, ease: 'easeOut' }}
-              className="absolute h-14 w-14 rounded-full border border-sky-200/60"
-            />
-          ))}
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-blue-400/25 border border-blue-200/45 backdrop-blur-md flex items-center justify-center"
-          >
-            <Users className="h-5 w-5 text-white" />
-          </motion.div>
-        </div>
-      );
-
-    case 'filipino_lit':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          <svg viewBox="0 0 120 88" className="absolute inset-0 w-full h-full">
-            <motion.path
-              d="M22 66 C 42 54, 78 58, 98 34"
-              stroke="#FCD34D"
-              strokeWidth="2"
-              strokeLinecap="round"
-              fill="none"
-              strokeDasharray="120"
-              animate={reduced ? undefined : { strokeDashoffset: [120, 0, -120] }}
-              transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-            />
-          </svg>
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-amber-300/20 border border-amber-200/45 backdrop-blur-md flex items-center justify-center"
-          >
-            <BookOpen className="h-5 w-5 text-amber-100" />
-          </motion.div>
-        </div>
-      );
-
-    case 'postgrad_thesis':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          <svg viewBox="0 0 120 88" className="absolute inset-0 w-full h-full opacity-80">
-            {[28, 44, 60].map((x, idx) => (
-              <motion.rect
-                key={x}
-                x={x}
-                y={46}
-                width="8"
-                height="22"
-                rx="3"
-                fill="#93C5FD"
-                animate={reduced ? undefined : { scaleY: [0.55, 1, 0.6], opacity: [0.45, 0.95, 0.45] }}
-                transition={{ duration: 2.2, repeat: Infinity, delay: idx * 0.35 }}
-                style={{ transformOrigin: `${x + 4}px 68px` }}
-              />
-            ))}
-          </svg>
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative -translate-y-2 h-11 w-11 rounded-2xl bg-blue-400/25 border border-sky-200/45 backdrop-blur-md flex items-center justify-center"
-          >
-            <Microscope className="h-5 w-5 text-sky-100" />
-          </motion.div>
-        </div>
-      );
-
-    case 'vocational_review':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          <svg viewBox="0 0 120 88" className="absolute inset-0 w-full h-full opacity-70">
-            <circle
-              cx="60"
-              cy="44"
-              r="30"
-              stroke="#7DD3FC"
-              strokeWidth="1.6"
-              strokeDasharray="8 6"
-              fill="none"
-              className={reduced ? '' : 'program-orbit-spin'}
-              style={{ transformOrigin: '60px 44px' }}
-            />
-          </svg>
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-sky-400/22 border border-sky-200/45 backdrop-blur-md flex items-center justify-center"
-          >
-            <Wrench className="h-5 w-5 text-sky-100" />
-          </motion.div>
-        </div>
-      );
-
-    case 'emergency_relief':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          {[0, 1].map((idx) => (
-            <motion.span
-              key={idx}
-              animate={reduced ? undefined : { scale: [0.75, 1.55], opacity: [0.7, 0] }}
-              transition={{ duration: 2.2, repeat: Infinity, delay: idx * 1.1, ease: 'easeOut' }}
-              className="absolute h-14 w-14 rounded-2xl border border-blue-200/65"
-            />
-          ))}
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-blue-400/28 border border-blue-200/50 backdrop-blur-md flex items-center justify-center"
-          >
-            <ShieldPlus className="h-5 w-5 text-white" />
-          </motion.div>
-        </div>
-      );
-
-    case 'economic_aid':
-    case 'pwd_access':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          <motion.div
-            animate={reduced ? undefined : { scale: [1, 1.16, 1], opacity: [0.4, 0.75, 0.4] }}
-            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute h-16 w-16 rounded-full bg-sky-400/30 blur-md"
-          />
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-blue-400/25 border border-sky-200/45 backdrop-blur-md flex items-center justify-center"
-          >
-            <HeartHandshake className="h-5 w-5 text-sky-50" />
-          </motion.div>
-        </div>
-      );
-
-    case 'work_study':
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          <svg viewBox="0 0 120 88" className="absolute inset-0 w-full h-full opacity-75">
-            <motion.circle
-              cx="60"
-              cy="44"
-              r="28"
-              stroke="#93C5FD"
-              strokeWidth="1.5"
-              strokeDasharray="14 8"
-              fill="none"
-              animate={reduced ? undefined : { rotate: 360 }}
-              transition={{ duration: 10, repeat: Infinity, ease: 'linear' }}
-              style={{ transformOrigin: '60px 44px' }}
-            />
-          </svg>
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-blue-400/25 border border-sky-200/45 backdrop-blur-md flex items-center justify-center"
-          >
-            <Briefcase className="h-5 w-5 text-white" />
-          </motion.div>
-        </div>
-      );
-
-    case 'honors_shs':
-    case 'tertiary_merit':
-    default:
-      return (
-        <div className="relative h-20 w-28 flex items-center justify-center">
-          {[
-            { top: '12%', left: '16%', delay: 0 },
-            { top: '20%', right: '14%', delay: 0.7 },
-            { bottom: '18%', left: '24%', delay: 1.4 },
-          ].map((pos, idx) => (
-            <motion.span
-              key={idx}
-              style={{ position: 'absolute', ...pos }}
-              animate={reduced ? undefined : { scale: [0.6, 1.2, 0.6], opacity: [0.35, 1, 0.35] }}
-              transition={{ duration: 2.4, repeat: Infinity, delay: pos.delay }}
-              className="text-amber-300"
-            >
-              <Sparkles className="h-3 w-3" />
-            </motion.span>
-          ))}
-          <motion.div
-            animate={floatAnim}
-            transition={floatTrans}
-            className="relative h-11 w-11 rounded-2xl bg-white/16 border border-white/35 backdrop-blur-md flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(29,78,216,0.65)]"
-          >
-            <GraduationCap className="h-5 w-5 text-amber-200" />
-          </motion.div>
-        </div>
-      );
-  }
-};
-
 /**
- * Living, description-driven GIF-like animated program banner.
- * Pairs slow Ken Burns photo drift + scene-specific looping vector motion + liquid light sweep.
+ * Unique description-accurate animated GIF banner per program/aid/work-study card.
+ * Uses true looping .gif visual scenes without floating Lucide icon badges.
  */
 export const ProgramMotionBanner: React.FC<{
+  code?: string;
   title: string;
   description?: string;
   category?: string;
@@ -478,6 +265,7 @@ export const ProgramMotionBanner: React.FC<{
   bottomLeftSlot?: React.ReactNode;
   bottomRightSlot?: React.ReactNode;
 }> = ({
+  code,
   title,
   description,
   category,
@@ -490,13 +278,10 @@ export const ProgramMotionBanner: React.FC<{
   bottomLeftSlot,
   bottomRightSlot,
 }) => {
-  const { reducedMotion } = useTheme();
-  const osReduced = useReducedMotion();
-  const prefersReduced = Boolean(osReduced || reducedMotion);
-
   const visual = useMemo(
     () =>
       inferProgramVisual({
+        code,
         title,
         description,
         category,
@@ -504,40 +289,22 @@ export const ProgramMotionBanner: React.FC<{
         provider,
         fallbackBanner,
       }),
-    [title, description, category, level, provider, fallbackBanner]
+    [code, title, description, category, level, provider, fallbackBanner]
   );
 
   return (
-    <div className={`relative w-full overflow-hidden ${heightClass}`}>
-      {/* Slow Ken Burns living backdrop photo */}
+    <div className={`relative w-full overflow-hidden bg-[#081736] ${heightClass}`}>
+      {/* True animated looping GIF specific to this program track */}
       <img
-        src={visual.backdropSrc}
+        src={visual.gifSrc}
         alt={title}
         loading="lazy"
-        className={`w-full h-full object-cover ${prefersReduced ? '' : 'program-ken-burns'}`}
+        data-program-scene={visual.scene}
+        className="w-full h-full object-cover block"
       />
 
-      {/* Coherent GovServe sapphire gradient scrim for legibility */}
-      <div className={`absolute inset-0 bg-gradient-to-tr ${visual.gradientClass}`} />
-
-      {/* Subtle sweeping specular liquid glint (GIF-like living shimmer) */}
-      {!prefersReduced && (
-        <div
-          aria-hidden="true"
-          className="program-light-sweep pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/14 to-transparent skew-x-[-20deg]"
-        />
-      )}
-
-      {/* Animated scene glyph centered-right reflecting exact program description */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-2 flex items-center opacity-95"
-      >
-        <SceneForegroundGlyph scene={visual.scene} reduced={prefersReduced} />
-      </div>
-
-      {/* Subtle animated bottom liquid wave crest */}
-      <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-8 opacity-45" />
+      {/* Clean top/bottom edge scrims for badge & amount readability without hiding center motion */}
+      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${visual.gradientClass}`} />
 
       {/* Overlay Metadata Slots */}
       {(topLeftSlot || topRightSlot) && (

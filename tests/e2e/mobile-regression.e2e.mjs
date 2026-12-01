@@ -616,18 +616,50 @@ async function run() {
       await new Promise((r) => setTimeout(r, 950));
       const ov = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
       if (ov > 2) throw new Error(`Horizontal overflow on ${item.route}: ${ov}px`);
+      if (item.route === '/opportunities') {
+        // Wait for lazy route chunk + /scholarships API response before checking GIF banners
+        let gifSrcs = [];
+        for (let w = 0; w < 24; w++) {
+          gifSrcs = await cdp.evalExpr(`Array.from(document.querySelectorAll('img[src*="/media/programs/"]')).map((el) => el.getAttribute('src'))`);
+          if (Array.isArray(gifSrcs) && gifSrcs.length >= 10) break;
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        if (!Array.isArray(gifSrcs) || gifSrcs.length < 10) {
+          const diag = await cdp.evalExpr(`document.body.innerText.slice(0, 400)`);
+          throw new Error(`Expected >= 10 unique program GIF banners on QCYDO tab, found ${JSON.stringify(gifSrcs)} | body: ${diag}`);
+        }
+        const uniqueGifs = new Set(gifSrcs);
+        if (uniqueGifs.size !== gifSrcs.length) {
+          throw new Error(`Expected unique GIF per card on QCYDO tab, duplicates found: ${JSON.stringify(gifSrcs)}`);
+        }
+      }
       if (screenshotDir) {
         const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
 
         if (item.route === '/opportunities') {
-          const motionBanners = await cdp.evalExpr(`document.querySelectorAll('.program-ken-burns').length`);
-          if (motionBanners < 1) throw new Error(`Expected animated .program-ken-burns banners on /opportunities, found ${motionBanners}`);
-          // Scroll to capture Specialized & Athletic/Arts banners cleanly
+          // Scroll to capture Specialized & Athletic/Arts GIF banners cleanly
           await cdp.evalExpr(`window.scrollTo({ top: 380, behavior: 'instant' })`);
-          await new Promise((r) => setTimeout(r, 350));
+          await new Promise((r) => setTimeout(r, 450));
           const sOppMid = await cdp.send('Page.captureScreenshot', { format: 'png' });
           fs.writeFileSync(path.join(screenshotDir, 'opportunities_scrolled.png'), Buffer.from(sOppMid.data, 'base64'));
+
+          // Switch to External, Bursaries, Work-Study tabs & capture screenshots + verify unique GIFs
+          for (const [tabText, shotName] of [
+            ['External', 'opportunities_external.png'],
+            ['Bursaries', 'opportunities_bursaries.png'],
+            ['Work-Study', 'opportunities_workstudy.png'],
+          ]) {
+            await cdp.evalExpr(`window.scrollTo({ top: 0, behavior: 'instant' })`);
+            await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('${tabText}'))?.click()`);
+            await new Promise((r) => setTimeout(r, 500));
+            const tabGifs = await cdp.evalExpr(`Array.from(document.querySelectorAll('img[src*="/media/programs/"]')).map((el) => el.getAttribute('src'))`);
+            if (!Array.isArray(tabGifs) || tabGifs.length < 3 || new Set(tabGifs).size !== tabGifs.length) {
+              throw new Error(`Expected >= 3 unique GIF banners in ${tabText} tab, found ${JSON.stringify(tabGifs)}`);
+            }
+            const tabSnap = await cdp.send('Page.captureScreenshot', { format: 'png' });
+            fs.writeFileSync(path.join(screenshotDir, shotName), Buffer.from(tabSnap.data, 'base64'));
+          }
           await cdp.evalExpr(`window.scrollTo({ top: 0, behavior: 'instant' })`);
           await new Promise((r) => setTimeout(r, 200));
         }
