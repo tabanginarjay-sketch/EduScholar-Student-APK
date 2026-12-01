@@ -14,6 +14,7 @@ const PUBLIC_AUTH_PATHS = [
   '/auth/reset-password',
   '/auth/update-legacy-password',
   '/auth/qr-login/',
+  '/auth/passkey/login/',
 ];
 
 const api = axios.create({

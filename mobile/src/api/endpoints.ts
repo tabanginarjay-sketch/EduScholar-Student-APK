@@ -129,6 +129,48 @@ export const revokeTrustedDevice = (deviceId: string) =>
     `/auth/qr-login/devices/${encodeURIComponent(deviceId)}`
   );
 
+// FIDO2 / WebAuthn Passkeys (Android Fingerprint / Face Unlock, iOS Face ID / Touch ID, Windows Hello)
+export interface PasskeyRecord {
+  id: number;
+  credential_id: string;
+  device_name: string;
+  device_type: 'singleDevice' | 'multiDevice' | string;
+  backed_up: boolean;
+  last_used_at?: string | null;
+  created_at: string;
+}
+
+export const getPasskeyRegisterOptions = () =>
+  api.post<{ success: boolean; challengeId: string; options: any }>('/auth/passkey/register/options');
+
+export const verifyPasskeyRegistration = (payload: {
+  challengeId: string;
+  credential: any;
+  deviceName?: string;
+}) =>
+  api.post<{ success: boolean; message: string; passkey: PasskeyRecord }>(
+    '/auth/passkey/register/verify',
+    payload
+  );
+
+export const getPasskeyLoginOptions = (email?: string) =>
+  api.post<{ success: boolean; challengeId: string; options: any }>(
+    '/auth/passkey/login/options',
+    email ? { email } : {}
+  );
+
+export const verifyPasskeyLogin = (payload: { challengeId: string; credential: any }) =>
+  api.post<{ success: boolean; token: string; user: StudentUser; message?: string }>(
+    '/auth/passkey/login/verify',
+    payload
+  );
+
+export const getMyPasskeys = () =>
+  api.get<{ success: boolean; passkeys: PasskeyRecord[] }>('/auth/passkey/list');
+
+export const revokeMyPasskey = (passkeyId: number) =>
+  api.delete<{ success: boolean; message: string }>(`/auth/passkey/${passkeyId}`);
+
 // Applications
 export const getMyApplications = () => api.get<StudentApplication[]>('/applications');
 

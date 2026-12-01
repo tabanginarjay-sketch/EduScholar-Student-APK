@@ -64,7 +64,7 @@ export const MoreScreen: React.FC = () => {
         {
           id: 'settings',
           label: 'Security & Privacy',
-          subtitle: 'Biometric QR devices, theme & connection',
+          subtitle: 'Passkeys (Face ID / Fingerprint), QR & theme',
           icon: ShieldCheck,
           accent: 'bg-[#EBF3FF] text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300',
           to: '/settings',

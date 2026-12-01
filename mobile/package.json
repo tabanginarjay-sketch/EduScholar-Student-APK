@@ -22,6 +22,7 @@
     "@capgo/capacitor-native-biometric": "^8.9.3",
     "@noble/ed25519": "^3.2.0",
     "@noble/hashes": "^2.4.0",
+    "@simplewebauthn/browser": "^14.0.0",
     "axios": "^1.19.0",
     "framer-motion": "^14.14.0",
     "jsqr": "^1.4.0",

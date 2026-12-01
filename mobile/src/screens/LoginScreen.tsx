@@ -23,12 +23,21 @@ import {
   X,
   QrCode,
   Fingerprint,
+  ScanFace,
+  KeyRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { forgotPassword, checkServerHealth } from '../api/endpoints';
-import { tapHaptic } from '../utils/serverConfig';
+import { tapHaptic, hapticSuccess } from '../utils/serverConfig';
+import {
+  checkPasskeyCapability,
+  getLocalPasskeyHint,
+  signInWithPasskey,
+  PasskeyCancelledError,
+  type PasskeyCapability,
+} from '../utils/passkeyAuth';
 import {
   toFriendlyErrorMessage,
   SERVICE_STATUS_META,
@@ -81,7 +90,7 @@ const QUICK_SHORTCUTS = [
 ] as const;
 
 export const LoginScreen: React.FC = () => {
-  const { requestLogin, confirmOtp, resendCode, upgradeLegacyPassword } = useAuth();
+  const { requestLogin, confirmOtp, resendCode, upgradeLegacyPassword, completeSession } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -93,6 +102,11 @@ export const LoginScreen: React.FC = () => {
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // FIDO2 Passkey (iOS Face ID / Touch ID & Android Fingerprint / Face Unlock)
+  const [passkeyCap, setPasskeyCap] = useState<PasskeyCapability | null>(null);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [hasPasskeyHint] = useState(() => Boolean(getLocalPasskeyHint()));
 
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingShortcut, setPendingShortcut] = useState<{
@@ -158,6 +172,7 @@ export const LoginScreen: React.FC = () => {
 
   useEffect(() => {
     void runHealthCheck(false);
+    void checkPasskeyCapability().then(setPasskeyCap);
     const onOnline = () => void runHealthCheck(false);
     const onOffline = () => setServiceStatus('unavailable');
     window.addEventListener('online', onOnline);
@@ -308,6 +323,35 @@ export const LoginScreen: React.FC = () => {
       setError(toFriendlyErrorMessage(err, 'Could not update your password right now.'));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePasskeySignIn = async () => {
+    tapHaptic();
+    if (passkeyCap && !passkeyCap.supported) {
+      toast.error(passkeyCap.reasonIfUnsupported || 'Passkeys are not available on this browser.');
+      return;
+    }
+    setError('');
+    setPasskeyLoading(true);
+    try {
+      const res = await signInWithPasskey(email.trim() || undefined);
+      completeSession(res.token, res.user);
+      hapticSuccess();
+      toast.success(`Welcome back, ${res.user.name}!`);
+      navigate(resolveDestination(), { replace: true });
+    } catch (err: any) {
+      if (err instanceof PasskeyCancelledError) {
+        toast.info(err.message);
+      } else {
+        const msg = toFriendlyErrorMessage(
+          err,
+          'No saved passkey found yet. Sign in once with email, then enable Face ID / Fingerprint in Settings.'
+        );
+        setError(msg);
+      }
+    } finally {
+      setPasskeyLoading(false);
     }
   };
 
@@ -603,8 +647,43 @@ export const LoginScreen: React.FC = () => {
                       <div className="flex-1 h-px bg-[#DCE5F2]" />
                     </div>
 
-                    {/* First-Class Scholar ID QR Quick Login CTA */}
-                    <div className="space-y-1.5">
+                    {/* Quick Biometric Passkey & Scholar ID QR Login Actions */}
+                    <div className="space-y-2.5">
+                      {/* 1-Tap Native OS Passkey Sign-In (iOS Face ID / Touch ID & Android Fingerprint) */}
+                      <motion.button
+                        whileTap={{ scale: 0.985 }}
+                        type="button"
+                        disabled={passkeyLoading || loading}
+                        onClick={handlePasskeySignIn}
+                        className="w-full h-[52px] px-4 rounded-2xl bg-[#0B1C3D] hover:bg-[#102754] text-white border border-[#1E3A8A]/45 shadow-[0_12px_24px_-12px_rgba(11,28,61,0.58)] inline-flex items-center justify-center gap-2.5 font-heading font-bold text-[14.5px] transition-all cursor-pointer disabled:opacity-65"
+                      >
+                        <span className="h-7 w-7 rounded-lg bg-[#FBBF24]/18 border border-[#FBBF24]/35 text-[#FCD34D] inline-flex items-center justify-center shrink-0">
+                          {passkeyCap?.platform === 'ios' ? (
+                            <ScanFace className="h-4 w-4" />
+                          ) : passkeyCap?.platform === 'android' ? (
+                            <Fingerprint className="h-4 w-4" />
+                          ) : (
+                            <KeyRound className="h-4 w-4" />
+                          )}
+                        </span>
+                        <span className="truncate">
+                          {passkeyLoading
+                            ? `Verifying ${passkeyCap?.shortLabel || 'Passkey'}...`
+                            : passkeyCap?.buttonLabel || 'Sign in with Passkey'}
+                        </span>
+                        <span className="ml-0.5 px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold tracking-wide text-blue-100 inline-flex items-center gap-1 shrink-0">
+                          {hasPasskeyHint ? (
+                            <>
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                              Ready
+                            </>
+                          ) : (
+                            'Passkey'
+                          )}
+                        </span>
+                      </motion.button>
+
+                      {/* Scholar ID QR Quick Login Secondary CTA */}
                       <motion.button
                         whileTap={{ scale: 0.985 }}
                         type="button"
@@ -612,19 +691,18 @@ export const LoginScreen: React.FC = () => {
                           tapHaptic();
                           navigate('/qr-login');
                         }}
-                        className="w-full h-[52px] px-4 rounded-2xl bg-[#0B1C3D] hover:bg-[#102754] text-white border border-[#1E3A8A]/40 shadow-[0_12px_24px_-12px_rgba(11,28,61,0.55)] inline-flex items-center justify-center gap-2.5 font-heading font-bold text-[14.5px] transition-all cursor-pointer"
+                        className="w-full h-[46px] px-4 rounded-2xl bg-[#EEF4FF] hover:bg-[#E1ECFF] text-[#0B1C3D] border border-[#C7D7F5] inline-flex items-center justify-center gap-2 font-heading font-bold text-[13.5px] transition-all cursor-pointer"
                       >
-                        <span className="h-7 w-7 rounded-lg bg-[#FBBF24]/18 border border-[#FBBF24]/35 text-[#FCD34D] inline-flex items-center justify-center shrink-0">
-                          <QrCode className="h-4 w-4" />
-                        </span>
-                        <span>Scan Scholar ID</span>
-                        <span className="ml-0.5 px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold tracking-wide text-blue-100 inline-flex items-center gap-1">
-                          <Fingerprint className="h-3 w-3 text-[#FCD34D]" />
-                          Quick
-                        </span>
+                        <QrCode className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+                        <span>Scan Scholar ID QR</span>
                       </motion.button>
-                      <p className="text-[11px] text-center text-[#64748B] leading-snug">
-                        Scan your Digital or physical Scholar ID QR + confirm with biometrics or OTP
+
+                      <p className="text-[11px] text-center text-[#64748B] leading-snug px-1">
+                        {passkeyCap?.platform === 'ios'
+                          ? 'Use Face ID / Touch ID passkey (set up once in Settings) or scan your Scholar ID QR'
+                          : passkeyCap?.platform === 'android'
+                            ? 'Use Android Fingerprint / Face passkey (set up once in Settings) or scan your Scholar ID QR'
+                            : 'Sign in with Passkey (Face ID / Fingerprint / Windows Hello) or scan your Scholar ID QR'}
                       </p>
                     </div>
                   </motion.div>

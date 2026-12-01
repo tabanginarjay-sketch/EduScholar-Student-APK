@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
 const qrLoginController = require('../controllers/qrLoginController');
+const passkeyController = require('../controllers/passkeyController');
 const authMiddleware = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
 
@@ -69,5 +70,13 @@ router.post('/qr-login/resend-otp', qrLoginLimiter, qrLoginController.resendOtpF
 router.get('/qr-login/devices', authMiddleware, qrLoginController.listMyTrustedDevices);
 router.post('/qr-login/devices', authMiddleware, qrLoginController.registerTrustedDevice);
 router.delete('/qr-login/devices/:deviceId', authMiddleware, qrLoginController.revokeTrustedDevice);
+
+// FIDO2 / WebAuthn Passkeys (Android Fingerprint / Face Unlock, iOS Face ID / Touch ID, Windows Hello)
+router.post('/passkey/register/options', authMiddleware, passkeyController.createRegistrationOptions);
+router.post('/passkey/register/verify', authMiddleware, passkeyController.verifyRegistration);
+router.post('/passkey/login/options', qrLoginLimiter, passkeyController.createAuthenticationOptions);
+router.post('/passkey/login/verify', qrLoginLimiter, passkeyController.verifyAuthentication);
+router.get('/passkey/list', authMiddleware, passkeyController.listMyPasskeys);
+router.delete('/passkey/:id', authMiddleware, passkeyController.revokePasskey);
 
 module.exports = router;
