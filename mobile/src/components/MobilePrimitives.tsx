@@ -276,7 +276,7 @@ export const CollapsingTitle: React.FC<{
           collapsed ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
-        <div className="h-11 px-4 glass-surface flex items-center justify-between gap-2">
+        <div className="h-11 px-4 bg-[#F4F8FF]/92 dark:bg-[#08152E]/92 backdrop-blur-xl border-b border-blue-200/55 dark:border-blue-400/20 shadow-[0_8px_24px_-14px_rgba(11,27,56,0.28)] flex items-center justify-between gap-2">
           <p className="font-heading font-extrabold text-sm text-foreground truncate">{title}</p>
           {rightSlot && <div className="shrink-0 scale-90 origin-right">{rightSlot}</div>}
         </div>

@@ -1,16 +1,16 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   FileText,
   UploadCloud,
   ChevronRight,
   AlertTriangle,
-  Calendar,
   Compass,
   GraduationCap,
   RefreshCw,
   History,
-  Check,
+  ArrowUpRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getMyApplications, resubmitApplicationDocument } from '../api/endpoints';
@@ -23,8 +23,8 @@ import {
 } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { tapHaptic, hapticSelection, hapticSuccess, hapticError } from '../utils/serverConfig';
+import { useTheme } from '../context/ThemeContext';
 import {
-  MobileCard,
   StatusPill,
   BottomSheet,
   MobileButton,
@@ -37,12 +37,13 @@ import {
   PullToRefresh,
   StaggerList,
   StaggerItem,
-  GovServeRibbonAccent,
+  AnimatedCurrency,
+  GovServeLiquidWave,
+  EASE_SMOOTH,
 } from '../components/MotionPrimitives';
+import { LiquidGlassCard } from '../components/LiquidGlassPrimitives';
 
 type AppFilter = 'all' | 'active' | 'completed' | 'rejected';
-
-const STEP_LABELS = ['Applied', 'Docs', 'School', 'Review', 'Award', 'Payout'] as const;
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -62,6 +63,9 @@ function classifyApplication(app: StudentApplication): Exclude<AppFilter, 'all'>
 
 export const ApplicationsScreen: React.FC = () => {
   const navigate = useNavigate();
+  const { reducedMotion } = useTheme();
+  const osReduced = useReducedMotion();
+  const prefersReduced = Boolean(osReduced || reducedMotion);
   const [applications, setApplications] = useState<StudentApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -254,7 +258,7 @@ export const ApplicationsScreen: React.FC = () => {
               }
             />
           ) : (
-            <StaggerList className="space-y-3">
+            <StaggerList className="space-y-3.5">
               {filteredApps.map((app) => {
                 const st = resolveSixStageStatus(app);
                 const cls = classifyApplication(app);
@@ -262,119 +266,196 @@ export const ApplicationsScreen: React.FC = () => {
                 const appliedDate = formatShortDate(
                   app.submission_date || app.submissionDate || app.created_at
                 );
+                const grantAmount = Number(app.amount || 0);
+                const progressPercent = Math.round((st.completedStages / 6) * 100);
+                const currentStageMeta =
+                  OFFICIAL_SIX_STAGES[Math.max(0, Math.min(5, st.currentStage - 1))];
+                const nextStageMeta =
+                  !st.isRejected && st.currentStage < 6
+                    ? OFFICIAL_SIX_STAGES[st.currentStage]
+                    : null;
+                const cardEyebrow = st.isRejected
+                  ? 'Application Closed'
+                  : st.needsAction
+                  ? 'Action Required'
+                  : cls === 'completed'
+                  ? 'Approved Scholarship'
+                  : 'Scholarship Application';
+                const dateText =
+                  cls === 'completed'
+                    ? `Completed ${appliedDate}`
+                    : cls === 'rejected'
+                    ? `Reviewed ${appliedDate}`
+                    : `Applied ${appliedDate}`;
 
                 return (
                   <StaggerItem key={app.id}>
-                    <MobileCard
+                    <LiquidGlassCard
+                      variant="hero"
                       onClick={() => setSelected(app)}
-                      className="p-4 space-y-3.5 rounded-[22px]"
+                      ariaLabel={`${app.program_name || app.scholarshipTitle || app.title || 'Scholarship Application'} — ${st.label}`}
+                      className="rounded-[28px] overflow-hidden relative"
                     >
-                      {/* Top Status Pill + Chevron */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <StatusPill label={st.label} tone={st.tone} dot />
-                            {app.amount ? (
-                              <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                                {formatCurrency(app.amount)}
-                              </span>
-                            ) : null}
+                      {/* Soft Blue Ambient Luminance */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.22)_0%,rgba(29,78,216,0.06)_55%,transparent_75%)] dark:bg-[radial-gradient(circle,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.1)_55%,transparent_75%)]"
+                      />
+
+                      {/* Animated Flowing GovServe Liquid Wave along Bottom Edge */}
+                      <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-14 opacity-75 dark:opacity-85" />
+
+                      <div className="relative z-10 p-5 space-y-4">
+                        {/* Header: Refined Eyebrow + Compact Translucent Status Indicator */}
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300 truncate">
+                            {cardEyebrow}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight shrink-0 ${
+                              st.isRejected
+                                ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                                : st.needsAction
+                                ? 'bg-amber-500/14 text-amber-800 dark:text-amber-300'
+                                : 'bg-blue-500/10 text-[#1D4ED8] dark:bg-sky-400/16 dark:text-sky-200'
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                                st.isRejected
+                                  ? 'bg-rose-500'
+                                  : st.needsAction
+                                  ? 'bg-amber-500'
+                                  : 'bg-[#2563EB] dark:bg-sky-400'
+                              }`}
+                            />
+                            <span>{st.label}</span>
+                          </span>
+                        </div>
+
+                        {/* Scholarship Title + Reference & Applied Date */}
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-heading font-extrabold text-[18.5px] min-[380px]:text-[19.5px] text-foreground leading-[1.22] tracking-tight">
+                              {app.program_name ||
+                                app.scholarshipTitle ||
+                                app.title ||
+                                'Scholarship Application'}
+                            </h3>
+                            <ChevronRight className="h-4.5 w-4.5 text-muted shrink-0 mt-1" />
                           </div>
-
-                          <h3 className="font-heading font-extrabold text-[15.5px] text-foreground leading-snug">
-                            {app.program_name ||
-                              app.scholarshipTitle ||
-                              app.title ||
-                              'Scholarship Application'}
-                          </h3>
-
-                          <p className="text-[11.5px] font-mono text-muted">
-                            Application No. {appCode}
-                          </p>
-                          <p className="text-[11.5px] text-muted inline-flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-primary/70 shrink-0" />
-                            <span>
-                              {cls === 'completed'
-                                ? `Completed: ${appliedDate}`
-                                : cls === 'rejected'
-                                ? `Reviewed: ${appliedDate}`
-                                : `Applied: ${appliedDate}`}
-                            </span>
+                          <p className="text-[11.5px] text-muted mt-1.5 flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+                            <span className="font-mono font-medium tracking-wide">{appCode}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{dateText}</span>
                           </p>
                         </div>
 
-                        <span className="h-8 w-8 rounded-full bg-surface-2 text-muted inline-flex items-center justify-center shrink-0 mt-1">
-                          <ChevronRight className="h-4 w-4" />
-                        </span>
-                      </div>
+                        {/* Grant Award & Prominent Progress Split (Borderless Editorial Layout) */}
+                        <div className="flex items-end justify-between gap-4 pt-0.5">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                              Grant Award
+                            </p>
+                            {grantAmount ? (
+                              <AnimatedCurrency
+                                amount={grantAmount}
+                                className="font-heading font-extrabold text-[26px] min-[380px]:text-[28px] leading-none tracking-tight text-foreground dark:text-white mt-1.5 block drop-shadow-[0_4px_14px_rgba(37,99,235,0.2)]"
+                              />
+                            ) : (
+                              <span className="font-heading font-extrabold text-[24px] leading-none text-muted mt-1.5 block">
+                                —
+                              </span>
+                            )}
+                          </div>
 
-                      {/* Connected 6-Stage Dot Stepper (matching reference top-right) */}
-                      {cls !== 'rejected' && (
-                        <div className="pt-2 border-t border-border/70">
-                          <div className="relative grid grid-cols-6 gap-1">
-                            {/* Subtle horizontal connecting track behind dots */}
-                            <div
-                              aria-hidden="true"
-                              className="absolute top-[10px] left-[8%] right-[8%] h-[2px] bg-surface-2 rounded-full"
-                            />
-                            <div
-                              aria-hidden="true"
-                              className="absolute top-[10px] left-[8%] h-[2px] bg-emerald-500 rounded-full transition-all duration-500"
-                              style={{
-                                width: `${Math.max(
-                                  0,
-                                  Math.min(84, ((st.completedStages - 1) / 5) * 84)
-                                )}%`,
-                              }}
-                            />
+                          <div className="text-right shrink-0">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                              Progress
+                            </p>
+                            <span className="font-heading font-extrabold text-[25px] min-[380px]:text-[27px] leading-none tracking-tight text-[#1D4ED8] dark:text-sky-300 tabular-nums mt-1.5 block">
+                              {progressPercent}%
+                            </span>
+                          </div>
+                        </div>
 
+                        {/* Modern 6-Segment Liquid Progress Track */}
+                        <div className="space-y-2">
+                          <div
+                            className="grid grid-cols-6 gap-1.5"
+                            role="progressbar"
+                            aria-valuenow={progressPercent}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={`Application stage ${st.currentStage} of 6: ${currentStageMeta?.title || st.label}`}
+                          >
                             {OFFICIAL_SIX_STAGES.map((stage) => {
-                              const done = stage.stage <= st.completedStages;
-                              const current = stage.stage === st.currentStage;
-                              const isWarn = st.needsAction && current;
+                              const isCompleted =
+                                stage.stage <= st.completedStages && !st.isRejected;
+                              const isCurrent = stage.stage === st.currentStage;
+                              const isErr = st.isRejected && isCurrent;
+                              const isWarn = st.needsAction && isCurrent;
 
                               return (
-                                <div
+                                <motion.span
                                   key={stage.key}
-                                  className="relative z-10 flex flex-col items-center gap-1 text-center"
-                                >
-                                  <span
-                                    className={`h-5 w-5 rounded-full inline-flex items-center justify-center text-[9.5px] font-extrabold ${
-                                      isWarn
-                                        ? 'bg-amber-500 text-white ring-4 ring-amber-500/20'
-                                        : done
-                                        ? 'bg-emerald-500 text-white'
-                                        : current
-                                        ? 'bg-primary text-white ring-4 ring-primary/20'
-                                        : 'bg-surface border-2 border-border text-muted'
-                                    }`}
-                                  >
-                                    {done ? (
-                                      <Check className="h-3 w-3 stroke-[3]" />
-                                    ) : (
-                                      stage.stage
-                                    )}
-                                  </span>
-                                  <span
-                                    className={`text-[9.5px] leading-none whitespace-nowrap ${
-                                      isWarn
-                                        ? 'font-extrabold text-amber-700 dark:text-amber-300'
-                                        : current
-                                        ? 'font-extrabold text-primary'
-                                        : done
-                                        ? 'font-bold text-emerald-700 dark:text-emerald-400'
-                                        : 'font-medium text-muted'
-                                    }`}
-                                  >
-                                    {STEP_LABELS[stage.stage - 1]}
-                                  </span>
-                                </div>
+                                  initial={
+                                    prefersReduced
+                                      ? false
+                                      : { opacity: 0.45, scaleX: 0.65 }
+                                  }
+                                  animate={{ opacity: 1, scaleX: 1 }}
+                                  transition={{
+                                    duration: prefersReduced ? 0 : 0.36,
+                                    delay: prefersReduced ? 0 : stage.stage * 0.04,
+                                    ease: EASE_SMOOTH,
+                                  }}
+                                  className={`h-[7px] rounded-full origin-left transition-all duration-300 ${
+                                    isErr
+                                      ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                                      : isWarn
+                                      ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.45)]'
+                                      : isCurrent
+                                      ? 'bg-gradient-to-r from-[#2563EB] to-[#60A5FA] shadow-[0_0_12px_rgba(37,99,235,0.55)] ring-1 ring-white/50 dark:ring-sky-200/40'
+                                      : isCompleted
+                                      ? 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]'
+                                      : 'bg-blue-950/10 dark:bg-white/12'
+                                  }`}
+                                />
                               );
                             })}
                           </div>
+
+                          <div className="flex items-center justify-between gap-2 text-[12px] leading-snug">
+                            <span className="font-bold text-foreground truncate">
+                              Stage {st.currentStage} of 6 ·{' '}
+                              <span className="text-[#1D4ED8] dark:text-sky-300">
+                                {currentStageMeta?.title || 'In Progress'}
+                              </span>
+                            </span>
+                            <span className="text-[11px] font-medium text-muted shrink-0 whitespace-nowrap">
+                              {st.isRejected
+                                ? 'Review notice'
+                                : st.needsAction
+                                ? 'Action needed'
+                                : nextStageMeta
+                                ? `Next: ${nextStageMeta.shortTitle}`
+                                : 'Completed'}
+                            </span>
+                          </div>
                         </div>
-                      )}
-                    </MobileCard>
+
+                        {/* Subtle Single-Line Action Footer */}
+                        <div className="pt-2.5 border-t border-blue-200/45 dark:border-blue-400/15 flex items-center justify-between gap-2 text-[11.5px] font-semibold text-foreground/85">
+                          <span className="truncate">
+                            {st.needsAction
+                              ? 'Amendment needed · Tap to upload document'
+                              : 'Tap to inspect next step & remarks'}
+                          </span>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-sky-300 shrink-0" />
+                        </div>
+                      </div>
+                    </LiquidGlassCard>
                   </StaggerItem>
                 );
               })}
@@ -382,9 +463,9 @@ export const ApplicationsScreen: React.FC = () => {
           )}
         </div>
 
-        {/* Subtle Signature GovServe Bottom Ribbon Wave */}
+        {/* Animated Signature GovServe Liquid Bottom Wave */}
         <div className="pt-4 overflow-hidden">
-          <GovServeRibbonAccent className="h-8 opacity-45 dark:opacity-35" flip />
+          <GovServeLiquidWave className="relative h-14 w-full opacity-90 dark:opacity-95" />
         </div>
 
         {/* Application Detail & Amendment Sheet */}
@@ -406,7 +487,7 @@ export const ApplicationsScreen: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <StatusPill label={st.label} tone={st.tone} dot />
                   {selected.amount ? (
-                    <span className="font-heading font-extrabold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    <span className="font-heading font-extrabold text-sm text-[#1D4ED8] dark:text-sky-300 tabular-nums">
                       {formatCurrency(selected.amount)}
                     </span>
                   ) : null}

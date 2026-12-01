@@ -609,6 +609,27 @@ async function run() {
       if (screenshotDir) {
         const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
+
+        if (item.route === '/applications') {
+          // Verify animated wave tracks exist and capture Dark Mode + 360px views
+          const waveCount = await cdp.evalExpr(`document.querySelectorAll('.govserve-wave-track').length`);
+          if (waveCount < 2) throw new Error(`Expected animated GovServeLiquidWave tracks on /applications, found ${waveCount}`);
+          await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]')?.click()`);
+          await new Promise((r) => setTimeout(r, 400));
+          const sAppDark = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'applications_390_dark.png'), Buffer.from(sAppDark.data, 'base64'));
+
+          await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 2, mobile: true });
+          await new Promise((r) => setTimeout(r, 300));
+          const ovApp360 = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+          if (ovApp360 > 2) throw new Error(`Horizontal overflow on /applications at 360px: ${ovApp360}px`);
+          const sApp360Dark = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'applications_360_dark.png'), Buffer.from(sApp360Dark.data, 'base64'));
+
+          await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+          await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]')?.click()`);
+          await new Promise((r) => setTimeout(r, 350));
+        }
       }
     }
 
