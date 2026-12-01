@@ -233,7 +233,7 @@ export const MessagesSupportScreen: React.FC = () => {
 
       <div className="px-4 pt-3 pb-4 space-y-4 flex-1 flex flex-col">
         {/* Segmented Control */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80">
+        <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl glass-surface">
           {([
             { id: 'chat', label: 'Live Chat', icon: MessageSquare },
             { id: 'tickets', label: 'Tickets', icon: LifeBuoy },
@@ -246,11 +246,10 @@ export const MessagesSupportScreen: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`min-h-[38px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-surface text-primary shadow-xs'
-                    : 'text-muted'
-                }`}
+                className={`min-h-[38px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${active
+                  ? 'glass-pill-blue text-white'
+                  : 'text-muted hover:text-foreground'
+                  }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {item.label}
@@ -277,11 +276,10 @@ export const MessagesSupportScreen: React.FC = () => {
                     key={c.conversation_id}
                     type="button"
                     onClick={() => setActiveConvId(c.conversation_id)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border cursor-pointer ${
-                      activeConvId === c.conversation_id
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-surface border-border text-foreground'
-                    }`}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border cursor-pointer ${activeConvId === c.conversation_id
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-surface border-border text-foreground'
+                      }`}
                   >
                     {c.participant_name}
                   </button>
@@ -306,16 +304,14 @@ export const MessagesSupportScreen: React.FC = () => {
                   return (
                     <div
                       key={msg.id}
-                      className={`flex flex-col max-w-[85%] ${
-                        isMine ? 'self-end items-end' : 'self-start items-start'
-                      }`}
+                      className={`flex flex-col max-w-[85%] ${isMine ? 'self-end items-end' : 'self-start items-start'
+                        }`}
                     >
                       <div
-                        className={`px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
-                          isMine
-                            ? 'bg-primary text-white rounded-br-sm'
-                            : 'bg-background border border-border text-foreground rounded-bl-sm'
-                        }`}
+                        className={`px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${isMine
+                          ? 'bg-primary text-white rounded-br-sm'
+                          : 'bg-background border border-border text-foreground rounded-bl-sm'
+                          }`}
                       >
                         {!isMine && (
                           <p className="text-[10px] font-bold text-primary mb-0.5">
@@ -340,7 +336,7 @@ export const MessagesSupportScreen: React.FC = () => {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Type your message to QCYDO..."
-                className="flex-1 min-h-[46px] px-4 rounded-2xl bg-surface border border-border text-sm text-foreground focus:outline-none focus:border-primary"
+                className="flex-1 min-h-[46px] px-4 rounded-2xl glass-surface text-sm text-foreground focus:outline-none focus:border-primary"
               />
               <MobileButton
                 type="submit"
@@ -388,8 +384,8 @@ export const MessagesSupportScreen: React.FC = () => {
                           tk.status === 'Resolved' || tk.status === 'Closed'
                             ? 'success'
                             : tk.status === 'In Progress'
-                            ? 'info'
-                            : 'warning'
+                              ? 'info'
+                              : 'warning'
                         }
                       />
                     </div>

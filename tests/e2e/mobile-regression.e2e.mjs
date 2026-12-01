@@ -1,0 +1,692 @@
+// tests/e2e/mobile-regression.e2e.mjs
+// Real headless browser E2E regression suite using isolated ephemeral PostgreSQL + synthetic test scholar.
+// Verifies auth, session persistence, Blue Liquid Glass Home UI, floating nav contraction,
+// Ask GovServe assistant trigger/drawer, WebAuthn FIDO2 Passkey enrollment + sign-in, and offline mode.
+
+import fs from 'fs';
+import path from 'path';
+import net from 'net';
+import http from 'http';
+import crypto from 'crypto';
+import { execFileSync, spawn } from 'child_process';
+import { createRequire } from 'module';
+
+const ROOT = process.cwd();
+const require = createRequire(import.meta.url);
+const pg = require(path.join(ROOT, 'backend', 'node_modules', 'pg'));
+const { WebSocket } = require(path.join(ROOT, 'backend', 'node_modules', 'ws'));
+
+const { Client } = pg;
+
+function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForHttp(url, timeoutMs = 20000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out waiting for ${url}`);
+}
+
+function findBrowserExecutable() {
+  const candidates = [
+    process.env.E2E_BROWSER_PATH,
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error('No Chromium/Edge executable found for E2E tests.');
+}
+
+class CDPClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.nextId = 1;
+    this.pending = new Map();
+    this.events = [];
+    this.ready = new Promise((resolve, reject) => {
+      this.ws.once('open', resolve);
+      this.ws.once('error', reject);
+    });
+    this.ws.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString());
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        this.events.push(msg);
+      }
+    });
+  }
+
+  async send(method, params = {}) {
+    await this.ready;
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evalExpr(expression, { userGesture = false } = {}) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+      userGesture,
+    });
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.exception?.description || 'CDP eval exception');
+    }
+    return res.result?.value;
+  }
+
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
+}
+
+async function canConnectPostgres({ host, port, user, password }) {
+  const c = new Client({
+    host,
+    port: Number(port),
+    user,
+    password,
+    database: 'postgres',
+    connectionTimeoutMillis: 2500,
+  });
+  try {
+    await c.connect();
+    await c.query('SELECT 1');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
+async function startIsolatedPostgres() {
+  const configuredHost = process.env.DB_HOST || '127.0.0.1';
+  if (!['localhost', '127.0.0.1', '::1'].includes(configuredHost)) {
+    throw new Error(`SAFETY ABORT: Refusing E2E run against non-local host "${configuredHost}".`);
+  }
+  const configuredPort = Number(process.env.DB_PORT || 5432);
+  const configuredUser = process.env.DB_USER || 'postgres';
+  const configuredPassword = process.env.DB_PASSWORD;
+
+  if (
+    configuredPassword !== undefined &&
+    (await canConnectPostgres({
+      host: configuredHost,
+      port: configuredPort,
+      user: configuredUser,
+      password: configuredPassword,
+    }))
+  ) {
+    return {
+      host: configuredHost,
+      port: configuredPort,
+      user: configuredUser,
+      password: configuredPassword,
+      stop: async () => {},
+    };
+  }
+
+  const port = await findFreePort();
+  const baseTmp = path.join(ROOT, 'backend', '.tmp-pg-e2e');
+  fs.mkdirSync(baseTmp, { recursive: true });
+  const dataDir = path.join(baseTmp, `pg-${crypto.randomBytes(4).toString('hex')}`);
+  const logFile = path.join(baseTmp, `pg-${port}.log`);
+
+  execFileSync(
+    'initdb',
+    ['-D', dataDir, '-U', 'postgres', '--auth=trust', '--encoding=UTF8', '--no-locale'],
+    { stdio: 'pipe' }
+  );
+  const opts = `-p ${port} -h 127.0.0.1 -c listen_addresses=127.0.0.1 -c fsync=off`;
+  execFileSync('pg_ctl', ['-D', dataDir, '-l', logFile, '-o', opts, 'start'], {
+    stdio: 'ignore',
+  });
+
+  for (let i = 0; i < 25; i++) {
+    if (await canConnectPostgres({ host: '127.0.0.1', port, user: 'postgres', password: '' })) {
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+
+  return {
+    host: '127.0.0.1',
+    port,
+    user: 'postgres',
+    password: '',
+    stop: async () => {
+      try {
+        execFileSync('pg_ctl', ['-D', dataDir, '-m', 'immediate', 'stop'], { stdio: 'ignore' });
+      } catch {}
+      for (let i = 0; i < 5; i++) {
+        try {
+          fs.rmSync(baseTmp, { recursive: true, force: true });
+          break;
+        } catch {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+    },
+  };
+}
+
+async function run() {
+  const screenshotDir = process.env.E2E_SCREENSHOT_DIR || '';
+  if (screenshotDir) fs.mkdirSync(screenshotDir, { recursive: true });
+
+  console.log('[E2E] Starting isolated PostgreSQL database...');
+  const pgCluster = await startIsolatedPostgres();
+  const backendPort = await findFreePort();
+  const vitePort = await findFreePort();
+  const cdpPort = await findFreePort();
+
+  // Set strictly isolated test environment BEFORE requiring backend
+  process.env.NODE_ENV = 'test';
+  process.env.DB_HOST = pgCluster.host;
+  process.env.DB_PORT = String(pgCluster.port);
+  process.env.DB_USER = pgCluster.user;
+  process.env.DB_PASSWORD = pgCluster.password;
+  process.env.TEST_DB_NAME = 'eduscholar_test';
+  process.env.JWT_SECRET = 'eduscholar_e2e_test_secret_2026';
+
+  const testDb = require(path.join(ROOT, 'backend', 'tests', 'helpers', 'testDb'));
+  const app = require(path.join(ROOT, 'backend', 'index'));
+
+  let httpServer = null;
+  let viteProc = null;
+  let browserProc = null;
+  let cdp = null;
+  const createdUserIds = [];
+  const browserProfileDir = path.join(ROOT, 'backend', '.tmp-pg-e2e', `edge-${crypto.randomBytes(3).toString('hex')}`);
+
+  try {
+    await testDb.ensureIsolatedTestDb();
+
+    // Seed rich synthetic student scenario (isolated test user ONLY)
+    const { user: student, password } = await testDb.createTestUser({
+      name: 'Elena Reyes',
+      emailPrefix: 'e2escholar',
+      studentId: 'QCU-2026-8841',
+    });
+    createdUserIds.push(student.id);
+
+    await testDb.createVerifiedScholarRecord(student, {
+      school: 'Quezon City University (QCU)',
+      gwa: 1.38,
+      units_enrolled: 21,
+      grant_amount: 25000,
+    });
+
+    await testDb.pool.query(
+      `INSERT INTO applications (application_code, user_id, type, program_id, program_name, status, progress, amount, district, barangay, submission_date)
+       VALUES ($1, $2, 'Scholarship', 'tertiary-academic', 'QC Tertiary Academic Scholarship', 'Under Review', 45, 25000, 'District 5', 'San Bartolome', CURRENT_DATE)`,
+      [`APP-E2E-${student.id}`, student.id]
+    );
+    await testDb.pool.query(
+      `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
+       VALUES ($1, 'Document Verification Queued', 'Your COR is queued for QCYDO verification.', 'info', false, 'application_status', '/tracker')`,
+      [student.id]
+    );
+    await testDb.pool.query(
+      `INSERT INTO announcements (announcement_code, title, target_group, message, priority, sent_by, status)
+       VALUES ($1, 'AY 2026-2027 Renewal Schedule Announced', 'All Scholars', 'Submit updated COR and grades before the term deadline via GovServe Mobile.', 'high', 'QCYDO Secretariat', 'active')`,
+      [`ANN-E2E-${Date.now()}`]
+    );
+
+    httpServer = http.createServer(app);
+    await new Promise((resolve) => httpServer.listen(backendPort, '127.0.0.1', resolve));
+    console.log(`[E2E] Isolated backend listening on 127.0.0.1:${backendPort}`);
+
+    const viteBin = path.join(ROOT, 'mobile', 'node_modules', 'vite', 'bin', 'vite.js');
+    viteProc = spawn(
+      process.execPath,
+      [viteBin, '--host', '127.0.0.1', '--port', String(vitePort), '--strictPort'],
+      {
+        cwd: path.join(ROOT, 'mobile'),
+        env: {
+          ...process.env,
+          VITE_BACKEND_PROXY_TARGET: `http://127.0.0.1:${backendPort}`,
+        },
+        stdio: 'pipe',
+      }
+    );
+
+    const origin = `http://localhost:${vitePort}`;
+    await waitForHttp(`http://127.0.0.1:${vitePort}/login`);
+    console.log(`[E2E] Mobile Vite server ready on ${origin}`);
+
+    const browserExe = findBrowserExecutable();
+    fs.mkdirSync(browserProfileDir, { recursive: true });
+    browserProc = spawn(
+      browserExe,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        `--remote-debugging-port=${cdpPort}`,
+        `--user-data-dir=${browserProfileDir}`,
+        '--window-size=430,900',
+        `${origin}/login`,
+      ],
+      { stdio: 'ignore' }
+    );
+
+    await waitForHttp(`http://127.0.0.1:${cdpPort}/json/version`);
+    const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+    const pageTarget = targets.find((t) => t.type === 'page') || targets[0];
+    cdp = new CDPClient(pageTarget.webSocketDebuggerUrl);
+
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+
+    const pageErrors = [];
+    cdp.ws.on('message', (raw) => {
+      const m = JSON.parse(raw.toString());
+      if (m.method === 'Runtime.exceptionThrown') {
+        pageErrors.push(m.params?.exceptionDetails?.text || 'Uncaught exception');
+      }
+    });
+
+    // Enable Virtual CTAP2 Platform Authenticator for Passkey test
+    await cdp.send('WebAuthn.enable', { enableUI: false });
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+      },
+    });
+
+    // Wait for /login page to settle (retry once if Vite triggers initial dep-optimize reload)
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        await cdp.evalExpr(`
+          new Promise((resolve) => {
+            const check = () => document.querySelector('#login-email') ? resolve(true) : setTimeout(check, 80);
+            check();
+          })
+        `);
+        break;
+      } catch (err) {
+        if (!String(err.message).includes('Execution context was destroyed') || attempt === 4) throw err;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+
+    // Assert unauthenticated redirect on /home
+    await cdp.send('Page.navigate', { url: `${origin}/home` });
+    await new Promise((r) => setTimeout(r, 900));
+    const redirectedPath = await cdp.evalExpr(`window.location.pathname`);
+    if (redirectedPath !== '/login' && redirectedPath !== '/welcome') {
+      throw new Error(`Expected unauthenticated /home redirect, got ${redirectedPath}`);
+    }
+    if (redirectedPath === '/welcome') {
+      await cdp.send('Page.navigate', { url: `${origin}/login` });
+      await new Promise((r) => setTimeout(r, 600));
+    }
+
+    // Screenshot 0: Login screen (Light & Dark Liquid Glass)
+    if (screenshotDir) {
+      await new Promise((r) => setTimeout(r, 400));
+      const sLogin = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'login_light_mobile.png'), Buffer.from(sLogin.data, 'base64'));
+    }
+
+    // Login using React synthetic credentials (wait for React state flush before submit)
+    testDb.clearSentEmails();
+    await cdp.evalExpr(`
+      new Promise((resolve) => {
+        const setVal = (el, v) => {
+          const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+          d.set.call(el, v);
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        setVal(document.querySelector('#login-email'), ${JSON.stringify(student.email)});
+        setVal(document.querySelector('#login-password'), ${JSON.stringify(password)});
+        setTimeout(() => {
+          document.querySelector('form button[type="submit"]').click();
+          resolve(true);
+        }, 120);
+      })
+    `);
+
+    // Wait for either direct /home navigation OR the 6-digit OTP verification step
+    const authStage = await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (window.location.pathname === '/home') return resolve('home');
+          if (document.querySelector('input[inputmode="numeric"]')) return resolve('otp');
+          const errEl = document.querySelector('.text-rose-700');
+          if (errEl && errEl.textContent) return reject(new Error('Login error UI: ' + errEl.textContent));
+          if (Date.now() - t0 > 12000) return reject(new Error('Timed out after login submit on ' + window.location.pathname));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+
+    if (authStage === 'otp') {
+      const otpMail = testDb.sentEmails.find((e) => e.type === 'sendOtpEmail');
+      if (!otpMail) throw new Error('Expected sendOtpEmail mock call when OTP step appeared');
+      const otpCode = otpMail.args?.[0]?.otpCode;
+      if (!otpCode) throw new Error('Expected otpCode inside sendOtpEmail mock call');
+      await cdp.evalExpr(`
+        new Promise((resolve) => {
+          const first = document.querySelector('input[inputmode="numeric"]');
+          const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+          d.set.call(first, ${JSON.stringify(otpCode)});
+          first.dispatchEvent(new Event('input', { bubbles: true }));
+          setTimeout(() => {
+            const btn = document.querySelector('form button[type="submit"]');
+            if (btn) btn.click();
+            resolve(true);
+          }, 120);
+        })
+      `);
+    }
+
+    // Wait for /home
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (window.location.pathname === '/home' && document.body.innerText.includes('Elena')) return resolve(true);
+          const errEl = document.querySelector('.text-rose-700');
+          if (errEl && errEl.textContent) return reject(new Error('Post-OTP login error: ' + errEl.textContent));
+          if (Date.now() - t0 > 12000) return reject(new Error('Timed out waiting for /home: ' + window.location.pathname));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+    await new Promise((r) => setTimeout(r, 4500));
+
+    // Check horizontal overflow
+    const overflowLight = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+    if (overflowLight > 2) throw new Error(`Horizontal overflow detected in Light Mode: ${overflowLight}px`);
+
+    // Screenshot 1: Light Mode Home (Mobile 390x844)
+    if (screenshotDir) {
+      const s1 = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_light_mobile.png'), Buffer.from(s1.data, 'base64'));
+    }
+
+    // Also scroll mid-page in Light Mode to verify Quick Services badges & Announcements
+    if (screenshotDir) {
+      await cdp.evalExpr(`window.scrollTo(0, 380); window.dispatchEvent(new Event('scroll'));`);
+      await new Promise((r) => setTimeout(r, 400));
+      const sMid = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_services_mobile.png'), Buffer.from(sMid.data, 'base64'));
+      await cdp.evalExpr(`window.scrollTo(0, 0); window.dispatchEvent(new Event('scroll'));`);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+
+    // Open Ask GovServe floating trigger and capture screenshot
+    await cdp.evalExpr(`document.querySelector('button[aria-label="Open Ask GovServe Assistant"]').click()`);
+    await new Promise((r) => setTimeout(r, 450));
+    const askText = await cdp.evalExpr(`document.body.innerText`);
+    if (!askText.includes('AI Backend Pending Connection')) {
+      throw new Error('Ask GovServe panel missing honest pending backend notice.');
+    }
+    if (screenshotDir) {
+      const sAsk = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_ask_govserve.png'), Buffer.from(sAsk.data, 'base64'));
+    }
+    await cdp.evalExpr(`document.querySelector('button[aria-label="Close Ask GovServe"]').click()`);
+    await new Promise((r) => setTimeout(r, 350));
+
+    // Toggle Dark Mode & capture Dark Mode Home screenshot
+    await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]').click()`);
+    await new Promise((r) => setTimeout(r, 500));
+    if (screenshotDir) {
+      const sDark = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_dark_mobile.png'), Buffer.from(sDark.data, 'base64'));
+    }
+
+    // Verify scroll dock contraction
+    await cdp.evalExpr(`window.scrollTo(0, 320); window.dispatchEvent(new Event('scroll'));`);
+    await new Promise((r) => setTimeout(r, 350));
+    const navContracted = await cdp.evalExpr(`document.querySelector('nav[aria-label="Primary student navigation"]')?.getAttribute('data-nav-hidden')`);
+    if (navContracted !== 'true') {
+      throw new Error(`Expected floating nav to contract on scroll down (data-nav-hidden=true), got ${navContracted}`);
+    }
+    if (screenshotDir) {
+      const sScrolled = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_dark_scrolled.png'), Buffer.from(sScrolled.data, 'base64'));
+    }
+
+    // Scroll back up -> smooth expansion
+    await cdp.evalExpr(`window.scrollTo(0, 0); window.dispatchEvent(new Event('scroll'));`);
+    await new Promise((r) => setTimeout(r, 350));
+    const navExpanded = await cdp.evalExpr(`document.querySelector('nav[aria-label="Primary student navigation"]')?.getAttribute('data-nav-hidden')`);
+    if (navExpanded !== 'false') {
+      throw new Error(`Expected floating nav to expand on scroll up (data-nav-hidden=false), got ${navExpanded}`);
+    }
+
+    // Desktop Showcase (1440x900) Screenshot check in Light Mode
+    if (screenshotDir) {
+      await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]').click()`);
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await new Promise((r) => setTimeout(r, 500));
+      const sDesk = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_light_desktop.png'), Buffer.from(sDesk.data, 'base64'));
+
+      // Restore mobile viewport
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true,
+      });
+      await new Promise((r) => setTimeout(r, 300));
+    }
+
+    // Session persistence across reload (ensure we wait for the NEW post-reload DOM, not pre-reload DOM)
+    await cdp.evalExpr(`window.__preReloadMarker = true`);
+    await cdp.send('Page.reload');
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (!window.__preReloadMarker && window.location.pathname === '/home' && document.querySelector('nav[aria-label="Primary student navigation"]')) {
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 12000) return reject(new Error('Reload did not settle on /home: ' + window.location.pathname));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+    await new Promise((r) => setTimeout(r, 250));
+
+    // Offline banner verification
+    await cdp.evalExpr(`window.dispatchEvent(new Event('offline'))`);
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (document.body.innerText.includes('Offline mode')) return resolve(true);
+          if (Date.now() - t0 > 4000) return reject(new Error('Expected OfflineBanner to appear on offline event'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    await cdp.evalExpr(`window.dispatchEvent(new Event('online'))`);
+    await new Promise((r) => setTimeout(r, 250));
+
+    // Verify secondary Liquid Glass screens (applications, vault, tracker, scholar-id, more, opportunities) for zero horizontal overflow & visual captures
+    const extraRoutes = [
+      { route: '/applications', shot: 'screen_applications.png' },
+      { route: '/vault', shot: 'screen_vault.png' },
+      { route: '/tracker', shot: 'screen_tracker.png' },
+      { route: '/scholar-id', shot: 'screen_scholar_id.png' },
+      { route: '/opportunities', shot: 'screen_opportunities.png' },
+      { route: '/more', shot: 'screen_more.png' },
+    ];
+    for (const item of extraRoutes) {
+      await cdp.send('Page.navigate', { url: `${origin}${item.route}` });
+      await new Promise((r) => setTimeout(r, 950));
+      const ov = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+      if (ov > 2) throw new Error(`Horizontal overflow on ${item.route}: ${ov}px`);
+      if (screenshotDir) {
+        const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
+      }
+    }
+
+    // WebAuthn Passkey enrollment in Settings + Passwordless 1-Tap Sign In
+    await cdp.send('Page.navigate', { url: `${origin}/settings` });
+    await new Promise((r) => setTimeout(r, 700));
+    await cdp.evalExpr(
+      `(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => /Enable .*Passkey|Enable Biometrics|Enable Touch ID|Enable Face ID|Enable Fingerprint/i.test(b.innerText));
+        if (!btn) throw new Error('Passkey enroll button not found on Settings screen');
+        btn.click();
+      })()`,
+      { userGesture: true }
+    );
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (/Passkey|Trusted|Remove/i.test(document.body.innerText) && document.body.innerText.includes('Remove')) return resolve(true);
+          if (Date.now() - t0 > 8000) return reject(new Error('Passkey enrollment did not complete'));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+
+    // Sign out via Log Out + confirmation sheet & sign back in with 1-tap passkey
+    await cdp.send('Page.navigate', { url: `${origin}/more` });
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const btn = Array.from(document.querySelectorAll('button')).find((b) => /^\\s*Log Out\\s*$/i.test(b.innerText));
+          if (btn) {
+            btn.click();
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 8000) return reject(new Error('Log Out button not found on /more'));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const btns = Array.from(document.querySelectorAll('button')).filter((b) => /^\\s*Log Out\\s*$/i.test(b.innerText));
+          if (btns.length >= 2 || document.querySelector('[role="dialog"], [data-bottom-sheet-open="true"]')) {
+            const confirmBtn = btns[btns.length - 1];
+            if (confirmBtn) {
+              confirmBtn.click();
+              return resolve(true);
+            }
+          }
+          if (Date.now() - t0 > 5000) return reject(new Error('Confirm Log Out button not found in sheet'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    await new Promise((r) => setTimeout(r, 700));
+    await cdp.evalExpr(
+      `Array.from(document.querySelectorAll('button')).find((b) => /Sign in with/i.test(b.innerText)).click()`,
+      { userGesture: true }
+    );
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (window.location.pathname === '/home') return resolve(true);
+          if (Date.now() - t0 > 8000) return reject(new Error('Passkey login did not redirect to /home'));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+
+    if (pageErrors.length > 0) {
+      throw new Error(`Uncaught browser exceptions occurred: ${pageErrors.join(' | ')}`);
+    }
+
+    console.log('[E2E] PASS: All browser E2E checks & Liquid Glass Home assertions passed!');
+  } finally {
+    if (cdp) cdp.close();
+    if (browserProc) {
+      try {
+        browserProc.kill();
+      } catch {}
+    }
+    if (viteProc) {
+      try {
+        viteProc.kill();
+      } catch {}
+    }
+    if (httpServer) {
+      await new Promise((r) => httpServer.close(r));
+    }
+    await testDb.cleanupTestUsers(createdUserIds).catch(() => {});
+    await testDb.pool.end().catch(() => {});
+    await pgCluster.stop().catch(() => {});
+    try {
+      fs.rmSync(browserProfileDir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+run().catch((err) => {
+  console.error('[E2E] FAILED:', err);
+  process.exit(1);
+});

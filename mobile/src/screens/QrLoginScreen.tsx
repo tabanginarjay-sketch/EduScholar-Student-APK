@@ -649,19 +649,19 @@ export const QrLoginScreen: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.24, ease: EASE_SMOOTH }}
-              className="my-auto rounded-[28px] bg-[#F8FAFE] text-[#0B162C] p-6 shadow-2xl space-y-5"
+              className="my-auto rounded-[28px] glass-hero-card text-foreground p-6 space-y-5"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[#1D4ED8] text-[11px] font-extrabold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-300 text-[11px] font-extrabold">
                   <ShieldCheck className="h-3.5 w-3.5" /> Identity Check
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-2.5 py-1 rounded-full border border-amber-400/35">
                   <Clock className="h-3.5 w-3.5" /> {formatTimer(secondsLeft)}
                 </span>
               </div>
 
               {/* Masked Account Recognition (No sensitive info leaked!) */}
-              <div className="p-3.5 rounded-2xl bg-[#EEF3FA] border border-[#DCE5F2] flex items-center gap-3">
+              <div className="p-3.5 rounded-2xl bg-blue-500/8 dark:bg-[#081327]/70 border border-blue-200/60 dark:border-blue-400/25 flex items-center gap-3">
                 <div className="h-11 w-11 rounded-2xl bg-[#0B1B38] text-amber-300 flex items-center justify-center shrink-0">
                   {challenge.verificationMethod === 'biometric_device' ? (
                     <Fingerprint className="h-6 w-6" />
@@ -670,10 +670,10 @@ export const QrLoginScreen: React.FC = () => {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#0B162C] truncate">
+                  <p className="text-xs font-extrabold text-foreground truncate">
                     Scholar Account: {challenge.maskedName}
                   </p>
-                  <p className="text-[11px] text-[#52627A] truncate mt-0.5">
+                  <p className="text-[11px] text-muted truncate mt-0.5">
                     {challenge.verificationMethod === 'biometric_device'
                       ? `Trusted Device • ${challenge.trustedDeviceName || 'Enrolled Phone'}`
                       : `Code sent to ${challenge.maskedEmail}`}

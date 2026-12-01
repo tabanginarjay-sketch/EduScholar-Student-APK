@@ -95,7 +95,7 @@ export const TrackerScreen: React.FC = () => {
             type="button"
             onClick={() => load(true)}
             aria-label="Refresh tracker"
-            className="h-10 w-10 rounded-2xl bg-surface border border-border card-elevated inline-flex items-center justify-center text-muted cursor-pointer shrink-0"
+            className="h-10 w-10 rounded-2xl glass-tile inline-flex items-center justify-center text-[#1D4ED8] dark:text-sky-200 cursor-pointer shrink-0"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-primary' : ''}`} />
           </motion.button>
@@ -110,8 +110,8 @@ export const TrackerScreen: React.FC = () => {
                 onClick={() => setSelectedIndex(i)}
                 className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                   i === selectedIndex
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'bg-surface border border-border text-muted'
+                    ? 'glass-pill-blue text-white'
+                    : 'glass-tile text-muted hover:text-foreground'
                 }`}
               >
                 {app.application_code || `App #${i + 1}`}

@@ -232,9 +232,11 @@ export const NotificationBellButton: React.FC<{
   unreadCount: number;
   onClick: () => void;
   className?: string;
-}> = ({ unreadCount, onClick, className = '' }) => {
+  variant?: 'hero' | 'adaptive';
+}> = ({ unreadCount, onClick, className = '', variant = 'hero' }) => {
   const prefersReduced = useReducedMotion();
   const [chimeNonce, setChimeNonce] = useState(0);
+  const isAdaptive = variant === 'adaptive';
 
   useEffect(() => {
     const seen = getSessionSeenUnread();
@@ -266,7 +268,11 @@ export const NotificationBellButton: React.FC<{
         tapHaptic();
         onClick();
       }}
-      className={`relative rounded-full bg-white/12 backdrop-blur-md border border-white/18 hover:bg-white/20 active:bg-white/25 inline-flex items-center justify-center transition-colors cursor-pointer ${className || 'h-9 w-9'}`}
+      className={`relative rounded-full backdrop-blur-md border inline-flex items-center justify-center transition-colors cursor-pointer ${
+        isAdaptive
+          ? 'glass-tile text-[#1D4ED8] dark:text-sky-200 hover:border-blue-400/60'
+          : 'bg-white/12 border-white/18 hover:bg-white/20 active:bg-white/25'
+      } ${className || 'h-9 w-9'}`}
     >
       <motion.span
         key={`bell-${chimeNonce}`}
@@ -279,7 +285,7 @@ export const NotificationBellButton: React.FC<{
         transition={{ duration: 0.52, ease: EASE_SMOOTH }}
         className="inline-flex items-center justify-center"
       >
-        <Bell className="h-4 w-4 text-white" />
+        <Bell className={`h-4 w-4 ${isAdaptive ? 'text-[#1D4ED8] dark:text-sky-200' : 'text-white'}`} />
       </motion.span>
       {unreadCount > 0 && (
         <motion.span
@@ -287,7 +293,9 @@ export const NotificationBellButton: React.FC<{
           initial={chimeNonce > 0 && !prefersReduced ? { scale: 0.6 } : false}
           animate={{ scale: 1 }}
           transition={SPRING_GENTLE}
-          className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 ring-2 ring-[#0C2047] text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums"
+          className={`absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 ring-2 text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
+            isAdaptive ? 'ring-white dark:ring-[#0A162E]' : 'ring-[#0C2047]'
+          }`}
         >
           {unreadCount > 9 ? '9+' : unreadCount}
         </motion.span>

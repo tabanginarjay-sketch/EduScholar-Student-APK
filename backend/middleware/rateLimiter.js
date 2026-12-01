@@ -53,7 +53,7 @@ setInterval(() => {
       ipRequestMap.delete(ip);
     }
   }
-}, 300000);
+}, 300000).unref();
 
 // Auth Rate Limiter: 60 attempts per 2 mins (Protects against automated bot attacks without blocking real users testing logins)
 const authLimiter = createRateLimiter({

@@ -289,7 +289,7 @@ export const OpportunitiesScreen: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search scholarships, grants, or schools..."
-            className="w-full h-11.5 pl-10 pr-9 rounded-2xl border border-border bg-surface card-elevated text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
+            className="w-full h-11.5 pl-10 pr-9 rounded-2xl glass-surface text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
           />
           {search && (
             <button
@@ -320,14 +320,14 @@ export const OpportunitiesScreen: React.FC = () => {
                 type="button"
                 onClick={() => setSegment(tab.id)}
                 className={`relative px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap min-h-[36px] transition-colors cursor-pointer ${
-                  active ? 'text-white' : 'bg-surface border border-border text-muted'
+                  active ? 'text-white' : 'glass-tile text-muted hover:text-foreground'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="programsSegmentPill"
                     transition={SPRING_SNAPPY}
-                    className="absolute inset-0 rounded-full bg-primary shadow-xs"
+                    className="absolute inset-0 rounded-full glass-pill-blue"
                   />
                 )}
                 <span className="relative z-10">{tab.label}</span>
@@ -338,7 +338,7 @@ export const OpportunitiesScreen: React.FC = () => {
 
         {/* Smart Eligibility Matcher Toggle */}
         {segment === 'scholarships' && (
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-blue-50/75 dark:bg-blue-950/35 border border-blue-200/70 dark:border-blue-900/60">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl glass-surface">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="h-4 w-4 text-primary shrink-0" />
               <p className="text-xs font-bold text-foreground truncate">
@@ -352,8 +352,8 @@ export const OpportunitiesScreen: React.FC = () => {
               onClick={() => setOnlyMatched((v) => !v)}
               className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer shrink-0 ${
                 onlyMatched
-                  ? 'bg-primary text-white'
-                  : 'bg-surface border border-border text-primary'
+                  ? 'glass-pill-blue text-white'
+                  : 'glass-tile text-[#1D4ED8] dark:text-sky-200'
               }`}
             >
               {onlyMatched ? 'Showing Matches' : 'Filter Matches'}

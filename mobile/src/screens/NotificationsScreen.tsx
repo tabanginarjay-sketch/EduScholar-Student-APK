@@ -163,8 +163,8 @@ export const NotificationsScreen: React.FC = () => {
               type="button"
               onClick={() => setFilter(tab.id)}
               className={`min-h-[38px] px-4 rounded-full text-xs font-bold transition-colors cursor-pointer ${filter === tab.id
-                ? 'bg-primary text-white shadow-xs'
-                : 'bg-surface border border-border text-muted'
+                ? 'glass-pill-blue text-white'
+                : 'glass-tile text-muted hover:text-foreground'
                 }`}
             >
               {tab.label}

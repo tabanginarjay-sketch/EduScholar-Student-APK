@@ -59,17 +59,17 @@ export const MobileButton: React.FC<
 }) => {
   const variants = {
     primary:
-      'bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white shadow-[0_6px_18px_-4px_rgba(29,78,216,0.48)] active:scale-[0.97]',
+      'bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#1D4ED8] text-white border border-blue-300/35 shadow-[0_10px_24px_-6px_rgba(29,78,216,0.52),inset_0_1px_0_rgba(255,255,255,0.35)] active:scale-[0.97]',
     navy:
-      'bg-gradient-to-r from-[#0B1B38] to-[#17356E] text-white shadow-[0_6px_18px_-4px_rgba(11,27,56,0.45)] active:scale-[0.97]',
+      'bg-gradient-to-r from-[#0B1B38] via-[#132C59] to-[#1D4ED8] text-white border border-blue-400/30 shadow-[0_10px_24px_-6px_rgba(11,27,56,0.5),inset_0_1px_0_rgba(191,219,254,0.28)] active:scale-[0.97]',
     secondary:
-      'bg-blue-50 text-primary border border-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/60 active:scale-[0.97]',
+      'glass-tile text-[#1D4ED8] dark:text-sky-200 hover:border-blue-400/60 active:scale-[0.97]',
     outline:
-      'bg-surface text-foreground border border-border active:bg-surface-2 active:scale-[0.97]',
+      'glass-tile text-foreground hover:border-blue-400/60 active:scale-[0.97]',
     danger:
-      'bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.4)] active:scale-[0.97]',
+      'bg-gradient-to-r from-rose-600 to-rose-500 text-white border border-rose-300/30 shadow-[0_8px_20px_-6px_rgba(225,29,72,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] active:scale-[0.97]',
     ghost:
-      'bg-transparent text-muted hover:text-foreground active:bg-surface-2',
+      'bg-transparent text-muted hover:text-foreground hover:bg-blue-500/8 active:bg-blue-500/12',
   };
 
   const sizes = {
@@ -121,9 +121,9 @@ export const MobileCard: React.FC<{
           }
         : undefined
     }
-    className={`rounded-2xl bg-surface border border-border/80 card-elevated ${
+    className={`rounded-[22px] glass-surface ${
       onClick
-        ? 'card-interactive hover:border-primary/30 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
+        ? 'glass-sheen card-interactive hover:border-blue-400/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
         : ''
     } ${className}`}
   >
@@ -168,14 +168,14 @@ export const SubScreenHeader: React.FC<{
 }> = ({ title, subtitle, onBack, rightSlot, variant = 'surface' }) => {
   const isNavy = variant === 'navy';
   return (
-    <header
-      className={`sticky top-0 z-30 safe-top ${
-        isNavy
-          ? 'hero-navy-mesh text-white shadow-sm'
-          : 'bg-surface/92 backdrop-blur-lg border-b border-border/80 text-foreground'
-      }`}
-    >
-      <div className="h-14 px-3 flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-30 safe-top px-3 pt-2 pb-1 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
+      <div
+        className={`h-14 px-2.5 rounded-[22px] flex items-center justify-between gap-2 ${
+          isNavy
+            ? 'hero-navy-mesh text-white border border-blue-300/25 shadow-[0_14px_32px_-12px_rgba(11,27,56,0.52),inset_0_1px_0_rgba(191,219,254,0.28)]'
+            : 'glass-surface text-foreground'
+        }`}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -186,20 +186,20 @@ export const SubScreenHeader: React.FC<{
             aria-label="Go back"
             className={`h-10 w-10 rounded-xl inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
               isNavy
-                ? 'bg-white/10 text-white active:bg-white/20'
-                : 'text-foreground active:bg-surface-2'
+                ? 'bg-white/12 border border-white/18 text-white active:bg-white/22'
+                : 'glass-tile text-[#1D4ED8] dark:text-sky-200'
             }`}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="font-heading font-extrabold text-[16px] truncate leading-tight">
+            <h1 className="font-heading font-extrabold text-[15.5px] truncate leading-tight">
               {title}
             </h1>
             {subtitle && (
               <p
                 className={`text-[11px] truncate ${
-                  isNavy ? 'text-blue-200/85' : 'text-muted'
+                  isNavy ? 'text-blue-100/85' : 'text-muted'
                 }`}
               >
                 {subtitle}
@@ -222,7 +222,7 @@ export const CollapsingTitle: React.FC<{
   subtitle?: string;
   rightSlot?: React.ReactNode;
   stickyTopClass?: string;
-}> = ({ title, subtitle, rightSlot, stickyTopClass = 'top-14' }) => {
+}> = ({ title, subtitle, rightSlot, stickyTopClass = 'top-[72px]' }) => {
   const { reducedMotion } = useTheme();
   const osReduced = useReducedMotion();
   const prefersReduced = Boolean(osReduced || reducedMotion);
@@ -276,7 +276,7 @@ export const CollapsingTitle: React.FC<{
           collapsed ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
-        <div className="h-11 px-4 bg-surface/94 dark:bg-[#0F1B31]/94 backdrop-blur-md border-b border-border/80 flex items-center justify-between gap-2 shadow-xs">
+        <div className="h-11 px-4 glass-surface flex items-center justify-between gap-2">
           <p className="font-heading font-extrabold text-sm text-foreground truncate">{title}</p>
           {rightSlot && <div className="shrink-0 scale-90 origin-right">{rightSlot}</div>}
         </div>
@@ -335,12 +335,13 @@ export const BottomSheet: React.FC<{
             }
           }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-[430px] max-h-[89dvh] bg-surface rounded-t-[28px] border-t border-border/80 shadow-2xl flex flex-col overflow-hidden safe-bottom"
+          className="w-full max-w-[430px] max-h-[89dvh] glass-hero-card rounded-t-[28px] flex flex-col overflow-hidden safe-bottom"
         >
+          <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8] shrink-0" />
           <div className="pt-3 pb-1 flex justify-center shrink-0 cursor-grab active:cursor-grabbing">
-            <div className="h-1.5 w-11 rounded-full bg-slate-300/90 dark:bg-slate-700" />
+            <div className="h-1.5 w-11 rounded-full bg-blue-300/60 dark:bg-blue-400/30" />
           </div>
-          <div className="px-5 py-3 border-b border-border/70 flex items-start justify-between gap-3 shrink-0">
+          <div className="px-5 py-3 border-b border-blue-200/45 dark:border-blue-400/15 flex items-start justify-between gap-3 shrink-0">
             <div className="min-w-0">
               <h3 className="font-heading font-extrabold text-base text-foreground leading-snug">
                 {title}
@@ -351,7 +352,7 @@ export const BottomSheet: React.FC<{
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="h-9 w-9 rounded-full bg-surface-2 text-muted inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+              className="h-9 w-9 rounded-full glass-tile text-muted hover:text-foreground inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
             >
               <X className="h-4 w-4" />
             </button>
@@ -371,7 +372,7 @@ export const MobileLoading: React.FC<{ label?: string; cards?: number }> = ({
     {Array.from({ length: cards }).map((_, i) => (
       <div
         key={i}
-        className="rounded-2xl bg-surface border border-border/70 p-4 space-y-3 card-elevated"
+        className="rounded-[22px] glass-surface p-4 space-y-3"
       >
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl skeleton-shimmer shrink-0" />
@@ -397,9 +398,9 @@ export const MobileEmpty: React.FC<{
     initial={{ opacity: 0, scale: 0.97 }}
     animate={{ opacity: 1, scale: 1 }}
     transition={{ duration: 0.25 }}
-    className="py-10 px-6 rounded-3xl bg-surface border border-dashed border-border flex flex-col items-center justify-center text-center gap-2.5"
+    className="py-10 px-6 rounded-[26px] glass-surface border border-dashed border-blue-300/65 dark:border-blue-400/30 flex flex-col items-center justify-center text-center gap-2.5"
   >
-    <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center">
+    <div className="h-14 w-14 rounded-2xl glass-tile text-[#1D4ED8] dark:text-sky-300 flex items-center justify-center">
       {icon}
     </div>
     <p className="font-heading font-extrabold text-[15px] text-foreground mt-1">{title}</p>

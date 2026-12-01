@@ -180,7 +180,7 @@ export const WelcomeScreen: React.FC = () => {
         <MobileButton
           size="lg"
           variant="primary"
-          className="w-full !bg-white !bg-none !text-navy !shadow-xl"
+          className="w-full !bg-white/95 !bg-none !text-[#0B1B38] !border-white/80 !shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,1)] backdrop-blur-md"
           onClick={() => {
             if (isLast) finish();
             else goTo(step + 1);

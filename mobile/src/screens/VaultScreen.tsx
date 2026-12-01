@@ -545,7 +545,7 @@ export const VaultScreen: React.FC = () => {
                   aria-label="Refresh documents"
                   data-compact-touch="true"
                   onClick={() => void load()}
-                  className="h-9 w-9 rounded-full bg-surface border border-border inline-flex items-center justify-center text-muted cursor-pointer shrink-0 active:scale-95 transition-transform"
+                  className="h-9 w-9 rounded-full glass-tile inline-flex items-center justify-center text-[#1D4ED8] dark:text-sky-200 cursor-pointer shrink-0 active:scale-95 transition-transform"
                 >
                   <RefreshCw className="h-4 w-4" />
                 </button>
@@ -553,7 +553,7 @@ export const VaultScreen: React.FC = () => {
                   type="button"
                   data-compact-touch="true"
                   onClick={() => openFileUploadFor(CATEGORIES[0])}
-                  className="h-9 px-3.5 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
+                  className="h-9 px-3.5 rounded-full glass-pill-blue glass-sheen text-white text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer shrink-0"
                 >
                   <UploadCloud className="h-3.5 w-3.5" /> Upload
                 </button>
@@ -561,10 +561,10 @@ export const VaultScreen: React.FC = () => {
             }
           />
 
-          {/* Soft Blue Reassurance & Built-in PDF Scanner Callout */}
-          <div className="p-3.5 rounded-[22px] bg-[#EBF3FF]/90 dark:bg-blue-950/45 border border-blue-200/75 dark:border-blue-800/60 flex items-center justify-between gap-3">
+          {/* Soft Blue Liquid Glass Reassurance & Built-in PDF Scanner Callout */}
+          <div className="p-3.5 rounded-[22px] glass-surface flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]">
                 <FileText className="h-5 w-5" />
               </div>
               <div className="min-w-0">
@@ -580,7 +580,7 @@ export const VaultScreen: React.FC = () => {
               type="button"
               data-compact-touch="true"
               onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
-              className="h-9 px-3 rounded-xl bg-surface border border-blue-200 dark:border-blue-800 text-primary text-[11px] font-extrabold inline-flex items-center gap-1.5 shrink-0 shadow-xs active:scale-95 transition-transform cursor-pointer"
+              className="h-9 px-3 rounded-xl glass-tile glass-sheen text-[#1D4ED8] dark:text-sky-200 text-[11px] font-extrabold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform cursor-pointer"
             >
               <ScanLine className="h-3.5 w-3.5" /> Scan to PDF
             </button>
@@ -716,7 +716,7 @@ export const VaultScreen: React.FC = () => {
                       type="button"
                       data-compact-touch="true"
                       onClick={() => openFileUploadFor(item.category)}
-                      className="h-9 px-3 rounded-xl bg-surface border border-border text-[11px] font-bold text-foreground inline-flex items-center justify-center gap-1 cursor-pointer"
+                      className="h-9 px-3 rounded-xl glass-tile text-[11px] font-bold text-foreground inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <UploadCloud className="h-3.5 w-3.5 text-primary" /> File
                     </button>
@@ -745,9 +745,9 @@ export const VaultScreen: React.FC = () => {
                 hapticSelection();
                 setFilterTab(chip.id);
               }}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${filterTab === chip.id
-                ? 'bg-primary text-white border-primary'
-                : 'bg-surface border-border text-muted'
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${filterTab === chip.id
+                ? 'glass-pill-blue text-white'
+                : 'glass-tile text-muted hover:text-foreground'
                 }`}
             >
               {chip.label}

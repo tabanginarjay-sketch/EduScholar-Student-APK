@@ -5,11 +5,13 @@ const dns = require('dns');
 if (dns.setDefaultResultOrder) {
   dns.setDefaultResultOrder('ipv4first');
 }
-const envLocalPath = path.join(__dirname, '../.env.local');
-if (fs.existsSync(envLocalPath)) {
-  require('dotenv').config({ path: envLocalPath });
+if (process.env.NODE_ENV !== 'test') {
+  const envLocalPath = path.join(__dirname, '../.env.local');
+  if (fs.existsSync(envLocalPath)) {
+    require('dotenv').config({ path: envLocalPath });
+  }
+  require('dotenv').config();
 }
-require('dotenv').config();
 const http = require('http');
 const express = require('express');
 const compression = require('compression');
@@ -233,8 +235,8 @@ app.post('/api/sync/trigger', (req, res) => {
   res.json({ message: 'Sync cycle triggered in background' });
 });
 
-// Guard server.listen & persistent socket services when running as standalone Node process (e.g. Railway/Localhost) vs Vercel Serverless
-if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+// Guard server.listen & persistent socket services when running as standalone Node process (e.g. Railway/Localhost) vs Vercel Serverless or automated tests
+if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.NODE_ENV !== 'test') {
   try {
     initSocketServer(server);
     server.listen(port, host, () => {

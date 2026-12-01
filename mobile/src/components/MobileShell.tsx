@@ -15,6 +15,7 @@ import {
   SPRING_GENTLE,
   EASE_SMOOTH,
 } from './MotionPrimitives';
+import { AskGovServeAssistant } from './LiquidGlassPrimitives';
 
 const BOTTOM_TABS = [
   { path: '/home', label: 'Home', icon: Home },
@@ -192,31 +193,26 @@ export const MobileShell: React.FC = () => {
   }, [location.pathname, navigate]);
 
   return (
-    <div className="mobile-shell-frame min-h-[100dvh] bg-background text-foreground flex flex-col relative">
+    <div className="mobile-shell-frame liquid-glass-canvas min-h-[100dvh] text-foreground flex flex-col relative">
       <OfflineBanner />
 
-      {/* Main Tab Top Bar (GovServe logo ONLY; Home integrates with its curved hero header) */}
+      {/* Main Tab Top Bar (GovServe logo ONLY; cohesive Blue Liquid Glass across primary tabs) */}
       {isTabRoute && !isHomeRoute && (
-        <header className="sticky top-0 z-30 hero-navy-mesh text-white safe-top shadow-sm">
-          <div className="h-14 px-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-xs ring-1 ring-amber-300/35">
+        <header className="sticky top-0 z-30 safe-top px-3 pt-2.5 pb-1.5 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
+          <div className="glass-surface rounded-[22px] h-14 px-3.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+              <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-[0_6px_14px_-4px_rgba(29,78,216,0.38)] ring-2 ring-[#1D4ED8]/20 dark:ring-sky-400/30">
                 <img
                   src="/logo-system.webp"
                   alt="GovServe"
                   className="h-full w-full object-contain rounded-full"
                 />
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="font-heading font-extrabold text-[15px] leading-none tracking-tight">
-                    EduScholar
-                  </p>
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/30 text-amber-200 text-[9px] font-extrabold tracking-wider uppercase">
-                    Student
-                  </span>
-                </div>
-                <p className="text-[10.5px] text-blue-200/85 font-medium mt-0.5 truncate">
+              <div className="min-w-0 flex-1">
+                <p className="font-heading font-extrabold text-[14.5px] leading-none tracking-tight text-foreground truncate">
+                  EduScholar
+                </p>
+                <p className="text-[10px] text-[#1D4ED8] dark:text-sky-300 font-bold mt-1 truncate">
                   GovServe • Quezon City QCYDO
                 </p>
               </div>
@@ -232,18 +228,20 @@ export const MobileShell: React.FC = () => {
                   tapHaptic();
                   toggleTheme();
                 }}
-                className="h-9 w-9 rounded-full bg-white/12 border border-white/18 hover:bg-white/20 active:bg-white/25 inline-flex items-center justify-center transition-colors cursor-pointer"
+                className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full glass-tile inline-flex items-center justify-center transition-colors cursor-pointer"
               >
                 {theme === 'dark' ? (
                   <Sun className="h-4 w-4 text-amber-300" />
                 ) : (
-                  <Moon className="h-4 w-4 text-white" />
+                  <Moon className="h-4 w-4 text-[#1D4ED8]" />
                 )}
               </motion.button>
 
               <NotificationBellButton
+                variant="adaptive"
                 unreadCount={unreadCount}
                 onClick={() => navigate('/notifications')}
+                className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9"
               />
 
               <motion.button
@@ -255,7 +253,7 @@ export const MobileShell: React.FC = () => {
                   tapHaptic();
                   navigate('/profile');
                 }}
-                className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 ring-2 ring-white/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
+                className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] ring-2 ring-white dark:ring-sky-300/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
               >
                 {user?.avatar ? (
                   <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
@@ -271,7 +269,11 @@ export const MobileShell: React.FC = () => {
       {/* Active Mobile Screen Content: Instant Zero-Lag Tab Crossfade + Directional Sub-Screen Slide */}
       <main
         className={`flex-1 flex flex-col overflow-x-clip ${
-          isTabRoute ? 'pb-[calc(94px+env(safe-area-inset-bottom,0px))]' : 'pb-6'
+          isHomeRoute
+            ? 'pb-[calc(134px+env(safe-area-inset-bottom,0px))]'
+            : isTabRoute
+            ? 'pb-[calc(96px+env(safe-area-inset-bottom,0px))]'
+            : 'pb-6'
         }`}
       >
         <motion.div
@@ -297,7 +299,10 @@ export const MobileShell: React.FC = () => {
         </motion.div>
       </main>
 
-      {/* Modern Floating Frosted-Glass Bottom Navigation Dock (Hide-on-Scroll GPU Transform) */}
+      {/* Ask GovServe Floating Glass Integration Point (Home Screen) */}
+      {isHomeRoute && <AskGovServeAssistant navContracted={navHidden} />}
+
+      {/* Futuristic Blue Liquid Glass Floating Bottom Navigation (Gentle Contract on Scroll) */}
       {isTabRoute && (
         <motion.nav
           aria-label="Primary student navigation"
@@ -305,20 +310,23 @@ export const MobileShell: React.FC = () => {
           initial={false}
           animate={
             prefersReduced
-              ? { y: '0%', opacity: 1 }
-              : { y: navHidden ? '115%' : '0%', opacity: navHidden ? 0.92 : 1 }
+              ? { y: 0, scale: 1 }
+              : {
+                  y: navHidden ? 5 : 0,
+                  scale: navHidden ? 0.91 : 1,
+                }
           }
           transition={
             prefersReduced
               ? { duration: 0 }
-              : { duration: 0.22, ease: EASE_SMOOTH }
+              : SPRING_GENTLE
           }
-          className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none safe-bottom will-change-transform"
+          className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none safe-bottom will-change-transform origin-bottom"
         >
           <div className="w-full max-w-[430px] mx-auto px-3 pb-2.5 pt-1">
             <div
-              className={`bg-surface/94 dark:bg-[#0F1B31]/95 backdrop-blur-xl border border-border/90 rounded-[24px] card-floating px-1.5 py-1.5 ${
-                navHidden ? 'pointer-events-none' : 'pointer-events-auto'
+              className={`pointer-events-auto glass-dock rounded-[26px] px-1.5 transition-[padding,box-shadow] duration-200 ${
+                navHidden ? 'py-1 opacity-95' : 'py-1.5 opacity-100'
               }`}
             >
               <div className="grid grid-cols-5">
@@ -328,8 +336,9 @@ export const MobileShell: React.FC = () => {
                   return (
                     <motion.button
                       key={tab.path}
-                      whileTap={prefersReduced ? undefined : { scale: 0.94 }}
+                      whileTap={prefersReduced ? undefined : { scale: 0.93 }}
                       type="button"
+                      aria-label={tab.label}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => {
                         if (!active) {
@@ -339,9 +348,11 @@ export const MobileShell: React.FC = () => {
                           tapHaptic();
                         }
                       }}
-                      className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                      className={`relative flex flex-col items-center justify-center rounded-2xl transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                        navHidden ? 'min-h-[42px] gap-0' : 'min-h-[52px] gap-0.5'
+                      } ${
                         active
-                          ? 'text-primary dark:text-blue-300'
+                          ? 'text-[#1D4ED8] dark:text-sky-200'
                           : 'text-muted hover:text-foreground'
                       }`}
                     >
@@ -350,26 +361,36 @@ export const MobileShell: React.FC = () => {
                           <motion.span
                             layoutId="eduscholarActiveNavPill"
                             transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
-                            className="absolute inset-0 rounded-2xl bg-blue-50/95 dark:bg-blue-950/75 border border-blue-200/70 dark:border-blue-800/50"
+                            className="absolute inset-0.5 rounded-[18px] bg-gradient-to-b from-blue-500/18 to-blue-600/10 dark:from-blue-400/25 dark:to-blue-500/12 border border-blue-400/40 dark:border-sky-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(191,219,254,0.28)]"
                           />
                           <motion.span
                             layoutId="eduscholarActiveNavBar"
                             transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
-                            className="absolute top-1 left-1/2 -translate-x-1/2 h-[3px] w-6 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#F59E0B] z-10"
+                            className="absolute top-1 left-1/2 -translate-x-1/2 h-[2.5px] w-6 rounded-full bg-gradient-to-r from-[#2563EB] via-[#60A5FA] to-[#1D4ED8] z-10"
                           />
                         </>
                       )}
                       <span className="relative z-10 flex flex-col items-center justify-center gap-0.5 pt-0.5">
-                        <Icon
-                          className={`h-[19px] w-[19px] transition-transform duration-200 ${
-                            active ? 'scale-105 -translate-y-[1px]' : ''
-                          }`}
-                          strokeWidth={active ? 2.4 : 1.9}
-                        />
+                        <motion.span
+                          animate={
+                            prefersReduced
+                              ? undefined
+                              : { scale: active ? 1.08 : 1, y: active && !navHidden ? -1 : 0 }
+                          }
+                          transition={SPRING_GENTLE}
+                          className="inline-flex items-center justify-center"
+                        >
+                          <Icon
+                            className="h-[19px] w-[19px]"
+                            strokeWidth={active ? 2.4 : 1.9}
+                          />
+                        </motion.span>
                         <span
-                          className={`text-[10.5px] leading-none mt-0.5 ${
-                            active ? 'font-extrabold' : 'font-semibold'
-                          }`}
+                          className={`text-[10px] leading-none transition-all duration-200 overflow-hidden ${
+                            navHidden
+                              ? 'max-h-0 opacity-0 mt-0'
+                              : 'max-h-4 opacity-100 mt-0.5'
+                          } ${active ? 'font-extrabold' : 'font-semibold'}`}
                         >
                           {tab.label}
                         </span>

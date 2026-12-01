@@ -147,10 +147,10 @@ export const ScholarshipHistoryScreen: React.FC = () => {
                       hapticSelection();
                       setTab(chip.id);
                     }}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       tab === chip.id
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-surface border-border text-muted'
+                        ? 'glass-pill-blue text-white'
+                        : 'glass-tile text-muted hover:text-foreground'
                     }`}
                   >
                     {chip.label}
@@ -228,8 +228,8 @@ export const ScholarshipHistoryScreen: React.FC = () => {
                                 <span
                                   className={`px-2 py-0.5 rounded-md text-[9.5px] font-extrabold uppercase tracking-wide shrink-0 ${
                                     isRenewal
-                                      ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                                      : 'bg-blue-500/12 text-primary'
+                                      ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                      : 'bg-blue-500/12 text-[#1D4ED8] dark:text-sky-200'
                                   }`}
                                 >
                                   {isRenewal ? 'Renewal' : rec.type || 'Scholarship'}

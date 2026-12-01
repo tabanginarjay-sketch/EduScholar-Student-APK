@@ -284,9 +284,9 @@ export const ScheduleScreen: React.FC = () => {
                   type="button"
                   data-compact-touch="true"
                   onClick={() => setCategory(cat)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${active
-                    ? 'bg-primary text-white border-primary'
-                    : 'bg-surface border-border text-muted'
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${active
+                    ? 'glass-pill-blue text-white'
+                    : 'glass-tile text-muted hover:text-foreground'
                     }`}
                 >
                   {cat}

@@ -183,10 +183,10 @@ export const ApplicationsScreen: React.FC = () => {
                     hapticSelection();
                     setFilter(tab.id);
                   }}
-                  className={`px-3.5 py-1.5 rounded-full text-[11.5px] font-bold whitespace-nowrap border transition-all cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-[11.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
-                      : 'bg-surface border-border text-muted hover:text-foreground'
+                      ? 'glass-pill-blue text-white'
+                      : 'glass-tile text-muted hover:text-foreground'
                   }`}
                 >
                   {tab.label}
@@ -198,9 +198,9 @@ export const ApplicationsScreen: React.FC = () => {
           {/* Clean Compact Tool Shortcuts */}
           <div className="grid grid-cols-3 gap-2">
             {[
-              { label: 'Tracker', icon: Compass, to: '/tracker', tone: 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/60 dark:text-blue-300' },
-              { label: 'Renewal', icon: RefreshCw, to: '/renewal', tone: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-300' },
-              { label: 'History', icon: History, to: '/history', tone: 'text-violet-700 bg-violet-50 dark:bg-violet-950/60 dark:text-violet-300' },
+              { label: 'Tracker', icon: Compass, to: '/tracker', tone: 'text-[#1D4ED8] bg-blue-500/12 dark:text-sky-300' },
+              { label: 'Renewal', icon: RefreshCw, to: '/renewal', tone: 'text-emerald-700 bg-emerald-500/12 dark:text-emerald-300' },
+              { label: 'History', icon: History, to: '/history', tone: 'text-sky-700 bg-sky-500/12 dark:text-sky-300' },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -212,7 +212,7 @@ export const ApplicationsScreen: React.FC = () => {
                     tapHaptic();
                     navigate(item.to);
                   }}
-                  className="p-2.5 rounded-2xl bg-surface border border-border/80 card-elevated flex items-center justify-center gap-1.5 text-[11px] font-bold text-foreground active:scale-[0.97] transition-transform cursor-pointer"
+                  className="p-2.5 rounded-2xl glass-tile glass-sheen flex items-center justify-center gap-1.5 text-[11px] font-bold text-foreground active:scale-[0.97] transition-transform cursor-pointer"
                 >
                   <span className={`h-6 w-6 rounded-lg inline-flex items-center justify-center shrink-0 ${item.tone}`}>
                     <Icon className="h-3.5 w-3.5" />

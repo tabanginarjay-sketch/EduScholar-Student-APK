@@ -96,7 +96,7 @@ export const AnnouncementsScreen: React.FC = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search bulletins, deadlines, or advisories..."
-              className="w-full h-11 pl-10 pr-4 rounded-2xl bg-surface border border-border text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
+              className="w-full h-11 pl-10 pr-4 rounded-2xl glass-surface text-xs text-foreground placeholder:text-muted focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -115,10 +115,10 @@ export const AnnouncementsScreen: React.FC = () => {
                   type="button"
                   data-compact-touch="true"
                   onClick={() => setPriority(chip.id)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                     active
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-surface border-border text-muted'
+                      ? 'glass-pill-blue text-white'
+                      : 'glass-tile text-muted hover:text-foreground'
                   }`}
                 >
                   {chip.label}

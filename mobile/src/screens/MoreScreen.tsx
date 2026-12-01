@@ -128,7 +128,7 @@ export const MoreScreen: React.FC = () => {
           label: 'Smart Deadline Calendar',
           subtitle: 'Monthly grid, cutoffs & QCYDO events',
           icon: Calendar,
-          accent: 'bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300',
+          accent: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
           to: '/schedule',
         },
         {
@@ -163,12 +163,12 @@ export const MoreScreen: React.FC = () => {
         },
         {
           id: 'ai-assistant',
-          label: 'EduScholar AI Assistant',
-          subtitle: 'Official policy & requirements guidance',
+          label: 'Ask GovServe Assistant',
+          subtitle: 'Planned AI policy & requirements guide',
           icon: Bot,
-          accent: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300',
-          badge: 'Phase 5',
-          phaseNote: 'Grounded EduScholar AI Assistant arrives in Phase 5. Use Help Desk in the meantime.',
+          accent: 'bg-blue-500/12 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-sky-300',
+          badge: 'Planned',
+          phaseNote: 'Automated AI answers require a future AI backend integration. Tap Support Desk for live staff help.',
         },
         {
           id: 'about',
@@ -272,8 +272,8 @@ export const MoreScreen: React.FC = () => {
                             /^\d+$/.test(item.badge)
                               ? 'danger'
                               : item.badge === 'Live'
-                              ? 'success'
-                              : 'neutral'
+                                ? 'success'
+                                : 'neutral'
                           }
                         />
                       )}

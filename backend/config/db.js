@@ -5,13 +5,26 @@ const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
 
+const isTestEnv = process.env.NODE_ENV === 'test';
 const DB_HOST = process.env.DB_HOST || 'localhost';
 const DB_PORT = Number(process.env.DB_PORT || 5432);
 const DB_USER = process.env.DB_USER || 'postgres';
-const DB_PASSWORD = process.env.DB_PASSWORD || 'January10';
-const DB_NAME = process.env.DB_NAME || 'eduscholar';
+const DB_PASSWORD = process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : 'January10';
+const DB_NAME = isTestEnv
+  ? (process.env.TEST_DB_NAME || 'eduscholar_test')
+  : (process.env.DB_NAME || 'eduscholar');
 
 const getCloudDatabaseUrl = () => {
+  // Safety guard: NEVER connect to any cloud/production Neon database while running automated tests
+  if (isTestEnv) {
+    const candidate = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || '';
+    if (candidate && !/^postgres(ql)?:\/\/[^@]*@(localhost|127\.0\.0\.1)(:\d+)?\//i.test(candidate)) {
+      throw new Error(
+        `[db] SAFETY ABORT: Refusing to run tests against non-local database URL (${candidate.replace(/:[^:@/]+@/, ':***@')}).`
+      );
+    }
+    return null;
+  }
   if (process.env.PGHOST && process.env.PGPASSWORD && process.env.PGUSER && process.env.PGDATABASE) {
     const port = process.env.PGPORT || 5432;
     return `postgresql://${process.env.PGUSER}:${encodeURIComponent(process.env.PGPASSWORD)}@${process.env.PGHOST}:${port}/${process.env.PGDATABASE}`;
@@ -232,8 +245,10 @@ async function ensureTablesForPool(targetPool, label) {
         const { seed } = require('../db/seed');
         await seed();
       }
-      // Ensure user_otps table and updated schema migrations exist
-      await targetPool.query(`
+    }
+
+    // Ensure incremental schema migrations & auxiliary tables exist on BOTH fresh and existing DBs
+    await targetPool.query(`
         CREATE TABLE IF NOT EXISTS user_otps (
           id SERIAL PRIMARY KEY,
           user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
@@ -562,7 +577,6 @@ async function ensureTablesForPool(targetPool, label) {
         );
       }
       console.log(`[db] Accredited partner schools catalog synchronized on ${label}.`);
-    }
   } catch (err) {
     console.warn(`[db] ensureTablesForPool (${label}) warning:`, err.message);
   }

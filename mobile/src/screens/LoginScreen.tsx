@@ -373,15 +373,9 @@ export const LoginScreen: React.FC = () => {
   const statusMeta = SERVICE_STATUS_META[serviceStatus];
 
   return (
-    <div
-      className={`mobile-shell-frame min-h-[100dvh] flex flex-col transition-colors duration-300 ${
-        isDark
-          ? 'bg-gradient-to-b from-[#07132B] via-[#091936] to-[#050E20] text-white'
-          : 'bg-[#EEF3FA] text-[#0B162C]'
-      }`}
-    >
-      {/* POLISHED GOVSERVE NAVY-TO-ROYAL HERO HEADER */}
-      <header className="relative overflow-hidden text-white px-4 pt-3.5 pb-14 safe-top rounded-b-[34px] shadow-[0_14px_38px_-14px_rgba(7,20,46,0.55)]">
+    <div className="mobile-shell-frame liquid-glass-canvas min-h-[100dvh] text-foreground flex flex-col transition-colors duration-300">
+      {/* POLISHED GOVSERVE NAVY-TO-ROYAL GLASS HEADER */}
+      <header className="relative overflow-hidden text-white px-4 pt-3.5 pb-12 safe-top rounded-b-[32px] border-b border-blue-300/25 shadow-[0_14px_38px_-14px_rgba(7,20,46,0.55)]">
         {/* Multi-layer rich navy & royal gradient */}
         <div
           className="absolute inset-0 pointer-events-none"
@@ -484,22 +478,18 @@ export const LoginScreen: React.FC = () => {
       </header>
 
       {/* MAIN SCROLLABLE CONTENT AREA (Natural mobile scroll, keyboard-safe) */}
-      <div className="relative z-10 flex-1 flex flex-col justify-between px-4 -mt-8 pb-8 safe-bottom gap-5">
+      <div className="relative z-10 flex-1 flex flex-col justify-between px-4 -mt-7 pb-8 safe-bottom gap-5">
         <div className="space-y-4">
-          {/* PRIMARY VISUAL FOCUS: LUMINOUS SOFT-WHITE / PORCELAIN LOGIN CARD */}
+          {/* PRIMARY VISUAL FOCUS: BLUE LIQUID GLASS SIGN-IN CARD */}
           <motion.section
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE_SMOOTH }}
             aria-label="Student Sign In"
-            className={`rounded-[28px] overflow-hidden border transition-shadow ${
-              isDark
-                ? 'bg-[#F8FAFE] text-[#0B162C] border-white/80 shadow-[0_26px_64px_-16px_rgba(0,0,0,0.68)]'
-                : 'bg-[#FFFFFF] text-[#0B162C] border-[#DCE5F2] shadow-[0_22px_52px_-16px_rgba(11,27,56,0.16)]'
-            }`}
+            className="rounded-[28px] overflow-hidden glass-hero-card text-foreground transition-shadow"
           >
-            {/* Subtle Royal Blue to Gold Brand Accent Line */}
-            <div className="h-[3.5px] w-full bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#F59E0B]" />
+            {/* Subtle GovServe Blue Liquid Glass Specular Accent Line */}
+            <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8]" />
 
             <div className="p-5 sm:p-6">
               <AnimatePresence mode="wait">
@@ -513,17 +503,17 @@ export const LoginScreen: React.FC = () => {
                     className="space-y-4"
                   >
                     <div className="space-y-1">
-                      <h2 className="font-heading font-extrabold text-[19px] leading-snug tracking-tight text-[#0B162C]">
+                      <h2 className="font-heading font-extrabold text-[19px] leading-snug tracking-tight text-foreground">
                         Welcome Back, Scholar
                       </h2>
-                      <p className="text-[12.5px] text-[#52627A] leading-relaxed">
+                      <p className="text-[12.5px] text-muted leading-relaxed">
                         Sign in to check your 6-stage status, upload documents, and open your Digital Scholar ID.
                       </p>
                     </div>
 
                     {/* Active Post-Login Shortcut Destination Pill */}
                     {pendingShortcut && (
-                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200/80 text-[#1E40AF] text-[11.5px] font-bold">
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-200 text-[11.5px] font-bold">
                         <span className="truncate">
                           Opening <span className="underline">{pendingShortcut.title}</span> right after sign-in
                         </span>
@@ -531,7 +521,7 @@ export const LoginScreen: React.FC = () => {
                           type="button"
                           onClick={clearPendingShortcut}
                           aria-label="Clear destination"
-                          className="h-6 w-6 rounded-full hover:bg-blue-100 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                          className="h-6 w-6 rounded-full hover:bg-blue-500/15 inline-flex items-center justify-center shrink-0 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -539,7 +529,7 @@ export const LoginScreen: React.FC = () => {
                     )}
 
                     {error && (
-                      <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold leading-snug">
+                      <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold leading-snug">
                         {error}
                       </div>
                     )}
@@ -548,12 +538,12 @@ export const LoginScreen: React.FC = () => {
                       <div className="space-y-1.5">
                         <label
                           htmlFor="login-email"
-                          className="block text-[12px] font-bold text-[#1E293B]"
+                          className="block text-[12px] font-bold text-foreground"
                         >
                           Email Address
                         </label>
                         <div className="relative">
-                          <Mail className="h-4 w-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Mail className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="login-email"
                             ref={emailInputRef}
@@ -565,7 +555,7 @@ export const LoginScreen: React.FC = () => {
                             onFocus={handleInputFocus}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="student@email.com"
-                            className="w-full h-[50px] pl-10.5 pr-4 rounded-2xl border border-[#D8E2F0] bg-[#F4F7FC] text-[14px] text-[#0B162C] placeholder:text-[#8A98AE] transition-all focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
+                            className="w-full h-[50px] pl-10.5 pr-4 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-[14px] text-foreground placeholder:text-muted/70 transition-all focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
                           />
                         </div>
                       </div>
@@ -574,7 +564,7 @@ export const LoginScreen: React.FC = () => {
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="login-password"
-                            className="text-[12px] font-bold text-[#1E293B]"
+                            className="text-[12px] font-bold text-foreground"
                           >
                             Password
                           </label>
@@ -585,13 +575,13 @@ export const LoginScreen: React.FC = () => {
                               setForgotEmail(email);
                               setForgotOpen(true);
                             }}
-                            className="text-[12px] font-bold text-[#1D4ED8] hover:text-[#1E40AF] active:opacity-70 py-0.5 cursor-pointer"
+                            className="text-[12px] font-bold text-[#1D4ED8] dark:text-sky-300 hover:opacity-80 active:opacity-70 py-0.5 cursor-pointer"
                           >
                             Forgot password?
                           </button>
                         </div>
                         <div className="relative">
-                          <Lock className="h-4 w-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Lock className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="login-password"
                             type={showPass ? 'text' : 'password'}
@@ -601,7 +591,7 @@ export const LoginScreen: React.FC = () => {
                             onFocus={handleInputFocus}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="Enter your password"
-                            className="w-full h-[50px] pl-10.5 pr-12 rounded-2xl border border-[#D8E2F0] bg-[#F4F7FC] text-[14px] text-[#0B162C] placeholder:text-[#8A98AE] transition-all focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
+                            className="w-full h-[50px] pl-10.5 pr-12 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-[14px] text-foreground placeholder:text-muted/70 transition-all focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
                           />
                           <button
                             type="button"
@@ -610,7 +600,7 @@ export const LoginScreen: React.FC = () => {
                               tapHaptic();
                               setShowPass((v) => !v);
                             }}
-                            className="h-11 w-11 absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-[#64748B] hover:text-[#0B162C] rounded-xl cursor-pointer"
+                            className="h-11 w-11 absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-muted hover:text-foreground rounded-xl cursor-pointer"
                           >
                             {showPass ? (
                               <EyeOff className="h-4.5 w-4.5" />
@@ -625,7 +615,7 @@ export const LoginScreen: React.FC = () => {
                         whileTap={{ scale: 0.985 }}
                         type="submit"
                         disabled={loading}
-                        className="w-full h-[52px] px-5 mt-1 rounded-2xl bg-gradient-to-r from-[#1E3A8A] via-[#1D4ED8] to-[#2563EB] text-white font-heading font-bold text-[14.5px] shadow-[0_14px_28px_-10px_rgba(29,78,216,0.62)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                        className="w-full h-[52px] px-5 mt-1 rounded-2xl glass-pill-blue glass-sheen text-white font-heading font-bold text-[14.5px] inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
                       >
                         {loading ? (
                           <span>Verifying credentials...</span>
@@ -640,11 +630,11 @@ export const LoginScreen: React.FC = () => {
 
                     {/* Subtle OR Divider */}
                     <div className="relative flex items-center py-0.5" aria-hidden="true">
-                      <div className="flex-1 h-px bg-[#DCE5F2]" />
-                      <span className="px-3 text-[11px] font-extrabold tracking-[0.16em] uppercase text-[#7C8BA1]">
+                      <div className="flex-1 h-px bg-blue-200/60 dark:bg-blue-400/20" />
+                      <span className="px-3 text-[11px] font-extrabold tracking-[0.16em] uppercase text-muted">
                         OR
                       </span>
-                      <div className="flex-1 h-px bg-[#DCE5F2]" />
+                      <div className="flex-1 h-px bg-blue-200/60 dark:bg-blue-400/20" />
                     </div>
 
                     {/* Quick Biometric Passkey & Scholar ID QR Login Actions */}
@@ -655,7 +645,7 @@ export const LoginScreen: React.FC = () => {
                         type="button"
                         disabled={passkeyLoading || loading}
                         onClick={handlePasskeySignIn}
-                        className="w-full h-[52px] px-4 rounded-2xl bg-[#0B1C3D] hover:bg-[#102754] text-white border border-[#1E3A8A]/45 shadow-[0_12px_24px_-12px_rgba(11,28,61,0.58)] inline-flex items-center justify-center gap-2.5 font-heading font-bold text-[14.5px] transition-all cursor-pointer disabled:opacity-65"
+                        className="w-full h-[52px] px-4 rounded-2xl bg-[#0B1C3D] hover:bg-[#102754] text-white border border-blue-400/35 shadow-[0_12px_24px_-12px_rgba(11,28,61,0.65),inset_0_1px_0_rgba(191,219,254,0.22)] glass-sheen inline-flex items-center justify-center gap-2.5 font-heading font-bold text-[14.5px] transition-all cursor-pointer disabled:opacity-65"
                       >
                         <span className="h-7 w-7 rounded-lg bg-[#FBBF24]/18 border border-[#FBBF24]/35 text-[#FCD34D] inline-flex items-center justify-center shrink-0">
                           {passkeyCap?.platform === 'ios' ? (
@@ -691,13 +681,13 @@ export const LoginScreen: React.FC = () => {
                           tapHaptic();
                           navigate('/qr-login');
                         }}
-                        className="w-full h-[46px] px-4 rounded-2xl bg-[#EEF4FF] hover:bg-[#E1ECFF] text-[#0B1C3D] border border-[#C7D7F5] inline-flex items-center justify-center gap-2 font-heading font-bold text-[13.5px] transition-all cursor-pointer"
+                        className="w-full h-[46px] px-4 rounded-2xl glass-tile glass-sheen text-[#1D4ED8] dark:text-sky-200 inline-flex items-center justify-center gap-2 font-heading font-bold text-[13.5px] transition-all cursor-pointer"
                       >
-                        <QrCode className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+                        <QrCode className="h-4 w-4 text-[#1D4ED8] dark:text-sky-300 shrink-0" />
                         <span>Scan Scholar ID QR</span>
                       </motion.button>
 
-                      <p className="text-[11px] text-center text-[#64748B] leading-snug px-1">
+                      <p className="text-[11px] text-center text-muted leading-snug px-1">
                         {passkeyCap?.platform === 'ios'
                           ? 'Use Face ID / Touch ID passkey (set up once in Settings) or scan your Scholar ID QR'
                           : passkeyCap?.platform === 'android'
@@ -718,19 +708,19 @@ export const LoginScreen: React.FC = () => {
                     className="space-y-4"
                   >
                     <div className="space-y-1">
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[#1D4ED8] text-[11px] font-bold">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-300 text-[11px] font-bold">
                         <ShieldCheck className="h-3.5 w-3.5" /> 2-Step Email Verification
                       </div>
-                      <h2 className="font-heading font-extrabold text-[19px] text-[#0B162C]">
+                      <h2 className="font-heading font-extrabold text-[19px] text-foreground">
                         Enter 6-Digit Code
                       </h2>
-                      <p className="text-xs text-[#52627A]">
-                        Sent to <span className="font-bold text-[#0B162C]">{email}</span>
+                      <p className="text-xs text-muted">
+                        Sent to <span className="font-bold text-foreground">{email}</span>
                       </p>
                     </div>
 
                     {error && (
-                      <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                      <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold">
                         {error}
                       </div>
                     )}
@@ -754,7 +744,7 @@ export const LoginScreen: React.FC = () => {
                                 otpRefs.current[idx - 1]?.focus();
                               }
                             }}
-                            className="h-12 rounded-2xl border border-[#D8E2F0] bg-[#F4F7FC] text-center font-heading font-extrabold text-lg text-[#0B162C] focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-[#1D4ED8]"
+                            className="h-12 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-center font-heading font-extrabold text-lg text-foreground focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-[#1D4ED8]"
                           />
                         ))}
                       </div>
@@ -770,7 +760,7 @@ export const LoginScreen: React.FC = () => {
                             setStage('credentials');
                             setError('');
                           }}
-                          className="text-[#52627A] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="text-muted font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           <RotateCcw className="h-3.5 w-3.5" /> Change email
                         </button>
@@ -782,7 +772,7 @@ export const LoginScreen: React.FC = () => {
                             await resendCode(email);
                             setCountdown(60);
                           }}
-                          className="text-[#1D4ED8] font-bold disabled:opacity-50 cursor-pointer"
+                          className="text-[#1D4ED8] dark:text-sky-300 font-bold disabled:opacity-50 cursor-pointer"
                         >
                           {countdown > 0 ? `Resend in ${countdown}s` : 'Resend code'}
                         </button>
@@ -801,14 +791,14 @@ export const LoginScreen: React.FC = () => {
                     className="space-y-4"
                   >
                     <div className="space-y-1">
-                      <h2 className="font-heading font-extrabold text-[19px] text-[#0B162C]">
+                      <h2 className="font-heading font-extrabold text-[19px] text-foreground">
                         Update Account Password
                       </h2>
-                      <p className="text-xs text-[#52627A] leading-relaxed">{policyReason}</p>
+                      <p className="text-xs text-muted leading-relaxed">{policyReason}</p>
                     </div>
 
                     {error && (
-                      <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                      <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold">
                         {error}
                       </div>
                     )}
@@ -821,7 +811,7 @@ export const LoginScreen: React.FC = () => {
                         onFocus={handleInputFocus}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="New strong password (12+ chars)"
-                        className="w-full h-[50px] px-4 rounded-2xl border border-[#D8E2F0] bg-[#F4F7FC] text-sm text-[#0B162C] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full h-[50px] px-4 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-sm text-foreground focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8]"
                       />
                       <input
                         type="password"
@@ -830,7 +820,7 @@ export const LoginScreen: React.FC = () => {
                         onFocus={handleInputFocus}
                         onChange={(e) => setConfirmNewPassword(e.target.value)}
                         placeholder="Confirm new password"
-                        className="w-full h-[50px] px-4 rounded-2xl border border-[#D8E2F0] bg-[#F4F7FC] text-sm text-[#0B162C] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full h-[50px] px-4 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-sm text-foreground focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8]"
                       />
                       <MobileButton type="submit" size="lg" loading={loading} className="w-full">
                         Save Password &amp; Sign In
@@ -900,28 +890,14 @@ export const LoginScreen: React.FC = () => {
 
         {/* CLEAR REGISTRATION CTA & SECONDARY OFFICIAL FOOTER */}
         <footer className="space-y-2.5 pt-0.5">
-          <div
-            className={`rounded-2xl px-4 py-3 border flex flex-col items-center text-center gap-2 ${
-              isDark
-                ? 'bg-white/[0.06] border-white/12'
-                : 'bg-white/90 border-[#DCE5F2]'
-            }`}
-          >
-            <p
-              className={`text-[12px] font-medium leading-tight ${
-                isDark ? 'text-blue-100/85' : 'text-[#52627A]'
-              }`}
-            >
+          <div className="rounded-2xl glass-surface px-4 py-3 flex flex-col items-center text-center gap-2">
+            <p className="text-[12px] font-medium leading-tight text-muted">
               New Quezon City scholar applicant?
             </p>
             <Link
               to="/register"
               onClick={() => tapHaptic()}
-              className={`w-full min-h-[42px] px-4 rounded-xl text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] ${
-                isDark
-                  ? 'bg-[#FBBF24] text-[#0B162C] shadow-sm'
-                  : 'bg-blue-50 text-[#1D4ED8] border border-blue-200/80'
-              }`}
+              className="w-full min-h-[42px] px-4 rounded-xl glass-tile text-[#1D4ED8] dark:text-sky-200 text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
             >
               <UserPlus className="h-4 w-4" />
               <span>Create Student Account</span>

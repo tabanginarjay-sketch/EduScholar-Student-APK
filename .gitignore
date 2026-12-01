@@ -38,6 +38,11 @@ Thumbs.db
 # Temporary scratch & test artifacts
 scratch/
 .system_generated/
+test-reports/
+backend/test-reports/
+backend/.tmp-pg-test/
+backend/.tmp-pg-e2e/
+mobile/test-reports/
 *.zip
 .neon
 EduScholar_UI_Template/
