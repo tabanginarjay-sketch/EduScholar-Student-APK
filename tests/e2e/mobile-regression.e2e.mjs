@@ -245,12 +245,12 @@ async function run() {
       school: 'Quezon City University (QCU)',
       gwa: 1.38,
       units_enrolled: 21,
-      grant_amount: 25000,
+      grant_amount: 40000,
     });
 
     await testDb.pool.query(
       `INSERT INTO applications (application_code, user_id, type, program_id, program_name, status, progress, amount, district, barangay, submission_date)
-       VALUES ($1, $2, 'Scholarship', 'tertiary-academic', 'QC Tertiary Academic Scholarship', 'Under Review', 45, 25000, 'District 5', 'San Bartolome', CURRENT_DATE)`,
+       VALUES ($1, $2, 'Scholarship', 'tertiary-academic', 'QC Tertiary Academic Scholarship', 'Approved', 83, 40000, 'District 5', 'San Bartolome', CURRENT_DATE)`,
       [`APP-E2E-${student.id}`, student.id]
     );
     await testDb.pool.query(
@@ -447,10 +447,40 @@ async function run() {
     const overflowLight = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
     if (overflowLight > 2) throw new Error(`Horizontal overflow detected in Light Mode: ${overflowLight}px`);
 
-    // Screenshot 1: Light Mode Home (Mobile 390x844)
+    // Screenshot 1: Light Mode Home (Mobile 390x844, concise collapsed summary + Expanded state + 360px & 430px widths)
     if (screenshotDir) {
       const s1 = await cdp.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(screenshotDir, 'home_light_mobile.png'), Buffer.from(s1.data, 'base64'));
+      fs.writeFileSync(path.join(screenshotDir, 'summary_390_light.png'), Buffer.from(s1.data, 'base64'));
+
+      // Expand Academic & status details drawer cleanly and verify overflow
+      await cdp.evalExpr(`document.querySelector('section[aria-label="Scholarship Summary"] button[aria-expanded]')?.click()`);
+      await new Promise((r) => setTimeout(r, 400));
+      const sExp = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'summary_390_expanded.png'), Buffer.from(sExp.data, 'base64'));
+
+      // Collapse back to default concise view
+      await cdp.evalExpr(`document.querySelector('section[aria-label="Scholarship Summary"] button[aria-expanded]')?.click()`);
+      await new Promise((r) => setTimeout(r, 350));
+
+      // Verify 360px small phone width
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 2, mobile: true });
+      await new Promise((r) => setTimeout(r, 300));
+      const ov360 = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+      if (ov360 > 2) throw new Error(`Horizontal overflow at 360px: ${ov360}px`);
+      const s360 = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'summary_360_light.png'), Buffer.from(s360.data, 'base64'));
+
+      // Verify 430px wide phone width
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 430, height: 932, deviceScaleFactor: 2, mobile: true });
+      await new Promise((r) => setTimeout(r, 300));
+      const ov430 = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+      if (ov430 > 2) throw new Error(`Horizontal overflow at 430px: ${ov430}px`);
+      const s430 = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'summary_430_light.png'), Buffer.from(s430.data, 'base64'));
+
+      // Restore 390px baseline
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      await new Promise((r) => setTimeout(r, 250));
     }
 
     // Also scroll mid-page in Light Mode to verify Quick Services badges & Announcements
@@ -482,7 +512,7 @@ async function run() {
     await new Promise((r) => setTimeout(r, 500));
     if (screenshotDir) {
       const sDark = await cdp.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(screenshotDir, 'home_dark_mobile.png'), Buffer.from(sDark.data, 'base64'));
+      fs.writeFileSync(path.join(screenshotDir, 'summary_390_dark.png'), Buffer.from(sDark.data, 'base64'));
     }
 
     // Verify scroll dock contraction
@@ -584,13 +614,20 @@ async function run() {
 
     // WebAuthn Passkey enrollment in Settings + Passwordless 1-Tap Sign In
     await cdp.send('Page.navigate', { url: `${origin}/settings` });
-    await new Promise((r) => setTimeout(r, 700));
     await cdp.evalExpr(
-      `(() => {
-        const btn = Array.from(document.querySelectorAll('button')).find((b) => /Enable .*Passkey|Enable Biometrics|Enable Touch ID|Enable Face ID|Enable Fingerprint/i.test(b.innerText));
-        if (!btn) throw new Error('Passkey enroll button not found on Settings screen');
-        btn.click();
-      })()`,
+      `new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const btn = Array.from(document.querySelectorAll('button')).find((b) => /Enable .*Passkey|Enable Biometrics|Enable Touch ID|Enable Face ID|Enable Fingerprint/i.test(b.innerText));
+          if (btn) {
+            btn.click();
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 8000) return reject(new Error('Passkey enroll button not found on Settings screen'));
+          setTimeout(check, 100);
+        };
+        check();
+      })`,
       { userGesture: true }
     );
     await cdp.evalExpr(`

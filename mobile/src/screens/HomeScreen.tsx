@@ -12,9 +12,7 @@ import {
   GraduationCap,
   RefreshCw,
   ArrowUpRight,
-  Sparkles,
   CheckCircle2,
-  Check,
   Sun,
   Moon,
   QrCode,
@@ -22,8 +20,6 @@ import {
   FileWarning,
   ClipboardCheck,
   ShieldCheck,
-  Award,
-  Building2,
   FileText,
   Compass,
   RotateCcw,
@@ -66,9 +62,9 @@ import {
   PullToRefresh,
   StaggerList,
   StaggerItem,
-  AnimatedProgressBar,
   AnimatedCurrency,
   NotificationBellButton,
+  GovServeLiquidWave,
   EASE_SMOOTH,
 } from '../components/MotionPrimitives';
 import {
@@ -99,15 +95,6 @@ const CORE_DOC_SLOTS = [
     match: (t: string) => /income|indigency|itr|tax/i.test(t),
   },
 ];
-
-const COMPACT_STAGE_LABELS = [
-  'Applied',
-  'Docs',
-  'School',
-  'Review',
-  'Award',
-  'Payout',
-] as const;
 
 interface ActionItem {
   id: string;
@@ -145,7 +132,7 @@ export const HomeScreen: React.FC = () => {
   const [openAnnouncement, setOpenAnnouncement] = useState<AnnouncementItem | null>(null);
 
   // Smooth expandable disclosures keeping Home compact and context-focused
-  const [heroExpanded, setHeroExpanded] = useState(true);
+  const [heroExpanded, setHeroExpanded] = useState(false);
   const [showAllActions, setShowAllActions] = useState(false);
 
   const loadData = useCallback(async (isRefresh = false) => {
@@ -398,6 +385,10 @@ export const HomeScreen: React.FC = () => {
   const currentStageMeta = resolved
     ? OFFICIAL_SIX_STAGES[Math.max(0, Math.min(5, resolved.currentStage - 1))]
     : null;
+  const nextStageMeta =
+    resolved && resolved.currentStage < 6 && !resolved.isRejected
+      ? OFFICIAL_SIX_STAGES[resolved.currentStage]
+      : null;
 
   const primaryAction = actionItems[0] || null;
   const secondaryActions = actionItems.slice(1);
@@ -531,50 +522,107 @@ export const HomeScreen: React.FC = () => {
             <MobileLoading label="Loading your scholar dashboard..." cards={3} />
           ) : (
             <>
-              {/* 1. SCHOLARSHIP / APPLICATION SUMMARY GLASS HERO CARD */}
+              {/* 1. ACTIVE SCHOLARSHIP SUMMARY (Apple Liquid Glass × Premium Banking Card) */}
               <motion.section
                 aria-label="Scholarship Summary"
                 initial={prefersReduced ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, ease: EASE_SMOOTH }}
+                transition={{ duration: 0.32, ease: EASE_SMOOTH }}
               >
                 {activeApp && resolved ? (
-                  <LiquidGlassCard variant="hero" className="overflow-hidden">
-                    {/* Luminous GovServe Royal-Blue Specular Hairline */}
-                    <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8]" />
+                  <LiquidGlassCard variant="hero" className="rounded-[28px] overflow-hidden relative">
+                    {/* Soft Blue Ambient Luminance & Specular Top Rim */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.22)_0%,rgba(29,78,216,0.06)_55%,transparent_75%)] dark:bg-[radial-gradient(circle,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.1)_55%,transparent_75%)]"
+                    />
 
-                    <div className="p-4 space-y-3.5">
-                      {/* Header Row: Program & Live Status */}
-                      <div className="flex items-start justify-between gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            tapHaptic();
-                            navigate('/tracker');
-                          }}
-                          className="min-w-0 flex-1 text-left cursor-pointer"
+                    {/* Subtle Flowing GovServe Wavy Ribbon along Bottom Edge */}
+                    <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-14 opacity-75 dark:opacity-85" />
+
+                    <div className="relative z-10 p-5 space-y-5">
+                      {/* Header: Refined Label + Compact Status Indicator */}
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300">
+                          Active Scholarship
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight ${
+                            resolved.isRejected
+                              ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                              : resolved.needsAction
+                              ? 'bg-amber-500/14 text-amber-800 dark:text-amber-300'
+                              : 'bg-blue-500/10 text-[#1D4ED8] dark:bg-sky-400/16 dark:text-sky-200'
+                          }`}
                         >
-                          <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300">
-                            <Award className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                            <span>Active Scholarship Summary</span>
-                          </div>
-                          <h2 className="font-heading font-extrabold text-[16px] text-foreground leading-snug mt-1">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                              resolved.isRejected
+                                ? 'bg-rose-500'
+                                : resolved.needsAction
+                                ? 'bg-amber-500'
+                                : 'bg-[#2563EB] dark:bg-sky-400'
+                            }`}
+                          />
+                          <span>{resolved.label}</span>
+                        </span>
+                      </div>
+
+                      {/* Scholarship Title & Application Reference (Primary Focus) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          tapHaptic();
+                          navigate('/tracker');
+                        }}
+                        className="w-full text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-xl"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="font-heading font-extrabold text-[19px] min-[380px]:text-[20px] text-foreground leading-[1.22] tracking-tight">
                             {activeApp.program_name ||
                               activeApp.scholarshipTitle ||
                               activeApp.title ||
                               scholarRecord?.program_name ||
                               'Quezon City Scholarship'}
                           </h2>
-                          {activeApp.application_code && (
-                            <p className="text-[11px] font-mono font-semibold text-muted mt-0.5">
-                              {activeApp.application_code}
-                            </p>
+                          <ChevronRight className="h-4.5 w-4.5 text-muted group-hover:text-[#1D4ED8] dark:group-hover:text-sky-300 transition-colors shrink-0 mt-1" />
+                        </div>
+                        {activeApp.application_code && (
+                          <p className="text-[11.5px] font-mono font-medium text-muted tracking-wide mt-1">
+                            {activeApp.application_code}
+                          </p>
+                        )}
+                      </button>
+
+                      {/* Grant Award + Prominent Progress Percentage (Borderless Editorial Split) */}
+                      <div className="flex items-end justify-between gap-4 pt-0.5">
+                        <div className="min-w-0 relative">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                            Grant Award
+                          </p>
+                          {grantAmount ? (
+                            <AnimatedCurrency
+                              amount={grantAmount}
+                              className="font-heading font-extrabold text-[27px] min-[380px]:text-[30px] leading-none tracking-tight text-foreground dark:text-white mt-1.5 block drop-shadow-[0_4px_14px_rgba(37,99,235,0.2)]"
+                            />
+                          ) : (
+                            <span className="font-heading font-extrabold text-[26px] leading-none text-muted mt-1.5 block">
+                              —
+                            </span>
                           )}
-                        </button>
-                        <StatusPill label={resolved.label} tone={resolved.tone} dot />
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                            Progress
+                          </p>
+                          <span className="font-heading font-extrabold text-[26px] min-[380px]:text-[28px] leading-none tracking-tight text-[#1D4ED8] dark:text-sky-300 tabular-nums mt-1.5 block">
+                            {progressPercent}%
+                          </span>
+                        </div>
                       </div>
 
-                      {/* Stage & Grant Summary Glass Strip */}
+                      {/* Modern 6-Segment Fluid Progress Track + Readable Stage Context */}
                       <div
                         onClick={() => {
                           tapHaptic();
@@ -585,122 +633,92 @@ export const HomeScreen: React.FC = () => {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
+                            tapHaptic();
                             navigate('/tracker');
                           }
                         }}
-                        className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-blue-500/8 dark:bg-[#08142C]/55 border border-blue-300/40 dark:border-blue-400/20 cursor-pointer"
+                        className="space-y-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-xl"
                       >
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-muted">
-                            Stage {resolved.currentStage} of 6 •{' '}
-                            <span className="font-extrabold text-[#1D4ED8] dark:text-sky-300 tabular-nums">
-                              {progressPercent}%
-                            </span>
-                          </p>
-                          <p className="font-heading font-extrabold text-[13.5px] text-foreground truncate mt-0.5">
-                            {currentStageMeta?.title || 'In Progress'}
-                          </p>
-                        </div>
-
-                        {grantAmount ? (
-                          <div className="text-right shrink-0 pl-3 border-l border-blue-300/40 dark:border-blue-400/20">
-                            <p className="text-[9.5px] font-extrabold uppercase tracking-wider text-muted">
-                              Grant Award
-                            </p>
-                            <AnimatedCurrency
-                              amount={grantAmount}
-                              className="font-heading font-extrabold text-[16.5px] text-emerald-700 dark:text-emerald-400 leading-tight block"
-                            />
-                          </div>
-                        ) : null}
-                      </div>
-
-                      {/* Liquid Progress Bar & Compact 6-Stage Nodes */}
-                      <div className="space-y-2.5">
-                        <AnimatedProgressBar
-                          percent={Math.max(8, progressPercent)}
-                          delay={0.08}
-                          className="h-2.5"
-                          trackClass="bg-blue-950/10 dark:bg-white/10"
-                          colorClass={
-                            resolved.isRejected
-                              ? 'bg-rose-500'
-                              : resolved.needsAction
-                              ? 'bg-amber-500'
-                              : resolved.completedStages >= 5
-                              ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
-                              : 'bg-gradient-to-r from-[#1D4ED8] via-[#3B82F6] to-[#60A5FA]'
-                          }
-                        />
-
-                        <div className="grid grid-cols-6 gap-1">
+                        <div
+                          className="grid grid-cols-6 gap-1.5"
+                          role="progressbar"
+                          aria-valuenow={progressPercent}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`Application stage ${resolved.currentStage} of 6: ${currentStageMeta?.title || resolved.label}`}
+                        >
                           {OFFICIAL_SIX_STAGES.map((stage) => {
-                            const done =
+                            const isCompleted =
                               stage.stage <= resolved.completedStages && !resolved.isRejected;
-                            const current = stage.stage === resolved.currentStage;
-                            const isErr = resolved.isRejected && current;
-                            const isWarn = resolved.needsAction && current;
+                            const isCurrent = stage.stage === resolved.currentStage;
+                            const isErr = resolved.isRejected && isCurrent;
+                            const isWarn = resolved.needsAction && isCurrent;
 
                             return (
-                              <div
+                              <motion.span
                                 key={stage.key}
-                                className="flex flex-col items-center gap-1 text-center"
-                              >
-                                <span
-                                  className={`h-5 w-5 rounded-full inline-flex items-center justify-center text-[10px] font-extrabold transition-colors duration-200 ${
-                                    isErr
-                                      ? 'bg-rose-500 text-white ring-2 ring-rose-500/25'
-                                      : isWarn
-                                      ? 'bg-amber-500 text-white ring-2 ring-amber-500/25'
-                                      : done
-                                      ? 'bg-emerald-500 text-white shadow-xs'
-                                      : current
-                                      ? 'bg-[#1D4ED8] text-white ring-4 ring-blue-500/20 shadow-xs'
-                                      : 'bg-white/60 dark:bg-white/8 text-muted border border-blue-200/60 dark:border-blue-400/20'
-                                  }`}
-                                >
-                                  {done ? (
-                                    <Check className="h-3 w-3 stroke-[3]" />
-                                  ) : (
-                                    stage.stage
-                                  )}
-                                </span>
-                                <span
-                                  className={`text-[9.5px] leading-tight whitespace-nowrap ${
-                                    isErr
-                                      ? 'font-extrabold text-rose-600 dark:text-rose-400'
-                                      : isWarn
-                                      ? 'font-extrabold text-amber-700 dark:text-amber-300'
-                                      : current
-                                      ? 'font-extrabold text-[#1D4ED8] dark:text-sky-300'
-                                      : done
-                                      ? 'font-bold text-emerald-700 dark:text-emerald-400'
-                                      : 'font-medium text-muted'
-                                  }`}
-                                >
-                                  {COMPACT_STAGE_LABELS[stage.stage - 1] || stage.shortTitle}
-                                </span>
-                              </div>
+                                initial={
+                                  prefersReduced
+                                    ? false
+                                    : { opacity: 0.45, scaleX: 0.65 }
+                                }
+                                animate={{ opacity: 1, scaleX: 1 }}
+                                transition={{
+                                  duration: prefersReduced ? 0 : 0.36,
+                                  delay: prefersReduced ? 0 : stage.stage * 0.04,
+                                  ease: EASE_SMOOTH,
+                                }}
+                                className={`h-[7px] rounded-full origin-left transition-all duration-300 ${
+                                  isErr
+                                    ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                                    : isWarn
+                                    ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.45)]'
+                                    : isCurrent
+                                    ? 'bg-gradient-to-r from-[#2563EB] to-[#60A5FA] shadow-[0_0_12px_rgba(37,99,235,0.55)] ring-1 ring-white/50 dark:ring-sky-200/40'
+                                    : isCompleted
+                                    ? 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]'
+                                    : 'bg-blue-950/10 dark:bg-white/12'
+                                }`}
+                              />
                             );
                           })}
                         </div>
+
+                        <div className="flex items-center justify-between gap-2 text-[12px] leading-snug">
+                          <span className="font-bold text-foreground truncate">
+                            Stage {resolved.currentStage} of 6 ·{' '}
+                            <span className="text-[#1D4ED8] dark:text-sky-300">
+                              {currentStageMeta?.title || 'In Progress'}
+                            </span>
+                          </span>
+                          <span className="text-[11px] font-medium text-muted shrink-0 whitespace-nowrap">
+                            {resolved.isRejected
+                              ? 'Review notice'
+                              : resolved.needsAction
+                              ? 'Action needed'
+                              : nextStageMeta
+                              ? `Next: ${nextStageMeta.shortTitle}`
+                              : 'Completed'}
+                          </span>
+                        </div>
                       </div>
 
-                      {/* Expandable Details Drawer (Guidance + Verified Academic Metrics + Scholar ID) */}
-                      <div className="pt-1">
+                      {/* Expandable Academic & Status Details (Concise by Default) */}
+                      <div className="pt-2 border-t border-blue-200/45 dark:border-blue-400/15">
                         <button
                           type="button"
+                          aria-expanded={heroExpanded}
                           onClick={() => {
                             tapHaptic();
                             setHeroExpanded((v) => !v);
                           }}
-                          className="w-full flex items-center justify-between text-[11px] font-bold text-[#1D4ED8] dark:text-sky-300 py-1 cursor-pointer"
+                          className="w-full min-h-[36px] flex items-center justify-between text-[12px] font-semibold text-foreground/85 hover:text-[#1D4ED8] dark:hover:text-sky-300 transition-colors cursor-pointer"
                         >
                           <span>
-                            {heroExpanded ? 'Hide academic & status details' : 'View academic & status details'}
+                            {heroExpanded ? 'Hide academic & status details' : 'Academic & status details'}
                           </span>
                           <ChevronDown
-                            className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                            className={`h-4 w-4 text-muted transition-transform duration-200 ${
                               heroExpanded ? 'rotate-180' : ''
                             }`}
                           />
@@ -712,52 +730,40 @@ export const HomeScreen: React.FC = () => {
                               initial={prefersReduced ? false : { opacity: 0, height: 0 }}
                               animate={{ opacity: 1, height: 'auto' }}
                               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                              transition={{ duration: prefersReduced ? 0 : 0.22, ease: EASE_SMOOTH }}
+                              transition={{ duration: prefersReduced ? 0 : 0.24, ease: EASE_SMOOTH }}
                               className="overflow-hidden"
                             >
-                              <div className="pt-2 space-y-2.5">
-                                {/* Contextual Evaluator Guidance */}
-                                <div
+                              <div className="pt-2.5 pb-1 space-y-3">
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     tapHaptic();
                                     navigate('/tracker');
                                   }}
-                                  role="button"
-                                  tabIndex={0}
-                                  className={`p-3 rounded-2xl border flex items-center justify-between gap-2.5 cursor-pointer ${
-                                    resolved.needsAction
-                                      ? 'bg-amber-50/85 dark:bg-amber-950/35 border-amber-300/80 dark:border-amber-800/60'
-                                      : resolved.isRejected
-                                      ? 'bg-rose-50/85 dark:bg-rose-950/35 border-rose-300/80 dark:border-rose-800/60'
-                                      : 'bg-white/65 dark:bg-blue-950/40 border-blue-200/65 dark:border-blue-400/20'
-                                  }`}
+                                  className="w-full text-left flex items-center justify-between gap-2.5 py-2 px-3 rounded-2xl bg-white/55 dark:bg-[#09152B]/60 backdrop-blur-sm text-xs text-foreground/90 leading-snug hover:bg-white/75 dark:hover:bg-[#0E1E3C]/80 transition-colors cursor-pointer"
                                 >
-                                  <p className="text-xs font-medium text-foreground/90 leading-snug line-clamp-2 flex-1">
-                                    {resolved.nextAction}
-                                  </p>
-                                  <span className="h-8 w-8 rounded-xl glass-tile text-[#1D4ED8] dark:text-sky-300 inline-flex items-center justify-center shrink-0">
-                                    <ArrowUpRight className="h-4 w-4" />
-                                  </span>
-                                </div>
+                                  <span className="line-clamp-2 flex-1">{resolved.nextAction}</span>
+                                  <ArrowUpRight className="h-4 w-4 text-[#1D4ED8] dark:text-sky-300 shrink-0" />
+                                </button>
 
-                                {/* Verified Scholar Snapshot: GWA, School, Scholar ID */}
-                                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 pt-2 border-t border-blue-200/45 dark:border-blue-400/15 items-center">
-                                  <div className="shrink-0 pr-1">
-                                    <p className="text-[9.5px] font-bold uppercase tracking-wider text-muted">
-                                      GWA
-                                    </p>
-                                    <p className="font-heading font-extrabold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
-                                      {verifiedGwa != null ? verifiedGwa.toFixed(2) : '—'}
-                                    </p>
-                                  </div>
-
-                                  <div className="min-w-0">
-                                    <p className="text-[9.5px] font-bold uppercase tracking-wider text-muted inline-flex items-center gap-1">
-                                      <Building2 className="h-3 w-3 shrink-0" /> School
-                                    </p>
-                                    <p className="font-bold text-xs text-foreground truncate mt-0.5">
-                                      {verifiedSchool}
-                                    </p>
+                                <div className="flex items-center justify-between gap-3 pt-1">
+                                  <div className="flex items-center gap-4 min-w-0">
+                                    <div className="shrink-0">
+                                      <p className="text-[9.5px] font-bold uppercase tracking-wider text-muted">
+                                        GWA
+                                      </p>
+                                      <p className="font-heading font-extrabold text-[14px] text-foreground tabular-nums mt-0.5">
+                                        {verifiedGwa != null ? verifiedGwa.toFixed(2) : '—'}
+                                      </p>
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-[9.5px] font-bold uppercase tracking-wider text-muted">
+                                        Institution
+                                      </p>
+                                      <p className="font-bold text-[12px] text-foreground truncate mt-0.5">
+                                        {verifiedSchool}
+                                      </p>
+                                    </div>
                                   </div>
 
                                   <motion.button
@@ -782,13 +788,14 @@ export const HomeScreen: React.FC = () => {
                     </div>
                   </LiquidGlassCard>
                 ) : (
-                  <LiquidGlassCard variant="hero" className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
+                  <LiquidGlassCard variant="hero" className="rounded-[28px] p-5 space-y-3 relative overflow-hidden">
+                    <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-12 opacity-70" />
+                    <div className="relative z-10 flex items-start justify-between gap-3">
                       <div className="space-y-1">
-                        <LiquidGlassPill tone="blue">
-                          <Sparkles className="h-3 w-3" /> AY 2026–2027 Open
-                        </LiquidGlassPill>
-                        <h2 className="font-heading font-extrabold text-[17px] text-foreground pt-1">
+                        <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300">
+                          AY 2026–2027 Open
+                        </span>
+                        <h2 className="font-heading font-extrabold text-[18px] text-foreground pt-0.5">
                           Ready for Your Scholarship?
                         </h2>
                         <p className="text-xs text-muted leading-relaxed">
@@ -799,7 +806,7 @@ export const HomeScreen: React.FC = () => {
                         <GraduationCap className="h-5 w-5" />
                       </div>
                     </div>
-                    <MobileButton className="w-full" onClick={() => navigate('/opportunities')}>
+                    <MobileButton className="w-full relative z-10" onClick={() => navigate('/opportunities')}>
                       <GraduationCap className="h-4 w-4" /> Explore Matching Programs
                     </MobileButton>
                   </LiquidGlassCard>

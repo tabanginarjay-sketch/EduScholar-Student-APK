@@ -309,15 +309,41 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-ambient-glow {
+  .hero-ambient-glow,
+  .govserve-wave-track,
+  .govserve-wave-track-slow {
     animation: none !important;
+  }
+  .hero-ambient-glow {
     opacity: 0.45 !important;
   }
 }
 
-:root[data-motion="reduced"] .hero-ambient-glow {
+:root[data-motion="reduced"] .hero-ambient-glow,
+:root[data-motion="reduced"] .govserve-wave-track,
+:root[data-motion="reduced"] .govserve-wave-track-slow {
   animation: none !important;
-  opacity: 0.45 !important;
+}
+
+@keyframes govserveWaveFlow {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.govserve-wave-track {
+  width: 200%;
+  will-change: transform;
+  animation: govserveWaveFlow 13s linear infinite;
+}
+
+.govserve-wave-track-slow {
+  width: 200%;
+  will-change: transform;
+  animation: govserveWaveFlow 19s linear infinite reverse;
 }
 
 /* Premium Card Elevation & Tactile Hover/Press Feedback */

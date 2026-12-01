@@ -59,6 +59,78 @@ export const GovServeRibbonAccent: React.FC<{
   </svg>
 );
 
+/**
+ * Seamless dual-layer flowing Liquid Wave inspired by the GovServe ribbon.
+ * Tiled 800px period enables buttery-smooth 60fps GPU translate3d drift with zero seams.
+ */
+export const GovServeLiquidWave: React.FC<{
+  className?: string;
+}> = ({ className = '' }) => (
+  <div
+    aria-hidden="true"
+    className={`pointer-events-none select-none overflow-hidden ${className}`}
+  >
+    {/* Back subtle sky-to-gold shimmer wave */}
+    <svg
+      viewBox="0 0 800 56"
+      fill="none"
+      preserveAspectRatio="none"
+      className="govserve-wave-track-slow absolute inset-x-0 bottom-0 h-full opacity-55 dark:opacity-45"
+    >
+      <path
+        d="M0 30 Q 100 10 200 30 T 400 30 T 600 30 T 800 30 L 800 56 L 0 56 Z"
+        fill="url(#liquidWaveBackFill)"
+      />
+      <path
+        d="M0 30 Q 100 10 200 30 T 400 30 T 600 30 T 800 30"
+        stroke="url(#liquidWaveCrest)"
+        strokeWidth="2.2"
+        strokeOpacity="0.7"
+      />
+      <defs>
+        <linearGradient id="liquidWaveBackFill" x1="0" y1="16" x2="800" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#93C5FD" stopOpacity="0.28" />
+          <stop offset="0.5" stopColor="#60A5FA" stopOpacity="0.34" />
+          <stop offset="1" stopColor="#93C5FD" stopOpacity="0.28" />
+        </linearGradient>
+        <linearGradient id="liquidWaveCrest" x1="0" y1="0" x2="800" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#60A5FA" />
+          <stop offset="0.28" stopColor="#FBBF24" />
+          <stop offset="0.62" stopColor="#3B82F6" />
+          <stop offset="0.88" stopColor="#FBBF24" />
+          <stop offset="1" stopColor="#60A5FA" />
+        </linearGradient>
+      </defs>
+    </svg>
+
+    {/* Front GovServe Royal Blue liquid wave */}
+    <svg
+      viewBox="0 0 800 56"
+      fill="none"
+      preserveAspectRatio="none"
+      className="govserve-wave-track absolute inset-x-0 bottom-0 h-[86%] opacity-45 dark:opacity-65"
+    >
+      <path
+        d="M0 34 Q 100 16 200 34 T 400 34 T 600 34 T 800 34 L 800 56 L 0 56 Z"
+        fill="url(#liquidWaveFrontFill)"
+      />
+      <path
+        d="M0 34 Q 100 16 200 34 T 400 34 T 600 34 T 800 34"
+        stroke="rgba(191, 219, 254, 0.72)"
+        strokeWidth="1.25"
+      />
+      <defs>
+        <linearGradient id="liquidWaveFrontFill" x1="0" y1="20" x2="800" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#1D4ED8" stopOpacity="0.32" />
+          <stop offset="0.35" stopColor="#2563EB" stopOpacity="0.4" />
+          <stop offset="0.7" stopColor="#3B82F6" stopOpacity="0.34" />
+          <stop offset="1" stopColor="#1D4ED8" stopOpacity="0.32" />
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+);
+
 export const StaggerList: React.FC<{
   children: React.ReactNode;
   className?: string;
