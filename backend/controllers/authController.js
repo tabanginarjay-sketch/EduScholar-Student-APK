@@ -1,4 +1,5 @@
 
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const userModel = require('../models/userModel');
@@ -54,6 +55,7 @@ const formatUserResponse = (user) => {
     isIndigenous: user.is_indigenous,
     is4ps: user.is_4ps,
     isKasambahayOrToda: user.is_kasambahay_or_toda,
+    mpinEnabled: Boolean(user.mpin_enabled),
     status: user.status,
     hasCompletedBasicForm: true,
   };
@@ -805,6 +807,196 @@ const registerFcmToken = async (req, res) => {
   }
 };
 
+const BLOCKED_WEAK_MPINS = new Set([
+  '0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999',
+  '1234', '4321', '0123', '2580',
+]);
+const MPIN_MAX_ATTEMPTS = 5;
+const MPIN_LOCK_MINUTES = 5;
+
+const hashDeviceToken = (rawToken) =>
+  crypto.createHash('sha256').update(String(rawToken || '')).digest('hex');
+
+const timingSafeHexEqual = (a, b) => {
+  try {
+    const bufA = Buffer.from(String(a || ''), 'hex');
+    const bufB = Buffer.from(String(b || ''), 'hex');
+    if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+  } catch {
+    return false;
+  }
+};
+
+// @desc   Set or update 4-digit Quick Unlock MPIN + bind trusted mobile device token
+// @route  POST /api/auth/mpin/setup
+const setupMpin = async (req, res) => {
+  try {
+    const mpin = String(req.body?.mpin || '').trim();
+    if (!/^\d{4}$/.test(mpin)) {
+      return res.status(400).json({ message: 'MPIN must be a 4-digit numeric code.' });
+    }
+    if (BLOCKED_WEAK_MPINS.has(mpin)) {
+      return res.status(400).json({
+        message: 'Choose a stronger 4-digit MPIN (avoid repeating or sequential digits like 1234).',
+      });
+    }
+
+    const mpinHash = await bcrypt.hash(mpin, 10);
+    const deviceToken = crypto.randomBytes(32).toString('hex');
+    const deviceTokenHash = hashDeviceToken(deviceToken);
+
+    await userModel.setMpin(req.user.id, { mpinHash, deviceTokenHash });
+
+    try {
+      const auditLogModel = require('../models/auditLogModel');
+      await auditLogModel.recordAuditLog({
+        actorId: req.user.email,
+        actorRole: req.user.role || 'student',
+        action: 'USER_MPIN_CONFIGURED',
+        newState: 'MPIN Active',
+        entityType: 'auth',
+        entityId: String(req.user.id),
+        rationale: `Quick Unlock 4-digit MPIN configured for ${req.user.email}`,
+        ipAddress: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+      });
+    } catch (auditErr) {
+      console.warn('[authController] MPIN audit log note:', auditErr.message);
+    }
+
+    return res.json({
+      success: true,
+      mpinEnabled: true,
+      deviceToken,
+      email: req.user.email,
+      message: 'Your 4-digit MPIN quick unlock is now active on this device.',
+    });
+  } catch (error) {
+    console.error('[authController] setupMpin error:', error);
+    return res.status(500).json({ message: 'Could not configure MPIN: ' + error.message });
+  }
+};
+
+// @desc   Disable 4-digit Quick Unlock MPIN
+// @route  DELETE /api/auth/mpin
+const disableMpin = async (req, res) => {
+  try {
+    await userModel.clearMpin(req.user.id);
+    return res.json({
+      success: true,
+      mpinEnabled: false,
+      message: 'Quick Unlock MPIN removed.',
+    });
+  } catch (error) {
+    console.error('[authController] disableMpin error:', error);
+    return res.status(500).json({ message: 'Could not disable MPIN: ' + error.message });
+  }
+};
+
+// @desc   Sign in / unlock quickly using device-bound token + 4-digit MPIN
+// @route  POST /api/auth/mpin/login
+const loginWithMpin = async (req, res) => {
+  try {
+    const normalizedEmail = String(req.body?.email || '').toLowerCase().trim();
+    const mpin = String(req.body?.mpin || '').trim();
+    const deviceToken = String(req.body?.deviceToken || '').trim();
+
+    if (!normalizedEmail || !/^\d{4}$/.test(mpin) || !deviceToken) {
+      return res.status(400).json({
+        message: 'Email, valid 4-digit MPIN, and paired device token are required.',
+      });
+    }
+
+    const user = await userModel.findByEmail(normalizedEmail);
+    if (!user || user.status === 'blocked') {
+      return res.status(401).json({
+        message: 'Quick MPIN unlock is unavailable for this account. Please sign in with password.',
+      });
+    }
+
+    if (user.mpin_locked_until && new Date(user.mpin_locked_until) > new Date()) {
+      const remainingSecs = Math.max(
+        1,
+        Math.ceil((new Date(user.mpin_locked_until).getTime() - Date.now()) / 1000)
+      );
+      return res.status(423).json({
+        isLocked: true,
+        remainingSeconds: remainingSecs,
+        message: `Too many wrong MPIN attempts. Wait ${remainingSecs}s or sign in with password and Email OTP.`,
+      });
+    }
+
+    if (!user.mpin_enabled || !user.mpin_hash || !user.mpin_device_token_hash) {
+      return res.status(401).json({
+        requiresReEnroll: true,
+        message: 'Quick MPIN is not paired on this device yet. Please sign in with password or Passkey first.',
+      });
+    }
+
+    const presentedTokenHash = hashDeviceToken(deviceToken);
+    if (!timingSafeHexEqual(presentedTokenHash, user.mpin_device_token_hash)) {
+      return res.status(401).json({
+        requiresReEnroll: true,
+        message: 'Device pairing expired or unrecognized. Please sign in once with password or Passkey.',
+      });
+    }
+
+    const mpinMatch = await bcrypt.compare(mpin, user.mpin_hash).catch(() => false);
+    if (!mpinMatch) {
+      const failState = await userModel.recordMpinFailure(user.id, {
+        maxAttempts: MPIN_MAX_ATTEMPTS,
+        lockMinutes: MPIN_LOCK_MINUTES,
+      });
+      const attempts = Number(failState?.mpin_failed_attempts || 1);
+      if (attempts >= MPIN_MAX_ATTEMPTS) {
+        return res.status(423).json({
+          isLocked: true,
+          requiresReEnroll: true,
+          remainingAttempts: 0,
+          remainingSeconds: MPIN_LOCK_MINUTES * 60,
+          message: `MPIN locked after ${MPIN_MAX_ATTEMPTS} wrong tries and device pairing was reset. Sign in with password & Email OTP.`,
+        });
+      }
+      const left = MPIN_MAX_ATTEMPTS - attempts;
+      return res.status(401).json({
+        remainingAttempts: left,
+        message: `Incorrect MPIN. ${left} attempt${left === 1 ? '' : 's'} left before security lock.`,
+      });
+    }
+
+    await userModel.resetMpinFailures(user.id);
+
+    try {
+      const auditLogModel = require('../models/auditLogModel');
+      await auditLogModel.recordAuditLog({
+        actorId: user.email,
+        actorRole: user.role || 'student',
+        action: 'USER_MPIN_LOGIN_SUCCESS',
+        newState: 'Authenticated',
+        entityType: 'auth',
+        entityId: String(user.id),
+        rationale: `User ${user.name} (${user.email}) unlocked session via paired-device 4-digit MPIN`,
+        ipAddress: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+      });
+    } catch (auditErr) {
+      console.warn('[authController] MPIN login audit note:', auditErr.message);
+    }
+
+    const token = generateToken(user);
+    return res.json({
+      success: true,
+      message: 'MPIN verified',
+      token,
+      user: formatUserResponse({ ...user, mpin_enabled: true }),
+    });
+  } catch (error) {
+    console.error('[authController] loginWithMpin error:', error);
+    return res.status(500).json({ message: 'Server error verifying MPIN: ' + error.message });
+  }
+};
+
 module.exports = {
   register,
   verifyEmail,
@@ -818,4 +1010,7 @@ module.exports = {
   me,
   updateProfile,
   registerFcmToken,
+  setupMpin,
+  disableMpin,
+  loginWithMpin,
 };

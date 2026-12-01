@@ -56,11 +56,14 @@ router.post('/resend-otp', authLimiter, authController.resendOtp);
 router.post('/forgot-password', authLimiter, authController.forgotPassword);
 router.post('/reset-password', authLimiter, authController.resetPassword);
 router.post('/update-legacy-password', authLimiter, authController.updateLegacyPassword);
+router.post('/mpin/login', authLimiter, authController.loginWithMpin);
 
 // Authenticated session endpoints
 router.get('/me', authMiddleware, authController.me);
 router.put('/profile', authMiddleware, authController.updateProfile);
 router.post('/fcm-token', authMiddleware, authController.registerFcmToken);
+router.post('/mpin/setup', authMiddleware, authController.setupMpin);
+router.delete('/mpin', authMiddleware, authController.disableMpin);
 
 // Scholar ID QR Quick Login (challenge-response + biometric trusted devices + OTP fallback)
 router.post('/qr-login/challenge', qrLoginLimiter, qrLoginController.createChallenge);

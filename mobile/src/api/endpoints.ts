@@ -56,6 +56,21 @@ export const updateLegacyPassword = (email: string, currentPassword: string, new
     { email, currentPassword, newPassword }
   );
 
+export const setupMpin = (mpin: string) =>
+  api.post<{ success: boolean; mpinEnabled: boolean; deviceToken: string; email: string; message?: string }>(
+    '/auth/mpin/setup',
+    { mpin }
+  );
+
+export const disableMpin = () =>
+  api.delete<{ success: boolean; mpinEnabled: boolean; message?: string }>('/auth/mpin');
+
+export const loginWithMpin = (payload: { email: string; mpin: string; deviceToken: string }) =>
+  api.post<{ success: boolean; token: string; user: StudentUser; message?: string }>(
+    '/auth/mpin/login',
+    payload
+  );
+
 export const getCurrentUser = () => api.get<{ user: StudentUser }>('/auth/me');
 
 export const updateStudentProfile = (payload: Partial<StudentUser>) =>

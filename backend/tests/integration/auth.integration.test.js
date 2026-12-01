@@ -169,4 +169,66 @@ describe('Backend Integration: Authentication, OTP, Session & RBAC', () => {
       .send({ title: 'Unauthorized Test', message: 'Students must not broadcast' });
     expect(forbidAnn.status).toBe(403);
   });
+
+  it('enforces device-bound 4-digit MPIN setup, quick unlock, weak-PIN rejection, and 5-attempt lockout', async () => {
+    const { user, token } = await testDb.createTestUser({
+      emailPrefix: 'mpinstudent',
+      password: 'Mpin#SecurePass2026!',
+    });
+    createdUserIds.push(user.id);
+
+    // Reject weak repeating/sequential MPIN
+    const weakPin = await request(app)
+      .post('/api/auth/mpin/setup')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpin: '1234' });
+    expect(weakPin.status).toBe(400);
+
+    // Valid 4-digit MPIN setup returns paired deviceToken
+    const setupRes = await request(app)
+      .post('/api/auth/mpin/setup')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpin: '4829' });
+    expect(setupRes.status).toBe(200);
+    expect(setupRes.body.mpinEnabled).toBe(true);
+    expect(typeof setupRes.body.deviceToken).toBe('string');
+    const deviceToken = setupRes.body.deviceToken;
+
+    // Reject MPIN login from unpaired/stranger device token (stops remote brute-force)
+    const wrongDeviceRes = await request(app)
+      .post('/api/auth/mpin/login')
+      .send({ email: user.email, mpin: '4829', deviceToken: 'forged-device-token' });
+    expect(wrongDeviceRes.status).toBe(401);
+    expect(wrongDeviceRes.body.requiresReEnroll).toBe(true);
+
+    // Valid MPIN + paired deviceToken issues signed JWT
+    const unlockRes = await request(app)
+      .post('/api/auth/mpin/login')
+      .send({ email: user.email, mpin: '4829', deviceToken });
+    expect(unlockRes.status).toBe(200);
+    expect(typeof unlockRes.body.token).toBe('string');
+    expect(unlockRes.body.user.mpinEnabled).toBe(true);
+
+    // Wrong MPINs lock out + reset device binding on 5th failed attempt
+    for (let i = 1; i <= 4; i++) {
+      const bad = await request(app)
+        .post('/api/auth/mpin/login')
+        .send({ email: user.email, mpin: '9911', deviceToken });
+      expect(bad.status).toBe(401);
+      expect(bad.body.remainingAttempts).toBe(5 - i);
+    }
+    const fifthLock = await request(app)
+      .post('/api/auth/mpin/login')
+      .send({ email: user.email, mpin: '9911', deviceToken });
+    expect(fifthLock.status).toBe(423);
+    expect(fifthLock.body.isLocked).toBe(true);
+    expect(fifthLock.body.requiresReEnroll).toBe(true);
+
+    // Cleanly disable MPIN
+    const delRes = await request(app)
+      .delete('/api/auth/mpin')
+      .set('Authorization', `Bearer ${token}`);
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.mpinEnabled).toBe(false);
+  });
 });

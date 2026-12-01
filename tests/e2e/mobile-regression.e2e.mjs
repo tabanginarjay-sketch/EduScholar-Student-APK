@@ -685,7 +685,53 @@ async function run() {
       })
     `);
 
-    // Sign out via Log Out + confirmation sheet & sign back in with 1-tap passkey
+    // Set up 4-Digit Quick Unlock MPIN in Settings
+    await cdp.evalExpr(`
+      Array.from(document.querySelectorAll('button')).find((b) => /Set Up 4-Digit MPIN/i.test(b.innerText))?.click()
+    `);
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (document.body.innerText.includes('Set Your 4-Digit MPIN')) return resolve(true);
+          if (Date.now() - t0 > 5000) return reject(new Error('MPIN setup sheet did not open'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    for (const d of ['4', '8', '2', '9']) {
+      await cdp.evalExpr(`Array.from(document.querySelectorAll('[data-bottom-sheet-open="true"] button')).find((b) => b.innerText.trim() === ${JSON.stringify(d)})?.click()`);
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (document.body.innerText.includes('Confirm Your 4-Digit MPIN')) return resolve(true);
+          if (Date.now() - t0 > 4000) return reject(new Error('Did not advance to Confirm Your 4-Digit MPIN'));
+          setTimeout(check, 60);
+        };
+        check();
+      })
+    `);
+    for (const d of ['4', '8', '2', '9']) {
+      await cdp.evalExpr(`Array.from(document.querySelectorAll('[data-bottom-sheet-open="true"] button')).find((b) => b.innerText.trim() === ${JSON.stringify(d)})?.click()`);
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (document.body.innerText.includes('Change MPIN')) return resolve(true);
+          if (Date.now() - t0 > 6000) return reject(new Error('MPIN setup did not persist Change MPIN state'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+
+    // Sign out via Log Out + confirmation sheet & verify Quick Unlock Split Card + MPIN Login + Biometrics Login
     await cdp.send('Page.navigate', { url: `${origin}/more` });
     await cdp.evalExpr(`
       new Promise((resolve, reject) => {
@@ -721,8 +767,69 @@ async function run() {
       })
     `);
     await new Promise((r) => setTimeout(r, 700));
+    if (screenshotDir) {
+      const sQuick = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'login_quick_unlock.png'), Buffer.from(sQuick.data, 'base64'));
+    }
+
+    // Unlock cleanly via MPIN Login split tile
+    await cdp.evalExpr(`document.querySelector('button[aria-label="MPIN Login"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 350));
+    if (screenshotDir) {
+      const sPad = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'login_mpin_pad.png'), Buffer.from(sPad.data, 'base64'));
+    }
+    for (const d of ['4', '8', '2', '9']) {
+      await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => b.innerText.trim() === ${JSON.stringify(d)})?.click()`);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (window.location.pathname === '/home') return resolve(true);
+          if (Date.now() - t0 > 8000) return reject(new Error('MPIN unlock did not redirect to /home (path=' + window.location.pathname + ') | ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 350)));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+
+    // Also verify Biometrics Login (1-tap Passkey) on the Quick Unlock split card
+    await cdp.send('Page.navigate', { url: `${origin}/more` });
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const btn = Array.from(document.querySelectorAll('button')).find((b) => /^\\s*Log Out\\s*$/i.test(b.innerText));
+          if (btn) {
+            btn.click();
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 8000) return reject(new Error('Log Out button not found on /more (2nd pass)'));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const btns = Array.from(document.querySelectorAll('button')).filter((b) => /^\\s*Log Out\\s*$/i.test(b.innerText));
+          if (btns.length >= 2 || document.querySelector('[role="dialog"], [data-bottom-sheet-open="true"]')) {
+            btns[btns.length - 1]?.click();
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 5000) return reject(new Error('Confirm Log Out button not found (2nd pass)'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    await new Promise((r) => setTimeout(r, 700));
     await cdp.evalExpr(
-      `Array.from(document.querySelectorAll('button')).find((b) => /Sign in with/i.test(b.innerText)).click()`,
+      `Array.from(document.querySelectorAll('button')).find((b) => /Biometrics Login|Sign in with/i.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') || ''))).click()`,
       { userGesture: true }
     );
     await cdp.evalExpr(`

@@ -16,6 +16,9 @@ const mockEndpoints = vi.hoisted(() => ({
   registerStudent: vi.fn(),
   updateStudentProfile: vi.fn(),
   updateLegacyPassword: vi.fn(),
+  setupMpin: vi.fn(),
+  disableMpin: vi.fn(),
+  loginWithMpin: vi.fn(),
   forgotPassword: vi.fn(),
   checkServerHealth: vi.fn(),
   getPasskeyRegisterOptions: vi.fn(),
@@ -195,6 +198,57 @@ describe('Mobile Components: Auth Session Persistence, Expired JWT, Logout & Log
 
     await waitFor(() => {
       expect(screen.getByText(/Invalid email or password/i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows Quick Unlock split card for remembered student and unlocks via 4-digit MPIN keypad', async () => {
+    localStorage.setItem(
+      'eduscholar_quick_profile_v1',
+      JSON.stringify({
+        email: SYNTHETIC_STUDENT.email,
+        name: SYNTHETIC_STUDENT.name,
+        mpinEnabled: true,
+        deviceToken: 'paired-device-secret-token',
+        updatedAt: Date.now(),
+      })
+    );
+    mockEndpoints.loginWithMpin.mockResolvedValue({
+      data: {
+        success: true,
+        token: 'mpin-jwt-token',
+        user: { ...SYNTHETIC_STUDENT, mpinEnabled: true },
+      },
+    });
+
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/login']}>
+            <LoginScreen />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByText(/Welcome back, Synthetic/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'MPIN Login' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'MPIN Login' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Enter Your 4-Digit MPIN/i)).toBeInTheDocument();
+    });
+
+    for (const digit of ['4', '8', '2', '9']) {
+      await user.click(screen.getByRole('button', { name: digit }));
+    }
+
+    await waitFor(() => {
+      expect(mockEndpoints.loginWithMpin).toHaveBeenCalledWith({
+        email: SYNTHETIC_STUDENT.email,
+        mpin: '4829',
+        deviceToken: 'paired-device-secret-token',
+      });
     });
   });
 });

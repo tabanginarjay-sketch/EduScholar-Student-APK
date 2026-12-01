@@ -13,6 +13,7 @@ const PUBLIC_AUTH_PATHS = [
   '/auth/forgot-password',
   '/auth/reset-password',
   '/auth/update-legacy-password',
+  '/auth/mpin/login',
   '/auth/qr-login/',
   '/auth/passkey/login/',
 ];

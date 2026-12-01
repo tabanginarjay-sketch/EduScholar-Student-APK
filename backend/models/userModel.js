@@ -20,7 +20,8 @@ const findById = async (id) => {
   const result = await pool.query(
     `SELECT u.id, u.name, u.email, u.role, u.student_id, u.department, u.major, u.gpa, u.financial_aid_year,
             u.avatar, u.phone, u.address, u.barangay, u.district, u.city, u.province, u.zip_code,
-            u.is_pwd, u.is_solo_parent, u.is_indigenous, u.is_4ps, u.is_kasambahay_or_toda, u.is_email_verified, u.status, u.created_at,
+            u.is_pwd, u.is_solo_parent, u.is_indigenous, u.is_4ps, u.is_kasambahay_or_toda, u.is_email_verified,
+            u.mpin_enabled, u.status, u.created_at,
             a.application_code, a.reference_id, a.id as application_id
      FROM users u
      LEFT JOIN (
@@ -110,4 +111,77 @@ const getFcmToken = async (userId) => {
   }
 };
 
-module.exports = { findByEmail, findById, create, verifyEmail, updateProfile, updatePassword, saveFcmToken, getFcmToken };
+const setMpin = async (userId, { mpinHash, deviceTokenHash }) => {
+  await pool.query(
+    `UPDATE users
+     SET mpin_hash = $1,
+         mpin_device_token_hash = $2,
+         mpin_enabled = TRUE,
+         mpin_failed_attempts = 0,
+         mpin_locked_until = NULL,
+         mpin_updated_at = NOW(),
+         updated_at = NOW()
+     WHERE id = $3`,
+    [mpinHash, deviceTokenHash, userId]
+  );
+};
+
+const clearMpin = async (userId) => {
+  await pool.query(
+    `UPDATE users
+     SET mpin_hash = NULL,
+         mpin_device_token_hash = NULL,
+         mpin_enabled = FALSE,
+         mpin_failed_attempts = 0,
+         mpin_locked_until = NULL,
+         updated_at = NOW()
+     WHERE id = $1`,
+    [userId]
+  );
+};
+
+const recordMpinFailure = async (userId, { maxAttempts = 5, lockMinutes = 5 } = {}) => {
+  const result = await pool.query(
+    `UPDATE users
+     SET mpin_failed_attempts = COALESCE(mpin_failed_attempts, 0) + 1,
+         mpin_locked_until = CASE
+           WHEN COALESCE(mpin_failed_attempts, 0) + 1 >= $2 THEN NOW() + ($3 * INTERVAL '1 minute')
+           ELSE mpin_locked_until
+         END,
+         mpin_device_token_hash = CASE
+           WHEN COALESCE(mpin_failed_attempts, 0) + 1 >= $2 THEN NULL
+           ELSE mpin_device_token_hash
+         END,
+         updated_at = NOW()
+     WHERE id = $1
+     RETURNING mpin_failed_attempts, mpin_locked_until`,
+    [userId, maxAttempts, lockMinutes]
+  );
+  return result.rows[0];
+};
+
+const resetMpinFailures = async (userId) => {
+  await pool.query(
+    `UPDATE users
+     SET mpin_failed_attempts = 0,
+         mpin_locked_until = NULL,
+         updated_at = NOW()
+     WHERE id = $1`,
+    [userId]
+  );
+};
+
+module.exports = {
+  findByEmail,
+  findById,
+  create,
+  verifyEmail,
+  updateProfile,
+  updatePassword,
+  saveFcmToken,
+  getFcmToken,
+  setMpin,
+  clearMpin,
+  recordMpinFailure,
+  resetMpinFailures,
+};

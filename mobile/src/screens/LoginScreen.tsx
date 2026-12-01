@@ -22,9 +22,6 @@ import {
   UserPlus,
   X,
   QrCode,
-  Fingerprint,
-  ScanFace,
-  KeyRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
@@ -45,8 +42,16 @@ import {
 } from '../utils/friendlyError';
 import { MobileButton, BottomSheet } from '../components/MobilePrimitives';
 import { EASE_SMOOTH, StaggerList, StaggerItem, GovServeRibbonAccent } from '../components/MotionPrimitives';
+import { QuickUnlockSplitCard, MpinPinPad } from '../components/QuickUnlockSplitCard';
+import {
+  getQuickProfile,
+  clearQuickProfile,
+  maskEmailHint,
+  type QuickUnlockProfile,
+} from '../utils/quickUnlock';
+import { getInitials } from '../utils/sixStage';
 
-type LoginStage = 'credentials' | 'otp' | 'legacy_reset';
+type LoginStage = 'credentials' | 'mpin' | 'otp' | 'legacy_reset';
 
 export const POST_LOGIN_TARGET_KEY = 'eduscholar_post_login_target';
 
@@ -90,15 +95,18 @@ const QUICK_SHORTCUTS = [
 ] as const;
 
 export const LoginScreen: React.FC = () => {
-  const { requestLogin, confirmOtp, resendCode, upgradeLegacyPassword, completeSession } = useAuth();
+  const { requestLogin, confirmOtp, resendCode, upgradeLegacyPassword, unlockWithMpin, completeSession } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const isDark = theme === 'dark';
 
+  const [quickProfile, setQuickProfile] = useState<QuickUnlockProfile | null>(() => getQuickProfile());
+  const [useEmailForm, setUseEmailForm] = useState<boolean>(() => !getQuickProfile());
   const [stage, setStage] = useState<LoginStage>('credentials');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => getQuickProfile()?.email || '');
   const [password, setPassword] = useState('');
+  const [mpin, setMpin] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -355,6 +363,68 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
+  const handleMpinTileClick = () => {
+    setError('');
+    if (!quickProfile?.mpinEnabled || !quickProfile?.deviceToken) {
+      setUseEmailForm(true);
+      toast.info(
+        'Sign in once with Email or Biometrics, then set your 4-digit MPIN in Settings for instant unlock.'
+      );
+      setTimeout(() => emailInputRef.current?.focus(), 140);
+      return;
+    }
+    setMpin('');
+    setStage('mpin');
+  };
+
+  const submitMpinCode = async (code: string) => {
+    if (!quickProfile?.deviceToken || loading) return;
+    setError('');
+    setLoading(true);
+    try {
+      const ok = await unlockWithMpin(quickProfile.email, code, quickProfile.deviceToken);
+      if (ok) {
+        navigate(resolveDestination(), { replace: true });
+      }
+    } catch (err: any) {
+      setMpin('');
+      const refreshed = getQuickProfile();
+      setQuickProfile(refreshed);
+      if (err?.response?.data?.requiresReEnroll) {
+        setStage('credentials');
+        setUseEmailForm(true);
+      }
+      setError(
+        toFriendlyErrorMessage(
+          err,
+          'Incorrect MPIN or device pairing expired. Try again or sign in with password.'
+        )
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMpinDigitChange = (next: string) => {
+    setMpin(next);
+    if (error) setError('');
+    if (next.length === 4) {
+      void submitMpinCode(next);
+    }
+  };
+
+  const handleSwitchAccount = () => {
+    tapHaptic();
+    clearQuickProfile();
+    setQuickProfile(null);
+    setUseEmailForm(true);
+    setEmail('');
+    setPassword('');
+    setMpin('');
+    setError('');
+    setStage('credentials');
+  };
+
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotEmail.trim()) return;
@@ -502,198 +572,355 @@ export const LoginScreen: React.FC = () => {
                     transition={{ duration: 0.22, ease: EASE_SMOOTH }}
                     className="space-y-4"
                   >
-                    <div className="space-y-1">
-                      <h2 className="font-heading font-extrabold text-[19px] leading-snug tracking-tight text-foreground">
-                        Welcome Back, Scholar
+                    {quickProfile && !useEmailForm ? (
+                      <>
+                        {/* Remembered Scholar Header */}
+                        <div className="flex items-center gap-3">
+                          <div className="h-11 w-11 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] text-white font-heading font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-blue-300/50 dark:ring-sky-400/35">
+                            {quickProfile.avatar ? (
+                              <img
+                                src={quickProfile.avatar}
+                                alt={quickProfile.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              getInitials(quickProfile.name)
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300">
+                              Quick Unlock Ready
+                            </p>
+                            <h2 className="font-heading font-extrabold text-[18px] leading-tight text-foreground truncate">
+                              Welcome back, {quickProfile.name.split(' ')[0]}
+                            </h2>
+                            <p className="text-[11.5px] text-muted truncate">
+                              {maskEmailHint(quickProfile.email)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Active Post-Login Shortcut Destination Pill */}
+                        {pendingShortcut && (
+                          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-200 text-[11.5px] font-bold">
+                            <span className="truncate">
+                              Opening <span className="underline">{pendingShortcut.title}</span> right after sign-in
+                            </span>
+                            <button
+                              type="button"
+                              onClick={clearPendingShortcut}
+                              aria-label="Clear destination"
+                              className="h-6 w-6 rounded-full hover:bg-blue-500/15 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+
+                        {error && (
+                          <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold leading-snug">
+                            {error}
+                          </div>
+                        )}
+
+                        {/* GCash-Inspired Split Card: Biometrics Login | MPIN Login */}
+                        <QuickUnlockSplitCard
+                          onBiometricsClick={handlePasskeySignIn}
+                          onMpinClick={handleMpinTileClick}
+                          biometricsLoading={passkeyLoading}
+                          disabled={loading}
+                          isIos={passkeyCap?.platform === 'ios'}
+                          biometricsAriaLabel={passkeyCap?.buttonLabel || 'Biometrics Login'}
+                          biometricsReady={hasPasskeyHint}
+                          mpinReady={Boolean(quickProfile.mpinEnabled && quickProfile.deviceToken)}
+                        />
+
+                        <p className="text-[11px] text-center text-muted leading-snug">
+                          {quickProfile.mpinEnabled
+                            ? 'Unlock securely in 1 tap with Biometrics or your 4-digit MPIN — no OTP needed.'
+                            : 'Tap Biometrics Login or sign in once with password to set your 4-digit MPIN.'}
+                        </p>
+
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              tapHaptic();
+                              setUseEmailForm(true);
+                              setError('');
+                            }}
+                            className="h-10 px-3 rounded-xl glass-tile text-[11.5px] font-bold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Lock className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-sky-300" />
+                            <span>Password &amp; OTP</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              tapHaptic();
+                              navigate('/qr-login');
+                            }}
+                            className="h-10 px-3 rounded-xl glass-tile text-[11.5px] font-bold text-[#1D4ED8] dark:text-sky-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <QrCode className="h-3.5 w-3.5" />
+                            <span>Scholar ID QR</span>
+                          </button>
+                        </div>
+
+                        <div className="text-center">
+                          <button
+                            type="button"
+                            onClick={handleSwitchAccount}
+                            className="text-[11.5px] font-semibold text-muted hover:text-[#1D4ED8] dark:hover:text-sky-300 underline-offset-2 hover:underline cursor-pointer"
+                          >
+                            Switch or forget account on this device
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <h2 className="font-heading font-extrabold text-[19px] leading-snug tracking-tight text-foreground">
+                              Welcome Back, Scholar
+                            </h2>
+                            <p className="text-[12.5px] text-muted leading-relaxed">
+                              Sign in to check your 6-stage status, upload documents, and open your Digital Scholar ID.
+                            </p>
+                          </div>
+                          {quickProfile && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                tapHaptic();
+                                setUseEmailForm(false);
+                                setError('');
+                              }}
+                              className="px-2.5 py-1 rounded-full glass-tile text-[11px] font-bold text-[#1D4ED8] dark:text-sky-300 shrink-0 cursor-pointer"
+                            >
+                              Quick Unlock
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Active Post-Login Shortcut Destination Pill */}
+                        {pendingShortcut && (
+                          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-200 text-[11.5px] font-bold">
+                            <span className="truncate">
+                              Opening <span className="underline">{pendingShortcut.title}</span> right after sign-in
+                            </span>
+                            <button
+                              type="button"
+                              onClick={clearPendingShortcut}
+                              aria-label="Clear destination"
+                              className="h-6 w-6 rounded-full hover:bg-blue-500/15 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+
+                        {error && (
+                          <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold leading-snug">
+                            {error}
+                          </div>
+                        )}
+
+                        <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="login-email"
+                              className="block text-[12px] font-bold text-foreground"
+                            >
+                              Email Address
+                            </label>
+                            <div className="relative">
+                              <Mail className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                id="login-email"
+                                ref={emailInputRef}
+                                type="email"
+                                required
+                                autoComplete="email"
+                                inputMode="email"
+                                value={email}
+                                onFocus={handleInputFocus}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder="student@email.com"
+                                className="w-full h-[50px] pl-10.5 pr-4 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-[14px] text-foreground placeholder:text-muted/70 transition-all focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor="login-password"
+                                className="text-[12px] font-bold text-foreground"
+                              >
+                                Password
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  tapHaptic();
+                                  setForgotEmail(email);
+                                  setForgotOpen(true);
+                                }}
+                                className="text-[12px] font-bold text-[#1D4ED8] dark:text-sky-300 hover:opacity-80 active:opacity-70 py-0.5 cursor-pointer"
+                              >
+                                Forgot password?
+                              </button>
+                            </div>
+                            <div className="relative">
+                              <Lock className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                id="login-password"
+                                type={showPass ? 'text' : 'password'}
+                                required
+                                autoComplete="current-password"
+                                value={password}
+                                onFocus={handleInputFocus}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder="Enter your password"
+                                className="w-full h-[50px] pl-10.5 pr-12 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-[14px] text-foreground placeholder:text-muted/70 transition-all focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
+                              />
+                              <button
+                                type="button"
+                                aria-label={showPass ? 'Hide password' : 'Show password'}
+                                onClick={() => {
+                                  tapHaptic();
+                                  setShowPass((v) => !v);
+                                }}
+                                className="h-11 w-11 absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-muted hover:text-foreground rounded-xl cursor-pointer"
+                              >
+                                {showPass ? (
+                                  <EyeOff className="h-4.5 w-4.5" />
+                                ) : (
+                                  <Eye className="h-4.5 w-4.5" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <motion.button
+                            whileTap={{ scale: 0.985 }}
+                            type="submit"
+                            disabled={loading}
+                            className="w-full h-[52px] px-5 mt-1 rounded-2xl glass-pill-blue glass-sheen text-white font-heading font-bold text-[14.5px] inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                          >
+                            {loading ? (
+                              <span>Verifying credentials...</span>
+                            ) : (
+                              <>
+                                <span>Sign In to Portal</span>
+                                <ArrowRight className="h-4.5 w-4.5" />
+                              </>
+                            )}
+                          </motion.button>
+                        </form>
+
+                        {/* Subtle OR Divider */}
+                        <div className="relative flex items-center py-0.5" aria-hidden="true">
+                          <div className="flex-1 h-px bg-blue-200/60 dark:bg-blue-400/20" />
+                          <span className="px-3 text-[11px] font-extrabold tracking-[0.16em] uppercase text-muted">
+                            Quick Login
+                          </span>
+                          <div className="flex-1 h-px bg-blue-200/60 dark:bg-blue-400/20" />
+                        </div>
+
+                        {/* Quick Biometrics | MPIN Split Card + Scholar ID QR */}
+                        <div className="space-y-2.5">
+                          <QuickUnlockSplitCard
+                            onBiometricsClick={handlePasskeySignIn}
+                            onMpinClick={handleMpinTileClick}
+                            biometricsLoading={passkeyLoading}
+                            disabled={loading}
+                            isIos={passkeyCap?.platform === 'ios'}
+                            biometricsAriaLabel={passkeyCap?.buttonLabel || 'Biometrics Login'}
+                            biometricsReady={hasPasskeyHint}
+                            mpinReady={Boolean(quickProfile?.mpinEnabled && quickProfile?.deviceToken)}
+                          />
+
+                          <motion.button
+                            whileTap={{ scale: 0.985 }}
+                            type="button"
+                            onClick={() => {
+                              tapHaptic();
+                              navigate('/qr-login');
+                            }}
+                            className="w-full h-[46px] px-4 rounded-2xl glass-tile glass-sheen text-[#1D4ED8] dark:text-sky-200 inline-flex items-center justify-center gap-2 font-heading font-bold text-[13.5px] transition-all cursor-pointer"
+                          >
+                            <QrCode className="h-4 w-4 text-[#1D4ED8] dark:text-sky-300 shrink-0" />
+                            <span>Scan Scholar ID QR</span>
+                          </motion.button>
+                        </div>
+                      </>
+                    )}
+                  </motion.div>
+                )}
+
+                {stage === 'mpin' && (
+                  <motion.div
+                    key="mpin"
+                    initial={{ opacity: 0, x: 16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -16 }}
+                    transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+                    className="space-y-4"
+                  >
+                    <div className="text-center space-y-1">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-300 text-[10.5px] font-extrabold uppercase tracking-wider">
+                        <ShieldCheck className="h-3.5 w-3.5" /> Secured MPIN Unlock
+                      </span>
+                      <h2 className="font-heading font-extrabold text-[19px] text-foreground pt-1">
+                        Enter Your 4-Digit MPIN
                       </h2>
-                      <p className="text-[12.5px] text-muted leading-relaxed">
-                        Sign in to check your 6-stage status, upload documents, and open your Digital Scholar ID.
+                      <p className="text-xs text-muted">
+                        Unlocking <span className="font-bold text-foreground">{maskEmailHint(quickProfile?.email)}</span>
                       </p>
                     </div>
 
-                    {/* Active Post-Login Shortcut Destination Pill */}
-                    {pendingShortcut && (
-                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-200 text-[11.5px] font-bold">
-                        <span className="truncate">
-                          Opening <span className="underline">{pendingShortcut.title}</span> right after sign-in
-                        </span>
-                        <button
-                          type="button"
-                          onClick={clearPendingShortcut}
-                          aria-label="Clear destination"
-                          className="h-6 w-6 rounded-full hover:bg-blue-500/15 inline-flex items-center justify-center shrink-0 cursor-pointer"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-
                     {error && (
-                      <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold leading-snug">
+                      <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold text-center">
                         {error}
                       </div>
                     )}
 
-                    <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="login-email"
-                          className="block text-[12px] font-bold text-foreground"
-                        >
-                          Email Address
-                        </label>
-                        <div className="relative">
-                          <Mail className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            id="login-email"
-                            ref={emailInputRef}
-                            type="email"
-                            required
-                            autoComplete="email"
-                            inputMode="email"
-                            value={email}
-                            onFocus={handleInputFocus}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="student@email.com"
-                            className="w-full h-[50px] pl-10.5 pr-4 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-[14px] text-foreground placeholder:text-muted/70 transition-all focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
-                          />
-                        </div>
-                      </div>
+                    <MpinPinPad
+                      value={mpin}
+                      onChange={handleMpinDigitChange}
+                      disabled={loading}
+                    />
 
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <label
-                            htmlFor="login-password"
-                            className="text-[12px] font-bold text-foreground"
-                          >
-                            Password
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              tapHaptic();
-                              setForgotEmail(email);
-                              setForgotOpen(true);
-                            }}
-                            className="text-[12px] font-bold text-[#1D4ED8] dark:text-sky-300 hover:opacity-80 active:opacity-70 py-0.5 cursor-pointer"
-                          >
-                            Forgot password?
-                          </button>
-                        </div>
-                        <div className="relative">
-                          <Lock className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            id="login-password"
-                            type={showPass ? 'text' : 'password'}
-                            required
-                            autoComplete="current-password"
-                            value={password}
-                            onFocus={handleInputFocus}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Enter your password"
-                            className="w-full h-[50px] pl-10.5 pr-12 rounded-2xl border border-blue-200/75 dark:border-blue-400/25 bg-white/80 dark:bg-[#081327]/75 text-[14px] text-foreground placeholder:text-muted/70 transition-all focus:bg-white dark:focus:bg-[#0B1933] focus:outline-none focus:border-[#1D4ED8] focus:ring-4 focus:ring-blue-500/15"
-                          />
-                          <button
-                            type="button"
-                            aria-label={showPass ? 'Hide password' : 'Show password'}
-                            onClick={() => {
-                              tapHaptic();
-                              setShowPass((v) => !v);
-                            }}
-                            className="h-11 w-11 absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-muted hover:text-foreground rounded-xl cursor-pointer"
-                          >
-                            {showPass ? (
-                              <EyeOff className="h-4.5 w-4.5" />
-                            ) : (
-                              <Eye className="h-4.5 w-4.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      <motion.button
-                        whileTap={{ scale: 0.985 }}
-                        type="submit"
-                        disabled={loading}
-                        className="w-full h-[52px] px-5 mt-1 rounded-2xl glass-pill-blue glass-sheen text-white font-heading font-bold text-[14.5px] inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
-                      >
-                        {loading ? (
-                          <span>Verifying credentials...</span>
-                        ) : (
-                          <>
-                            <span>Sign In to Portal</span>
-                            <ArrowRight className="h-4.5 w-4.5" />
-                          </>
-                        )}
-                      </motion.button>
-                    </form>
-
-                    {/* Subtle OR Divider */}
-                    <div className="relative flex items-center py-0.5" aria-hidden="true">
-                      <div className="flex-1 h-px bg-blue-200/60 dark:bg-blue-400/20" />
-                      <span className="px-3 text-[11px] font-extrabold tracking-[0.16em] uppercase text-muted">
-                        OR
-                      </span>
-                      <div className="flex-1 h-px bg-blue-200/60 dark:bg-blue-400/20" />
-                    </div>
-
-                    {/* Quick Biometric Passkey & Scholar ID QR Login Actions */}
-                    <div className="space-y-2.5">
-                      {/* 1-Tap Native OS Passkey Sign-In (iOS Face ID / Touch ID & Android Fingerprint) */}
-                      <motion.button
-                        whileTap={{ scale: 0.985 }}
-                        type="button"
-                        disabled={passkeyLoading || loading}
-                        onClick={handlePasskeySignIn}
-                        className="w-full h-[52px] px-4 rounded-2xl bg-[#0B1C3D] hover:bg-[#102754] text-white border border-blue-400/35 shadow-[0_12px_24px_-12px_rgba(11,28,61,0.65),inset_0_1px_0_rgba(191,219,254,0.22)] glass-sheen inline-flex items-center justify-center gap-2.5 font-heading font-bold text-[14.5px] transition-all cursor-pointer disabled:opacity-65"
-                      >
-                        <span className="h-7 w-7 rounded-lg bg-[#FBBF24]/18 border border-[#FBBF24]/35 text-[#FCD34D] inline-flex items-center justify-center shrink-0">
-                          {passkeyCap?.platform === 'ios' ? (
-                            <ScanFace className="h-4 w-4" />
-                          ) : passkeyCap?.platform === 'android' ? (
-                            <Fingerprint className="h-4 w-4" />
-                          ) : (
-                            <KeyRound className="h-4 w-4" />
-                          )}
-                        </span>
-                        <span className="truncate">
-                          {passkeyLoading
-                            ? `Verifying ${passkeyCap?.shortLabel || 'Passkey'}...`
-                            : passkeyCap?.buttonLabel || 'Sign in with Passkey'}
-                        </span>
-                        <span className="ml-0.5 px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold tracking-wide text-blue-100 inline-flex items-center gap-1 shrink-0">
-                          {hasPasskeyHint ? (
-                            <>
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                              Ready
-                            </>
-                          ) : (
-                            'Passkey'
-                          )}
-                        </span>
-                      </motion.button>
-
-                      {/* Scholar ID QR Quick Login Secondary CTA */}
-                      <motion.button
-                        whileTap={{ scale: 0.985 }}
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <button
                         type="button"
                         onClick={() => {
                           tapHaptic();
-                          navigate('/qr-login');
+                          setStage('credentials');
+                          setMpin('');
+                          setError('');
                         }}
-                        className="w-full h-[46px] px-4 rounded-2xl glass-tile glass-sheen text-[#1D4ED8] dark:text-sky-200 inline-flex items-center justify-center gap-2 font-heading font-bold text-[13.5px] transition-all cursor-pointer"
+                        className="text-muted font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <QrCode className="h-4 w-4 text-[#1D4ED8] dark:text-sky-300 shrink-0" />
-                        <span>Scan Scholar ID QR</span>
-                      </motion.button>
+                        <RotateCcw className="h-3.5 w-3.5" /> Back
+                      </button>
 
-                      <p className="text-[11px] text-center text-muted leading-snug px-1">
-                        {passkeyCap?.platform === 'ios'
-                          ? 'Use Face ID / Touch ID passkey (set up once in Settings) or scan your Scholar ID QR'
-                          : passkeyCap?.platform === 'android'
-                            ? 'Use Android Fingerprint / Face passkey (set up once in Settings) or scan your Scholar ID QR'
-                            : 'Sign in with Passkey (Face ID / Fingerprint / Windows Hello) or scan your Scholar ID QR'}
-                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          tapHaptic();
+                          setStage('credentials');
+                          setUseEmailForm(true);
+                          setMpin('');
+                          setError('');
+                        }}
+                        className="text-[#1D4ED8] dark:text-sky-300 font-bold cursor-pointer"
+                      >
+                        Use Password &amp; OTP
+                      </button>
                     </div>
                   </motion.div>
                 )}

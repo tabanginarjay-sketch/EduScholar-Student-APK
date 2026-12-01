@@ -36,9 +36,17 @@ import {
   revokeTrustedDevice,
   getMyPasskeys,
   revokeMyPasskey,
+  setupMpin,
+  disableMpin,
   type TrustedDeviceRecord,
   type PasskeyRecord,
 } from '../api/endpoints';
+import {
+  getQuickProfile,
+  saveQuickProfile,
+  clearMpinPairing,
+} from '../utils/quickUnlock';
+import { MpinPinPad } from '../components/QuickUnlockSplitCard';
 import {
   checkBiometricCapability,
   enrollCurrentDeviceForQrLogin,
@@ -76,6 +84,17 @@ export const SettingsScreen: React.FC = () => {
   const [passkeys, setPasskeys] = useState<PasskeyRecord[]>([]);
   const [enrollingPasskey, setEnrollingPasskey] = useState(false);
   const [revokingPasskeyId, setRevokingPasskeyId] = useState<number | null>(null);
+
+  // 4-Digit Quick Unlock MPIN state
+  const [mpinEnabled, setMpinEnabled] = useState<boolean>(
+    () => Boolean(user?.mpinEnabled || getQuickProfile()?.mpinEnabled)
+  );
+  const [mpinSheetOpen, setMpinSheetOpen] = useState(false);
+  const [mpinStep, setMpinStep] = useState<'enter' | 'confirm'>('enter');
+  const [firstMpin, setFirstMpin] = useState('');
+  const [confirmMpin, setConfirmMpin] = useState('');
+  const [savingMpin, setSavingMpin] = useState(false);
+  const [mpinError, setMpinError] = useState('');
 
   // Scholar ID QR & Biometric trusted device state
   const currentDeviceId = getOrCreateDeviceId();
@@ -145,6 +164,73 @@ export const SettingsScreen: React.FC = () => {
       toast.error(toFriendlyErrorMessage(err, 'Could not remove passkey right now.'));
     } finally {
       setRevokingPasskeyId(null);
+    }
+  };
+
+  const openMpinSetup = () => {
+    tapHaptic();
+    setMpinStep('enter');
+    setFirstMpin('');
+    setConfirmMpin('');
+    setMpinError('');
+    setMpinSheetOpen(true);
+  };
+
+  const handleFirstMpinInput = (val: string) => {
+    setFirstMpin(val);
+    setMpinError('');
+    if (val.length === 4) {
+      setTimeout(() => setMpinStep('confirm'), 140);
+    }
+  };
+
+  const handleConfirmMpinInput = async (val: string) => {
+    setConfirmMpin(val);
+    setMpinError('');
+    if (val.length === 4) {
+      if (val !== firstMpin) {
+        setMpinError('MPINs do not match. Please enter again.');
+        setConfirmMpin('');
+        return;
+      }
+      setSavingMpin(true);
+      try {
+        const res = await setupMpin(val);
+        if (user) {
+          saveQuickProfile(user, {
+            deviceToken: res.data.deviceToken,
+            mpinEnabled: true,
+          });
+        }
+        setMpinEnabled(true);
+        hapticSuccess();
+        toast.success('4-digit MPIN Quick Unlock activated for this device!');
+        setMpinSheetOpen(false);
+      } catch (err: any) {
+        setMpinError(
+          toFriendlyErrorMessage(err, 'Choose a stronger 4-digit MPIN (avoid 1234 or repeating digits).')
+        );
+        setMpinStep('enter');
+        setFirstMpin('');
+        setConfirmMpin('');
+      } finally {
+        setSavingMpin(false);
+      }
+    }
+  };
+
+  const handleRemoveMpin = async () => {
+    tapHaptic();
+    setSavingMpin(true);
+    try {
+      await disableMpin();
+      clearMpinPairing();
+      setMpinEnabled(false);
+      toast.success('Quick Unlock MPIN removed from this device.');
+    } catch (err: any) {
+      toast.error(toFriendlyErrorMessage(err, 'Could not remove MPIN right now.'));
+    } finally {
+      setSavingMpin(false);
     }
   };
 
@@ -246,6 +332,58 @@ export const SettingsScreen: React.FC = () => {
       />
 
       <div className="px-4 py-4 space-y-4">
+        {/* 4-Digit Quick Unlock MPIN Card */}
+        <MobileCard className="p-4 space-y-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-blue-500/12 border border-blue-500/25 text-[#1D4ED8] dark:text-sky-300 flex items-center justify-center shrink-0">
+                <KeyRound className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading font-extrabold text-sm text-foreground">
+                  Quick Unlock 4-Digit MPIN
+                </h2>
+                <p className="text-[11px] text-muted leading-snug">
+                  Unlock EduScholar instantly with a 4-digit PIN — no email OTP needed every visit
+                </p>
+              </div>
+            </div>
+            {mpinEnabled ? (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-extrabold text-[10.5px] shrink-0">
+                Active
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10.5px] shrink-0">
+                Not Set
+              </span>
+            )}
+          </div>
+
+          <p className="text-[11px] text-muted leading-relaxed">
+            Paired strictly to this device with server-side bcrypt verification and auto-lock after 5 wrong attempts.
+          </p>
+
+          {mpinEnabled ? (
+            <div className="grid grid-cols-2 gap-2">
+              <MobileButton variant="outline" size="sm" onClick={openMpinSetup}>
+                Change MPIN
+              </MobileButton>
+              <MobileButton
+                variant="danger"
+                size="sm"
+                loading={savingMpin}
+                onClick={() => void handleRemoveMpin()}
+              >
+                Remove MPIN
+              </MobileButton>
+            </div>
+          ) : (
+            <MobileButton variant="primary" size="md" className="w-full" onClick={openMpinSetup}>
+              <KeyRound className="h-4 w-4" /> Set Up 4-Digit MPIN
+            </MobileButton>
+          )}
+        </MobileCard>
+
         {/* 1-Tap Biometric Passkey Sign-In (Android Fingerprint / Face Unlock & iOS Face ID / Touch ID) */}
         <MobileCard className="p-4 space-y-3.5">
           <div className="flex items-start justify-between gap-2">
@@ -694,7 +832,11 @@ export const SettingsScreen: React.FC = () => {
         open={confirmLogout}
         onClose={() => setConfirmLogout(false)}
         title="Sign out of EduScholar?"
-        subtitle="You will need your email, password, and OTP verification code to sign back in."
+        subtitle={
+          mpinEnabled || passkeys.length > 0
+            ? 'Your device quick unlock stays ready — next time, unlock in 1 tap with Biometrics or your 4-digit MPIN.'
+            : 'You can sign back in with your email, password, and OTP verification code.'
+        }
       >
         <div className="grid grid-cols-2 gap-2.5">
           <MobileButton variant="outline" onClick={() => setConfirmLogout(false)}>
@@ -703,6 +845,46 @@ export const SettingsScreen: React.FC = () => {
           <MobileButton variant="danger" onClick={handleSignOut}>
             Sign Out
           </MobileButton>
+        </div>
+      </BottomSheet>
+
+      {/* 4-Digit MPIN Setup Bottom Sheet */}
+      <BottomSheet
+        open={mpinSheetOpen}
+        onClose={() => setMpinSheetOpen(false)}
+        title={mpinStep === 'enter' ? 'Set Your 4-Digit MPIN' : 'Confirm Your 4-Digit MPIN'}
+        subtitle={
+          mpinStep === 'enter'
+            ? 'Choose a memorable 4-digit code (avoid 1234 or repeating digits)'
+            : 'Re-enter your 4-digit MPIN to pair this device'
+        }
+      >
+        <div className="space-y-4 pb-2">
+          {mpinError && (
+            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold text-center">
+              {mpinError}
+            </div>
+          )}
+
+          <MpinPinPad
+            value={mpinStep === 'enter' ? firstMpin : confirmMpin}
+            onChange={mpinStep === 'enter' ? handleFirstMpinInput : handleConfirmMpinInput}
+            disabled={savingMpin}
+          />
+
+          {mpinStep === 'confirm' && (
+            <button
+              type="button"
+              onClick={() => {
+                setMpinStep('enter');
+                setFirstMpin('');
+                setConfirmMpin('');
+              }}
+              className="w-full text-center text-xs font-bold text-[#1D4ED8] dark:text-sky-300 cursor-pointer"
+            >
+              Start over
+            </button>
+          )}
         </div>
       </BottomSheet>
     </div>

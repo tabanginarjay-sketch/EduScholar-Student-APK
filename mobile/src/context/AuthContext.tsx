@@ -11,7 +11,9 @@ import {
   registerStudent,
   updateStudentProfile,
   updateLegacyPassword as apiUpdateLegacyPassword,
+  loginWithMpin as apiLoginWithMpin,
 } from '../api/endpoints';
+import { saveQuickProfile, clearMpinPairing, clearQuickProfile } from '../utils/quickUnlock';
 import type { StudentUser } from '../types';
 
 const USER_KEY = 'eduscholar_mobile_user';
@@ -34,10 +36,12 @@ interface AuthContextValue {
   resendCode: (email: string) => Promise<boolean>;
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; message?: string }>;
   upgradeLegacyPassword: (email: string, currentPassword: string, newPassword: string) => Promise<boolean>;
+  unlockWithMpin: (email: string, mpin: string, deviceToken: string) => Promise<boolean>;
   completeSession: (nextToken: string, nextUser: StudentUser) => void;
   refreshUser: () => Promise<void>;
   saveProfile: (payload: Partial<StudentUser>) => Promise<boolean>;
   logout: () => void;
+  forgetDeviceProfile: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -72,6 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(TOKEN_KEY, nextToken);
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     localStorage.setItem('eduscholar_mobile_onboarded', '1');
+    saveQuickProfile(nextUser);
     setToken(nextToken);
     setUser(nextUser);
   }, []);
@@ -84,6 +89,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
     setUser(null);
   }, []);
+
+  const forgetDeviceProfile = useCallback(() => {
+    clearQuickProfile();
+    logout();
+  }, [logout]);
 
   const refreshUser = useCallback(async () => {
     if (!localStorage.getItem(TOKEN_KEY)) {
@@ -99,6 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setUser(res.data.user);
         localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
+        saveQuickProfile(res.data.user);
       }
     } catch (err: any) {
       if (err?.response?.status === 401) {
@@ -189,6 +200,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return false;
   };
 
+  const unlockWithMpin = async (email: string, mpin: string, deviceToken: string): Promise<boolean> => {
+    try {
+      const res = await apiLoginWithMpin({
+        email: email.trim(),
+        mpin: mpin.trim(),
+        deviceToken: deviceToken.trim(),
+      });
+      if (res.data?.token && res.data?.user) {
+        persistSession(res.data.token, res.data.user);
+        hapticSuccess();
+        toast.success(`Welcome back, ${res.data.user.name}!`);
+        return true;
+      }
+      return false;
+    } catch (err: any) {
+      if (err?.response?.data?.requiresReEnroll) {
+        clearMpinPairing();
+      }
+      throw err;
+    }
+  };
+
   const saveProfile = async (payload: Partial<StudentUser>): Promise<boolean> => {
     try {
       const res = await updateStudentProfile(payload);
@@ -227,10 +260,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         resendCode,
         register,
         upgradeLegacyPassword,
+        unlockWithMpin,
         completeSession: persistSession,
         refreshUser,
         saveProfile,
         logout,
+        forgetDeviceProfile,
       }}
     >
       {children}

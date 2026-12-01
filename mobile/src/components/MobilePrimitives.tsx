@@ -314,6 +314,9 @@ export const BottomSheet: React.FC<{
     {open && (
       <motion.div
         data-bottom-sheet-open="true"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

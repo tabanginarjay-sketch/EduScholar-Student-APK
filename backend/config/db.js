@@ -267,6 +267,12 @@ async function ensureTablesForPool(targetPool, label) {
         ALTER TABLE user_otps ADD CONSTRAINT user_otps_otp_purpose_check CHECK (otp_purpose IN ('login', 'register', 'verify_email', 'reset_password'));
         ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_data TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS district VARCHAR(100);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_hash VARCHAR(255);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_enabled BOOLEAN DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_device_token_hash VARCHAR(255);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_failed_attempts INTEGER DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_locked_until TIMESTAMPTZ;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS mpin_updated_at TIMESTAMPTZ;
         ALTER TABLE applications ADD COLUMN IF NOT EXISTS district VARCHAR(100);
         ALTER TABLE applications ADD COLUMN IF NOT EXISTS barangay VARCHAR(100);
         ALTER TABLE applications ADD COLUMN IF NOT EXISTS address TEXT;
