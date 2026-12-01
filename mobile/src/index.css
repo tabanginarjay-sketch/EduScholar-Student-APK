@@ -311,7 +311,11 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-ambient-glow,
   .govserve-wave-track,
-  .govserve-wave-track-slow {
+  .govserve-wave-track-slow,
+  .program-ken-burns,
+  .program-light-sweep,
+  .program-orbit-spin,
+  .program-orbit-spin-rev {
     animation: none !important;
   }
   .hero-ambient-glow {
@@ -321,7 +325,11 @@
 
 :root[data-motion="reduced"] .hero-ambient-glow,
 :root[data-motion="reduced"] .govserve-wave-track,
-:root[data-motion="reduced"] .govserve-wave-track-slow {
+:root[data-motion="reduced"] .govserve-wave-track-slow,
+:root[data-motion="reduced"] .program-ken-burns,
+:root[data-motion="reduced"] .program-light-sweep,
+:root[data-motion="reduced"] .program-orbit-spin,
+:root[data-motion="reduced"] .program-orbit-spin-rev {
   animation: none !important;
 }
 
@@ -344,6 +352,62 @@
   width: 200%;
   will-change: transform;
   animation: govserveWaveFlow 19s linear infinite reverse;
+}
+
+@keyframes programKenBurns {
+  0%, 100% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.11) translate3d(-1.8%, -1.5%, 0);
+  }
+}
+
+@keyframes programLightSweep {
+  0% {
+    transform: translate3d(-40%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  55% {
+    transform: translate3d(320%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(320%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes programOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.program-ken-burns {
+  will-change: transform;
+  animation: programKenBurns 12s ease-in-out infinite;
+}
+
+.program-light-sweep {
+  will-change: transform, opacity;
+  animation: programLightSweep 6.5s ease-in-out infinite;
+}
+
+.program-orbit-spin {
+  will-change: transform;
+  animation: programOrbitSpin 12s linear infinite;
+}
+
+.program-orbit-spin-rev {
+  will-change: transform;
+  animation: programOrbitSpin 9s linear infinite reverse;
 }
 
 /* Premium Card Elevation & Tactile Hover/Press Feedback */

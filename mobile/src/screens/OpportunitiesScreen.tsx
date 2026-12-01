@@ -52,6 +52,7 @@ import {
   StaggerItem,
   SPRING_SNAPPY,
 } from '../components/MotionPrimitives';
+import { ProgramMotionBanner } from '../components/ProgramMotionBanner';
 
 type Segment = 'scholarships' | 'opportunities' | 'bursaries' | 'workstudy';
 
@@ -384,18 +385,16 @@ export const OpportunitiesScreen: React.FC = () => {
                         onClick={() => setSelectedProgram(prog)}
                         className="overflow-hidden"
                       >
-                        {/* Crisp Editorial Photo Header */}
-                        <div className="relative h-32 w-full overflow-hidden">
-                          <img
-                            src={banner}
-                            alt={prog.title}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#09162F]/85 via-[#09162F]/20 to-transparent" />
-
-                          <div className="absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2">
-                            {match.matched ? (
+                        {/* Animated Description-Driven Program Visual */}
+                        <ProgramMotionBanner
+                          title={prog.title}
+                          description={`${prog.summary || ''} ${prog.eligibility || ''} ${(prog.qualifications || []).join(' ')}`}
+                          category={prog.category_title || prog.category}
+                          level={prog.level}
+                          fallbackBanner={banner}
+                          heightClass="h-36"
+                          topLeftSlot={
+                            match.matched ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/95 text-white text-[10px] font-extrabold shadow-xs backdrop-blur-sm">
                                 <Sparkles className="h-2.5 w-2.5" /> Best Match
                               </span>
@@ -403,8 +402,10 @@ export const OpportunitiesScreen: React.FC = () => {
                               <span className="px-2.5 py-1 rounded-full bg-[#09162F]/75 backdrop-blur-md text-blue-100 text-[10px] font-bold">
                                 {prog.category_title || prog.category || 'QCYDO Track'}
                               </span>
-                            )}
-                            {deadline && (
+                            )
+                          }
+                          topRightSlot={
+                            deadline ? (
                               <span
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold backdrop-blur-md ${
                                   deadline.urgent
@@ -414,18 +415,19 @@ export const OpportunitiesScreen: React.FC = () => {
                               >
                                 {deadline.label}
                               </span>
-                            )}
-                          </div>
-
-                          <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2 text-white">
-                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 truncate">
+                            ) : null
+                          }
+                          bottomLeftSlot={
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 truncate block">
                               {prog.level || prog.category_title || 'Quezon City Scholarship'}
                             </span>
+                          }
+                          bottomRightSlot={
                             <span className="font-heading font-extrabold text-sm text-emerald-300 tabular-nums shrink-0">
                               {prog.amount ? formatCurrency(prog.amount) : prog.tuition_grant || 'Full Grant'}
                             </span>
-                          </div>
-                        </div>
+                          }
+                        />
 
                         <div className="p-4 space-y-2.5">
                           <h3 className="font-heading font-extrabold text-[15px] text-foreground leading-snug">
@@ -466,18 +468,18 @@ export const OpportunitiesScreen: React.FC = () => {
                       onClick={() => setSelectedOpp(opp)}
                       className="overflow-hidden"
                     >
-                      <div className="relative h-28">
-                        <img
-                          src="/media/hero-campus.jpg"
-                          alt={opp.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#09162F]/85 via-transparent to-transparent" />
-                        <span className="absolute bottom-2.5 left-3 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                          {opp.provider_name}
-                        </span>
-                      </div>
+                      <ProgramMotionBanner
+                        title={opp.title}
+                        description={opp.description}
+                        category={opp.category}
+                        provider={opp.provider_name}
+                        heightClass="h-30"
+                        bottomLeftSlot={
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 truncate block">
+                            {opp.provider_name}
+                          </span>
+                        }
+                      />
                       <div className="p-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="font-heading font-extrabold text-[15px] text-foreground leading-snug">
@@ -486,7 +488,7 @@ export const OpportunitiesScreen: React.FC = () => {
                           <StatusPill label={opp.category || 'Grant'} tone="info" />
                         </div>
                         <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                          <span className="font-extrabold text-[#1D4ED8] dark:text-sky-300 tabular-nums">
                             {opp.amount ? formatCurrency(opp.amount) : opp.funding_type || 'Scholarship'}
                           </span>
                           <span className="text-muted inline-flex items-center gap-1">
@@ -514,18 +516,17 @@ export const OpportunitiesScreen: React.FC = () => {
                       onClick={() => setSelectedBursary(b)}
                       className="overflow-hidden"
                     >
-                      <div className="relative h-28">
-                        <img
-                          src="/media/program-aid.jpg"
-                          alt={b.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#09162F]/85 via-transparent to-transparent" />
-                        <span className="absolute bottom-2.5 left-3 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                          {b.type || 'Emergency Aid'}
-                        </span>
-                      </div>
+                      <ProgramMotionBanner
+                        title={b.title}
+                        description={`${b.description || ''} ${b.eligibility || ''}`}
+                        category={b.type}
+                        heightClass="h-30"
+                        bottomLeftSlot={
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 truncate block">
+                            {b.type || 'Emergency Aid'}
+                          </span>
+                        }
+                      />
                       <div className="p-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="font-heading font-extrabold text-[15px] text-foreground leading-snug">
@@ -534,7 +535,7 @@ export const OpportunitiesScreen: React.FC = () => {
                           <StatusPill label={b.status || 'Open'} tone="success" />
                         </div>
                         <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                          <span className="font-extrabold text-[#1D4ED8] dark:text-sky-300 tabular-nums">
                             {formatCurrency(b.amount)}
                           </span>
                           <span className="text-muted">Due {formatShortDate(b.deadline)}</span>
@@ -557,18 +558,17 @@ export const OpportunitiesScreen: React.FC = () => {
                 filteredJobs.map((job) => (
                   <StaggerItem key={job.id}>
                     <MobileCard className="overflow-hidden">
-                      <div className="relative h-26">
-                        <img
-                          src="/media/program-aid.jpg"
-                          alt={job.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#09162F]/85 via-transparent to-transparent" />
-                        <span className="absolute bottom-2.5 left-3 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                          {job.department}
-                        </span>
-                      </div>
+                      <ProgramMotionBanner
+                        title={job.title}
+                        description={`${job.description || ''} ${job.department || ''} work-study`}
+                        category="work-study"
+                        heightClass="h-28"
+                        bottomLeftSlot={
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 truncate block">
+                            {job.department}
+                          </span>
+                        }
+                      />
                       <div className="p-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="font-heading font-extrabold text-[15px] text-foreground">
@@ -597,13 +597,15 @@ export const OpportunitiesScreen: React.FC = () => {
         >
           {selectedProgram && (
             <div className="space-y-4">
-              <div className="h-32 rounded-2xl overflow-hidden relative">
-                <img
-                  src={getProgramBanner(selectedProgram)}
-                  alt={selectedProgram.title}
-                  className="w-full h-full object-cover"
+              <div className="rounded-2xl overflow-hidden">
+                <ProgramMotionBanner
+                  title={selectedProgram.title}
+                  description={`${selectedProgram.summary || ''} ${selectedProgram.eligibility || ''}`}
+                  category={selectedProgram.category_title || selectedProgram.category}
+                  level={selectedProgram.level}
+                  fallbackBanner={getProgramBanner(selectedProgram)}
+                  heightClass="h-36"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#09162F]/75 to-transparent" />
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">

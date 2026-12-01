@@ -356,8 +356,18 @@ async function run() {
 
     // Assert unauthenticated redirect on /home
     await cdp.send('Page.navigate', { url: `${origin}/home` });
-    await new Promise((r) => setTimeout(r, 900));
-    const redirectedPath = await cdp.evalExpr(`window.location.pathname`);
+    const redirectedPath = await cdp.evalExpr(`
+      new Promise((resolve) => {
+        const t0 = Date.now();
+        const check = () => {
+          const p = window.location.pathname;
+          if (p === '/login' || p === '/welcome') return resolve(p);
+          if (Date.now() - t0 > 8000) return resolve(p);
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
     if (redirectedPath !== '/login' && redirectedPath !== '/welcome') {
       throw new Error(`Expected unauthenticated /home redirect, got ${redirectedPath}`);
     }
@@ -609,6 +619,18 @@ async function run() {
       if (screenshotDir) {
         const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
+
+        if (item.route === '/opportunities') {
+          const motionBanners = await cdp.evalExpr(`document.querySelectorAll('.program-ken-burns').length`);
+          if (motionBanners < 1) throw new Error(`Expected animated .program-ken-burns banners on /opportunities, found ${motionBanners}`);
+          // Scroll to capture Specialized & Athletic/Arts banners cleanly
+          await cdp.evalExpr(`window.scrollTo({ top: 380, behavior: 'instant' })`);
+          await new Promise((r) => setTimeout(r, 350));
+          const sOppMid = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'opportunities_scrolled.png'), Buffer.from(sOppMid.data, 'base64'));
+          await cdp.evalExpr(`window.scrollTo({ top: 0, behavior: 'instant' })`);
+          await new Promise((r) => setTimeout(r, 200));
+        }
 
         if (item.route === '/applications') {
           // Verify animated wave tracks exist and capture Dark Mode + 360px views
