@@ -23,6 +23,10 @@ import {
   IdCard,
   MessageSquare,
   Clock,
+  HandCoins,
+  Briefcase,
+  HeartHandshake,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
@@ -32,17 +36,22 @@ import {
   getMyDocuments,
   getCalendarEvents,
   getMyScholarRecord,
+  getBursaries,
+  getWorkStudyJobs,
 } from '../api/endpoints';
 import type {
   StudentApplication,
   AnnouncementItem,
   CalendarEventItem,
   ScholarRegistryRecord,
+  BursaryItem,
+  WorkStudyJob,
 } from '../types';
 import {
   OFFICIAL_SIX_STAGES,
   resolveSixStageStatus,
   formatShortDate,
+  formatCurrency,
   getInitials,
   daysUntil,
 } from '../utils/sixStage';
@@ -65,7 +74,6 @@ import {
 } from '../components/MotionPrimitives';
 import {
   LiquidGlassCard,
-  LiquidGlassPill,
   LiquidServiceTile,
 } from '../components/LiquidGlassPrimitives';
 
@@ -123,6 +131,9 @@ export const HomeScreen: React.FC = () => {
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [rawDocs, setRawDocs] = useState<any[]>([]);
   const [deadlines, setDeadlines] = useState<CalendarEventItem[]>([]);
+  const [bursaries, setBursaries] = useState<BursaryItem[]>([]);
+  const [workStudyJobs, setWorkStudyJobs] = useState<WorkStudyJob[]>([]);
+  const [fundingTab, setFundingTab] = useState<'bursaries' | 'workstudy'>('bursaries');
   const [openAnnouncement, setOpenAnnouncement] = useState<AnnouncementItem | null>(null);
 
   // Smooth expandable disclosures keeping Home compact and context-focused
@@ -132,12 +143,14 @@ export const HomeScreen: React.FC = () => {
   const loadData = useCallback(async (isRefresh = false): Promise<boolean> => {
     if (!isRefresh) setLoading(true);
     try {
-      const [appsRes, annRes, docsRes, calRes, regRes] = await Promise.allSettled([
+      const [appsRes, annRes, docsRes, calRes, regRes, burRes, wsRes] = await Promise.allSettled([
         getMyApplications(),
         getAnnouncements(),
         getMyDocuments(),
         getCalendarEvents(),
         getMyScholarRecord(),
+        getBursaries(),
+        getWorkStudyJobs(),
       ]);
 
       if (appsRes.status === 'fulfilled' && Array.isArray(appsRes.value.data)) {
@@ -161,6 +174,14 @@ export const HomeScreen: React.FC = () => {
       }
       if (regRes.status === 'fulfilled' && regRes.value.data) {
         setScholarRecord(regRes.value.data);
+      }
+      if (burRes.status === 'fulfilled' && Array.isArray(burRes.value.data)) {
+        setBursaries(burRes.value.data);
+      }
+      if (wsRes.status === 'fulfilled') {
+        const raw = wsRes.value.data as any;
+        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+        setWorkStudyJobs(list);
       }
       return appsRes.status === 'fulfilled' || docsRes.status === 'fulfilled';
     } catch {
@@ -387,17 +408,30 @@ export const HomeScreen: React.FC = () => {
 
   const primaryAction = actionItems[0] || null;
   const secondaryActions = actionItems.slice(1);
+  const ringRadius = 27;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference - (progressPercent / 100) * ringCircumference;
 
   return (
     <PullToRefresh onRefresh={() => loadData(true)}>
       <div className="flex flex-col flex-1 relative">
-        {/* Compact Frosted GovServe Header (Atmospheric Blue Liquid Glass — clean & uncluttered) */}
-        <header className="sticky top-0 z-30 safe-pt-2.5 px-3 pb-1.5 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
-          <div className="glass-surface rounded-[24px] px-3.5 py-2.5 space-y-2">
-            {/* Top Brand + Glass Utility Pills */}
+        {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY HEADER (GCash × Apple Wallet Aesthetic) */}
+        <header className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-12 rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/20">
+          {/* Atmospheric Sapphire & Gold Ambient Canopy Glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.28)_0%,rgba(37,99,235,0.08)_55%,transparent_75%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-10 -left-10 h-36 w-36 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.18)_0%,transparent_72%)]"
+          />
+
+          <div className="relative z-10 space-y-3">
+            {/* Row 1: Official Crest + Brand + Utility Bell & Avatar (No refresh/theme toggles) */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
-                <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-[0_6px_14px_-4px_rgba(29,78,216,0.38)] ring-2 ring-[#1D4ED8]/20 dark:ring-sky-400/30">
+                <div className="h-8.5 w-8.5 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.45)] ring-2 ring-amber-300/55">
                   <img
                     src="/logo-system.webp"
                     alt="GovServe"
@@ -405,10 +439,10 @@ export const HomeScreen: React.FC = () => {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="block font-heading font-extrabold text-[14.5px] leading-none tracking-tight text-foreground truncate">
+                  <span className="block font-heading font-extrabold text-[14.5px] leading-none tracking-tight text-white truncate">
                     EduScholar
                   </span>
-                  <p className="text-[10px] text-[#1D4ED8] dark:text-sky-300 font-bold mt-1 truncate">
+                  <p className="text-[10px] text-sky-200/90 font-bold mt-0.5 truncate">
                     GovServe • Quezon City QCYDO
                   </p>
                 </div>
@@ -416,10 +450,10 @@ export const HomeScreen: React.FC = () => {
 
               <div className="flex items-center gap-2 shrink-0">
                 <NotificationBellButton
-                  variant="adaptive"
+                  variant="hero"
                   unreadCount={unreadCount}
                   onClick={() => navigate('/notifications')}
-                  className="h-9 w-9"
+                  className="h-8.5 w-8.5"
                 />
 
                 <motion.button
@@ -431,7 +465,7 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     navigate('/profile');
                   }}
-                  className="h-9 w-9 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] ring-2 ring-white dark:ring-sky-300/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
+                  className="h-8.5 w-8.5 rounded-full bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] ring-2 ring-amber-300/70 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-sm"
                 >
                   {user?.avatar ? (
                     <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
@@ -442,46 +476,44 @@ export const HomeScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Compact Personalized Identity Bar */}
-            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-blue-200/45 dark:border-blue-400/15">
+            {/* Row 2: Borderless Personalized Greeting & Metallic Verified Scholar Badge */}
+            <div className="flex items-end justify-between gap-2 pt-0.5">
               <div className="min-w-0">
-                <h1 className="font-heading font-extrabold text-[17px] leading-tight tracking-tight text-foreground truncate">
-                  {greeting}, <span className="text-[#1D4ED8] dark:text-sky-300">{firstName}</span>
+                <h1 className="font-heading font-extrabold text-[19px] leading-tight tracking-tight text-white truncate">
+                  {greeting}, <span className="text-amber-300">{firstName}</span>
                 </h1>
-                <p className="text-[10.5px] text-muted font-medium truncate">
+                <p className="text-[11px] text-blue-100/80 font-medium truncate mt-0.5">
                   {studentIdNumber ? `ID ${studentIdNumber}` : verifiedSchool}
                   {user?.barangay ? ` • Brgy. ${user.barangay}` : ''}
                 </p>
               </div>
 
-              <LiquidGlassPill tone={scholarRecord?.is_verified_scholar ? 'gold' : 'blue'}>
-                {scholarRecord?.is_verified_scholar ? (
-                  <>
-                    <ShieldCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    <span>Verified Scholar</span>
-                  </>
-                ) : (
-                  <>
-                    <span
-                      className={`h-2 w-2 rounded-full shrink-0 ${
-                        isConnected ? 'bg-emerald-500' : 'bg-blue-500'
-                      }`}
-                    />
-                    <span>{isConnected ? 'Live Sync' : 'Synced'}</span>
-                  </>
-                )}
-              </LiquidGlassPill>
+              {scholarRecord?.is_verified_scholar ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                  <span>Verified Scholar</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 border border-white/20 text-[10.5px] font-bold text-blue-100 backdrop-blur-md shrink-0">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                      isConnected ? 'bg-emerald-400' : 'bg-sky-300'
+                    }`}
+                  />
+                  <span>{isConnected ? 'Live Sync' : 'Synced'}</span>
+                </span>
+              )}
             </div>
           </div>
         </header>
 
-        {/* Main Scrollable Dashboard Content */}
-        <div className="relative z-10 px-3.5 pt-2.5 space-y-4 pb-2">
+        {/* Main Scrollable Dashboard Content (Prestige Grant Pass overlaps the Navy Canopy!) */}
+        <div className="relative z-10 px-3.5 -mt-8 space-y-4 pb-2">
           {loading ? (
             <MobileLoading label="Loading your scholar dashboard..." cards={3} />
           ) : (
             <>
-              {/* 1. ACTIVE SCHOLARSHIP SUMMARY (Apple Liquid Glass × Premium Banking Card) */}
+              {/* 1. PRESTIGE SCHOLARSHIP GRANT PASS CARD (High-Contrast Pearl/Obsidian + Gold Trim + Circular Ring) */}
               <motion.section
                 aria-label="Scholarship Summary"
                 initial={prefersReduced ? false : { opacity: 0, y: 12 }}
@@ -489,29 +521,35 @@ export const HomeScreen: React.FC = () => {
                 transition={{ duration: 0.32, ease: EASE_SMOOTH }}
               >
                 {activeApp && resolved ? (
-                  <LiquidGlassCard variant="hero" className="rounded-[28px] overflow-hidden relative">
-                    {/* Soft Blue Ambient Luminance & Specular Top Rim */}
-                    <div
+                  <div className="rounded-[26px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_22px_46px_-14px_rgba(9,24,62,0.34),0_2px_10px_rgba(9,24,62,0.08)] dark:shadow-[0_24px_50px_-14px_rgba(0,0,0,0.78)]">
+                    {/* Signature Royal-Blue to QC-Gold Top Specular Hairline */}
+                    <div className="h-[3.5px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#38BDF8] to-[#F59E0B]" />
+
+                    {/* Faint Embossed Official Seal Watermark */}
+                    <img
+                      src="/logo-system.webp"
+                      alt=""
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.22)_0%,rgba(29,78,216,0.06)_55%,transparent_75%)] dark:bg-[radial-gradient(circle,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.1)_55%,transparent_75%)]"
+                      className="pointer-events-none select-none absolute -right-5 -top-4 h-32 w-32 opacity-[0.055] dark:opacity-[0.09] grayscale"
                     />
 
                     {/* Subtle Flowing GovServe Wavy Ribbon along Bottom Edge */}
-                    <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-14 opacity-75 dark:opacity-85" />
+                    <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-11 opacity-60 dark:opacity-75" />
 
-                    <div className="relative z-10 p-5 space-y-5">
-                      {/* Header: Refined Label + Compact Status Indicator */}
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300">
-                          Active Scholarship
+                    <div className="relative z-10 p-4 space-y-3.5">
+                      {/* Header: Refined Eyebrow + Status Pill */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#1D4ED8] dark:text-sky-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                          <span>Active Scholarship</span>
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold tracking-tight border ${
                             resolved.isRejected
-                              ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                              ? 'bg-rose-500/12 border-rose-300/60 text-rose-700 dark:text-rose-300 dark:border-rose-500/35'
                               : resolved.needsAction
-                              ? 'bg-amber-500/14 text-amber-800 dark:text-amber-300'
-                              : 'bg-blue-500/10 text-[#1D4ED8] dark:bg-sky-400/16 dark:text-sky-200'
+                              ? 'bg-amber-500/14 border-amber-300/60 text-amber-800 dark:text-amber-300 dark:border-amber-500/35'
+                              : 'bg-emerald-500/12 border-emerald-300/70 text-emerald-700 dark:bg-emerald-500/16 dark:text-emerald-300 dark:border-emerald-400/35'
                           }`}
                         >
                           <span
@@ -520,65 +558,105 @@ export const HomeScreen: React.FC = () => {
                                 ? 'bg-rose-500'
                                 : resolved.needsAction
                                 ? 'bg-amber-500'
-                                : 'bg-[#2563EB] dark:bg-sky-400'
+                                : 'bg-emerald-500'
                             }`}
                           />
                           <span>{resolved.label}</span>
                         </span>
                       </div>
 
-                      {/* Scholarship Title & Application Reference (Primary Focus) */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          tapHaptic();
-                          navigate('/tracker');
-                        }}
-                        className="w-full text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-xl"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <h2 className="font-heading font-extrabold text-[19px] min-[380px]:text-[20px] text-foreground leading-[1.22] tracking-tight">
-                            {activeApp.program_name ||
-                              activeApp.scholarshipTitle ||
-                              activeApp.title ||
-                              scholarRecord?.program_name ||
-                              'Quezon City Scholarship'}
-                          </h2>
-                          <ChevronRight className="h-4.5 w-4.5 text-muted group-hover:text-[#1D4ED8] dark:group-hover:text-sky-300 transition-colors shrink-0 mt-1" />
-                        </div>
-                        {activeApp.application_code && (
-                          <p className="text-[11.5px] font-mono font-medium text-muted tracking-wide mt-1">
-                            {activeApp.application_code}
-                          </p>
-                        )}
-                      </button>
+                      {/* Title + Grant Award + Animated Circular Progress Ring */}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              tapHaptic();
+                              navigate('/tracker');
+                            }}
+                            className="w-full text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-lg"
+                          >
+                            <h2 className="font-heading font-extrabold text-[17.5px] min-[380px]:text-[18.5px] text-[#0A162E] dark:text-white leading-[1.2] tracking-tight line-clamp-2 group-hover:text-[#1D4ED8] dark:group-hover:text-sky-300 transition-colors">
+                              {activeApp.program_name ||
+                                activeApp.scholarshipTitle ||
+                                activeApp.title ||
+                                scholarRecord?.program_name ||
+                                'Quezon City Scholarship'}
+                            </h2>
+                            {activeApp.application_code && (
+                              <p className="text-[10.5px] font-mono font-semibold text-muted tracking-wide mt-0.5">
+                                {activeApp.application_code}
+                              </p>
+                            )}
+                          </button>
 
-                      {/* Grant Award + Prominent Progress Percentage (Borderless Editorial Split) */}
-                      <div className="flex items-end justify-between gap-4 pt-0.5">
-                        <div className="min-w-0 relative">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
-                            Grant Award
-                          </p>
-                          {grantAmount ? (
-                            <AnimatedCurrency
-                              amount={grantAmount}
-                              className="font-heading font-extrabold text-[27px] min-[380px]:text-[30px] leading-none tracking-tight text-foreground dark:text-white mt-1.5 block drop-shadow-[0_4px_14px_rgba(37,99,235,0.2)]"
+                          <div>
+                            <p className="text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-muted">
+                              Grant Award
+                            </p>
+                            {grantAmount ? (
+                              <AnimatedCurrency
+                                amount={grantAmount}
+                                className="font-heading font-extrabold text-[26px] min-[380px]:text-[28px] leading-none tracking-tight text-[#0A162E] dark:text-white mt-1 block"
+                              />
+                            ) : (
+                              <span className="font-heading font-extrabold text-[24px] leading-none text-muted mt-1 block">
+                                —
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Sculpted Circular SVG Progress Ring */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            tapHaptic();
+                            navigate('/tracker');
+                          }}
+                          aria-label={`Progress ${progressPercent} percent — open tracker`}
+                          className="relative h-[74px] w-[74px] shrink-0 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                        >
+                          <svg className="h-[74px] w-[74px] -rotate-90" viewBox="0 0 64 64">
+                            <defs>
+                              <linearGradient id="homePrestigeRing" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#1D4ED8" />
+                                <stop offset="55%" stopColor="#38BDF8" />
+                                <stop offset="100%" stopColor="#F59E0B" />
+                              </linearGradient>
+                            </defs>
+                            <circle
+                              cx="32"
+                              cy="32"
+                              r={ringRadius}
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="5"
+                              className="text-blue-200/70 dark:text-white/12"
                             />
-                          ) : (
-                            <span className="font-heading font-extrabold text-[26px] leading-none text-muted mt-1.5 block">
-                              —
+                            <motion.circle
+                              cx="32"
+                              cy="32"
+                              r={ringRadius}
+                              fill="none"
+                              stroke={resolved.isRejected ? '#F43F5E' : 'url(#homePrestigeRing)'}
+                              strokeWidth="5"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCircumference}
+                              initial={prefersReduced ? false : { strokeDashoffset: ringCircumference }}
+                              animate={{ strokeDashoffset: ringDashOffset }}
+                              transition={{ duration: prefersReduced ? 0 : 0.85, ease: EASE_SMOOTH }}
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+                            <span className="font-heading font-extrabold text-[15px] text-[#1D4ED8] dark:text-sky-300 tabular-nums">
+                              {progressPercent}%
                             </span>
-                          )}
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
-                            Progress
-                          </p>
-                          <span className="font-heading font-extrabold text-[26px] min-[380px]:text-[28px] leading-none tracking-tight text-[#1D4ED8] dark:text-sky-300 tabular-nums mt-1.5 block">
-                            {progressPercent}%
-                          </span>
-                        </div>
+                            <span className="text-[7.5px] font-extrabold uppercase tracking-wide text-muted mt-0.5">
+                              {resolved.currentStage} of 6
+                            </span>
+                          </div>
+                        </button>
                       </div>
 
                       {/* Modern 6-Segment Fluid Progress Track + Readable Stage Context */}
@@ -596,7 +674,7 @@ export const HomeScreen: React.FC = () => {
                             navigate('/tracker');
                           }
                         }}
-                        className="space-y-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-xl"
+                        className="space-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-xl"
                       >
                         <div
                           className="grid grid-cols-6 gap-1.5"
@@ -627,13 +705,13 @@ export const HomeScreen: React.FC = () => {
                                   delay: prefersReduced ? 0 : stage.stage * 0.04,
                                   ease: EASE_SMOOTH,
                                 }}
-                                className={`h-[7px] rounded-full origin-left transition-all duration-300 ${
+                                className={`h-[6.5px] rounded-full origin-left transition-all duration-300 ${
                                   isErr
                                     ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
                                     : isWarn
                                     ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.45)]'
                                     : isCurrent
-                                    ? 'bg-gradient-to-r from-[#2563EB] to-[#60A5FA] shadow-[0_0_12px_rgba(37,99,235,0.55)] ring-1 ring-white/50 dark:ring-sky-200/40'
+                                    ? 'bg-gradient-to-r from-[#2563EB] via-[#38BDF8] to-[#F59E0B] shadow-[0_0_12px_rgba(37,99,235,0.55)]'
                                     : isCompleted
                                     ? 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]'
                                     : 'bg-blue-950/10 dark:bg-white/12'
@@ -643,14 +721,14 @@ export const HomeScreen: React.FC = () => {
                           })}
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-[12px] leading-snug">
+                        <div className="flex items-center justify-between gap-2 text-[11.5px] leading-snug">
                           <span className="font-bold text-foreground truncate">
                             Stage {resolved.currentStage} of 6 ·{' '}
                             <span className="text-[#1D4ED8] dark:text-sky-300">
                               {currentStageMeta?.title || 'In Progress'}
                             </span>
                           </span>
-                          <span className="text-[11px] font-medium text-muted shrink-0 whitespace-nowrap">
+                          <span className="text-[10.5px] font-semibold text-muted shrink-0 whitespace-nowrap">
                             {resolved.isRejected
                               ? 'Review notice'
                               : resolved.needsAction
@@ -662,26 +740,46 @@ export const HomeScreen: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Expandable Academic & Status Details (Concise by Default) */}
-                      <div className="pt-2 border-t border-blue-200/45 dark:border-blue-400/15">
-                        <button
-                          type="button"
-                          aria-expanded={heroExpanded}
-                          onClick={() => {
-                            tapHaptic();
-                            setHeroExpanded((v) => !v);
-                          }}
-                          className="w-full min-h-[36px] flex items-center justify-between text-[12px] font-semibold text-foreground/85 hover:text-[#1D4ED8] dark:hover:text-sky-300 transition-colors cursor-pointer"
-                        >
-                          <span>
-                            {heroExpanded ? 'Hide academic & status details' : 'Academic & status details'}
-                          </span>
-                          <ChevronDown
-                            className={`h-4 w-4 text-muted transition-transform duration-200 ${
-                              heroExpanded ? 'rotate-180' : ''
-                            }`}
-                          />
-                        </button>
+                      {/* Sleek Inline Quick Meta Pills + Expandable Details Toggle */}
+                      <div className="pt-2 border-t border-blue-200/55 dark:border-blue-400/15">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                            {verifiedGwa != null && (
+                              <span className="px-2 py-1 rounded-lg bg-blue-500/10 dark:bg-blue-400/15 border border-blue-300/40 dark:border-blue-400/20 text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-sky-200 tabular-nums shrink-0">
+                                GWA {verifiedGwa.toFixed(2)}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              data-compact-touch="true"
+                              onClick={() => {
+                                tapHaptic();
+                                navigate('/scholar-id');
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-amber-400/15 dark:bg-amber-400/15 border border-amber-400/40 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-200 inline-flex items-center gap-1 shrink-0 cursor-pointer active:scale-95"
+                            >
+                              <QrCode className="h-3 w-3 shrink-0" />
+                              <span>Scholar ID</span>
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            aria-expanded={heroExpanded}
+                            onClick={() => {
+                              tapHaptic();
+                              setHeroExpanded((v) => !v);
+                            }}
+                            className="inline-flex items-center gap-1 py-1 text-[11px] font-bold text-muted hover:text-[#1D4ED8] dark:hover:text-sky-300 transition-colors cursor-pointer shrink-0"
+                          >
+                            <span>{heroExpanded ? 'Less' : 'Details'}</span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                                heroExpanded ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                        </div>
 
                         <AnimatePresence initial={false}>
                           {heroExpanded && (
@@ -689,65 +787,34 @@ export const HomeScreen: React.FC = () => {
                               initial={prefersReduced ? false : { opacity: 0, height: 0 }}
                               animate={{ opacity: 1, height: 'auto' }}
                               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                              transition={{ duration: prefersReduced ? 0 : 0.24, ease: EASE_SMOOTH }}
+                              transition={{ duration: prefersReduced ? 0 : 0.22, ease: EASE_SMOOTH }}
                               className="overflow-hidden"
                             >
-                              <div className="pt-2.5 pb-1 space-y-3">
+                              <div className="pt-2.5 pb-0.5 space-y-2">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     tapHaptic();
                                     navigate('/tracker');
                                   }}
-                                  className="w-full text-left flex items-center justify-between gap-2.5 py-2 px-3 rounded-2xl bg-white/55 dark:bg-[#09152B]/60 backdrop-blur-sm text-xs text-foreground/90 leading-snug hover:bg-white/75 dark:hover:bg-[#0E1E3C]/80 transition-colors cursor-pointer"
+                                  className="w-full text-left flex items-center justify-between gap-2 py-2 px-3 rounded-xl bg-blue-50/80 dark:bg-[#09152B]/70 border border-blue-200/60 dark:border-blue-400/15 text-[11.5px] text-foreground/90 leading-snug cursor-pointer"
                                 >
                                   <span className="line-clamp-2 flex-1">{resolved.nextAction}</span>
                                   <ArrowUpRight className="h-4 w-4 text-[#1D4ED8] dark:text-sky-300 shrink-0" />
                                 </button>
-
-                                <div className="flex items-center justify-between gap-3 pt-1">
-                                  <div className="flex items-center gap-4 min-w-0">
-                                    <div className="shrink-0">
-                                      <p className="text-[9.5px] font-bold uppercase tracking-wider text-muted">
-                                        GWA
-                                      </p>
-                                      <p className="font-heading font-extrabold text-[14px] text-foreground tabular-nums mt-0.5">
-                                        {verifiedGwa != null ? verifiedGwa.toFixed(2) : '—'}
-                                      </p>
-                                    </div>
-                                    <div className="min-w-0">
-                                      <p className="text-[9.5px] font-bold uppercase tracking-wider text-muted">
-                                        Institution
-                                      </p>
-                                      <p className="font-bold text-[12px] text-foreground truncate mt-0.5">
-                                        {verifiedSchool}
-                                      </p>
-                                    </div>
-                                  </div>
-
-                                  <motion.button
-                                    whileTap={prefersReduced ? undefined : { scale: 0.94 }}
-                                    type="button"
-                                    data-compact-touch="true"
-                                    onClick={() => {
-                                      tapHaptic();
-                                      navigate('/scholar-id');
-                                    }}
-                                    className="h-9 px-3 rounded-xl glass-tile text-[#1D4ED8] dark:text-sky-200 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                                  >
-                                    <QrCode className="h-3.5 w-3.5 shrink-0" />
-                                    <span>Scholar ID</span>
-                                  </motion.button>
-                                </div>
+                                <p className="text-[11px] text-muted px-0.5 truncate">
+                                  <strong className="text-foreground">Institution:</strong> {verifiedSchool}
+                                </p>
                               </div>
                             </motion.div>
                           )}
                         </AnimatePresence>
                       </div>
                     </div>
-                  </LiquidGlassCard>
+                  </div>
                 ) : (
-                  <LiquidGlassCard variant="hero" className="rounded-[28px] p-5 space-y-3 relative overflow-hidden">
+                  <div className="rounded-[26px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_22px_46px_-14px_rgba(9,24,62,0.34)] p-5 space-y-3">
+                    <div className="h-[3.5px] absolute inset-x-0 top-0 bg-gradient-to-r from-[#1D4ED8] via-[#38BDF8] to-[#F59E0B]" />
                     <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-12 opacity-70" />
                     <div className="relative z-10 flex items-start justify-between gap-3">
                       <div className="space-y-1">
@@ -768,7 +835,7 @@ export const HomeScreen: React.FC = () => {
                     <MobileButton className="w-full relative z-10" onClick={() => navigate('/opportunities')}>
                       <GraduationCap className="h-4 w-4" /> Explore Matching Programs
                     </MobileButton>
-                  </LiquidGlassCard>
+                  </div>
                 )}
               </motion.section>
 
@@ -911,6 +978,238 @@ export const HomeScreen: React.FC = () => {
                   ))}
                 </StaggerList>
               </section>
+
+              {/* 3.5. MORE WAYS TO FUND YOUR STUDIES — BURSARIES & WORK-STUDY BENTO SHOWCASE */}
+              {(bursaries.length > 0 || workStudyJobs.length > 0) && (
+                <section aria-label="Bursaries and Work-Study" className="space-y-2.5">
+                  <div className="flex items-end justify-between gap-2 px-0.5">
+                    <div className="min-w-0">
+                      <p className="text-[9.5px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300">
+                        More Ways to Fund Your Studies
+                      </p>
+                      <h2 className="font-heading font-extrabold text-[15.5px] text-foreground tracking-tight leading-snug mt-0.5">
+                        Bursaries &amp; Work-Study
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        tapHaptic();
+                        navigate(
+                          fundingTab === 'bursaries'
+                            ? '/opportunities?tab=bursaries'
+                            : '/opportunities?tab=workstudy'
+                        );
+                      }}
+                      className="text-xs font-bold text-primary active:opacity-70 cursor-pointer py-1 shrink-0"
+                    >
+                      Explore All
+                    </button>
+                  </div>
+
+                  {/* Distinct Visual Identity Switcher: Navy+Gold Bursaries vs Royal+Emerald Work-Study */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl glass-surface">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        tapHaptic();
+                        setFundingTab('bursaries');
+                      }}
+                      className={`min-h-[38px] px-2.5 rounded-xl text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        fundingTab === 'bursaries'
+                          ? 'bg-gradient-to-r from-[#0B1B38] via-[#132C59] to-[#B45309] text-white shadow-[0_8px_18px_-6px_rgba(180,83,9,0.55)]'
+                          : 'text-muted hover:text-foreground'
+                      }`}
+                    >
+                      <HandCoins className={`h-3.5 w-3.5 shrink-0 ${fundingTab === 'bursaries' ? 'text-amber-300' : 'text-amber-600 dark:text-amber-400'}`} />
+                      <span>Bursaries ({bursaries.length})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        tapHaptic();
+                        setFundingTab('workstudy');
+                      }}
+                      className={`min-h-[38px] px-2.5 rounded-xl text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        fundingTab === 'workstudy'
+                          ? 'bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#059669] text-white shadow-[0_8px_18px_-6px_rgba(5,150,105,0.45)]'
+                          : 'text-muted hover:text-foreground'
+                      }`}
+                    >
+                      <Briefcase className={`h-3.5 w-3.5 shrink-0 ${fundingTab === 'workstudy' ? 'text-emerald-200' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                      <span>Work-Study ({workStudyJobs.length})</span>
+                    </button>
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    {fundingTab === 'bursaries' ? (
+                      <motion.div
+                        key="funding-bursaries"
+                        initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                        transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                        className="rounded-[24px] overflow-hidden glass-surface border-amber-300/50 dark:border-amber-500/25"
+                      >
+                        {/* Warm Navy-to-Gold Accent Header Strip */}
+                        <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#0A1A38] via-[#132C59] to-[#92400E] text-white flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="h-7 w-7 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-300 flex items-center justify-center shrink-0">
+                              <HeartHandshake className="h-3.5 w-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-[11.5px] font-extrabold leading-tight truncate">
+                                Bursaries &amp; Emergency Aid
+                              </p>
+                              <p className="text-[10px] text-amber-100/85 truncate">
+                                Need-based relief for hardship &amp; special needs
+                              </p>
+                            </div>
+                          </div>
+                          <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                        </div>
+
+                        <div className="p-2.5 space-y-2">
+                          {bursaries.slice(0, 3).map((b) => {
+                            const dl = b.deadline ? daysUntil(b.deadline) : null;
+                            const isPast = Boolean(dl && dl.days < 0);
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => {
+                                  tapHaptic();
+                                  navigate('/opportunities?tab=bursaries');
+                                }}
+                                className="w-full p-2.5 rounded-2xl bg-white/80 dark:bg-[#0D1E3E]/85 border border-amber-200/70 dark:border-amber-400/20 hover:border-amber-400/80 flex items-center justify-between gap-2.5 text-left transition-all active:scale-[0.985] cursor-pointer shadow-xs"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[12px] font-extrabold text-foreground leading-snug line-clamp-1">
+                                    {b.title}
+                                  </p>
+                                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                    <span className="px-2 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/18 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-300 tabular-nums">
+                                      {formatCurrency(b.amount)}
+                                    </span>
+                                    <span className="text-[10px] text-muted truncate">
+                                      {b.type || 'Need-Based Aid'}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <span
+                                  className={`px-2 py-1 rounded-full text-[9.5px] font-extrabold whitespace-nowrap shrink-0 border ${
+                                    isPast
+                                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-700/60'
+                                      : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-700/60'
+                                  }`}
+                                >
+                                  {isPast ? 'Next Cycle' : 'Open Now'}
+                                </span>
+                              </button>
+                            );
+                          })}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              tapHaptic();
+                              navigate('/opportunities?tab=bursaries');
+                            }}
+                            className="w-full py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/16 dark:bg-amber-400/12 text-[11.5px] font-extrabold text-amber-800 dark:text-amber-200 flex items-center justify-between cursor-pointer"
+                          >
+                            <span>See all bursaries ({bursaries.length})</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="funding-workstudy"
+                        initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                        transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                        className="rounded-[24px] overflow-hidden glass-surface border-emerald-300/50 dark:border-emerald-500/25"
+                      >
+                        {/* Royal-Blue to Emerald Accent Header Strip */}
+                        <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#0F2557] via-[#1D4ED8] to-[#047857] text-white flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="h-7 w-7 rounded-xl bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 flex items-center justify-center shrink-0">
+                              <Briefcase className="h-3.5 w-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-[11.5px] font-extrabold leading-tight truncate">
+                                Work-Study Opportunities
+                              </p>
+                              <p className="text-[10px] text-emerald-100/85 truncate">
+                                Paid campus &amp; city roles around your classes
+                              </p>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-[9.5px] font-extrabold text-emerald-100 shrink-0">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                            Hiring
+                          </span>
+                        </div>
+
+                        <div className="p-2.5 space-y-2">
+                          {workStudyJobs.slice(0, 3).map((job) => {
+                            const rate = Math.round(Number(job.hourly_rate || 120));
+                            const slots = Math.max(
+                              1,
+                              (job.slots_available ?? 3) - (job.slots_filled ?? 0)
+                            );
+                            return (
+                              <button
+                                key={job.id}
+                                type="button"
+                                onClick={() => {
+                                  tapHaptic();
+                                  navigate('/opportunities?tab=workstudy');
+                                }}
+                                className="w-full p-2.5 rounded-2xl bg-white/80 dark:bg-[#0D1E3E]/85 border border-emerald-200/70 dark:border-emerald-400/20 hover:border-emerald-400/80 flex items-center justify-between gap-2.5 text-left transition-all active:scale-[0.985] cursor-pointer shadow-xs"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[12px] font-extrabold text-foreground leading-snug line-clamp-1">
+                                    {job.title}
+                                  </p>
+                                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                    <span className="px-2 py-0.5 rounded-md bg-blue-500/12 dark:bg-sky-400/18 text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-sky-200 tabular-nums">
+                                      ₱{rate}/hr
+                                    </span>
+                                    <span className="text-[10px] text-muted truncate">
+                                      {job.department || 'Campus Office'}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/55 border border-emerald-200/80 dark:border-emerald-700/60 text-[9.5px] font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                  {slots} slots open
+                                </span>
+                              </button>
+                            );
+                          })}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              tapHaptic();
+                              navigate('/opportunities?tab=workstudy');
+                            }}
+                            className="w-full py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/16 dark:bg-emerald-400/12 text-[11.5px] font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center justify-between cursor-pointer"
+                          >
+                            <span>See all work-study jobs ({workStudyJobs.length})</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </section>
+              )}
 
               {/* 4. LATEST ANNOUNCEMENTS */}
               {latestAnn && (

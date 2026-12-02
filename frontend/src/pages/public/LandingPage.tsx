@@ -14,7 +14,13 @@ import {
   ArrowUpRight,
   Compass,
   ExternalLink,
-  Menu
+  Menu,
+  HandCoins,
+  Briefcase,
+  HeartHandshake,
+  Sparkles,
+  ArrowRight,
+  Clock
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
@@ -41,18 +47,51 @@ export const LandingPage: React.FC = () => {
     activeProgramsCount: 12,
   });
 
+  const [featuredBursaries, setFeaturedBursaries] = useState<Array<{
+    id: string | number;
+    title: string;
+    type?: string;
+    amount: number;
+    deadline?: string;
+    status?: string;
+  }>>([]);
+
+  const [featuredJobs, setFeaturedJobs] = useState<Array<{
+    id: string | number;
+    title: string;
+    department?: string;
+    hourly_rate?: number;
+    slots_available?: number;
+    slots_filled?: number;
+    status?: string;
+  }>>([]);
+
   useEffect(() => {
     let isMounted = true;
     const fetchLiveStats = async () => {
       try {
-        const res = await api.get('/scholarships/public-stats');
-        if (isMounted && res.data?.success) {
+        const [statsRes, burRes, wsRes] = await Promise.allSettled([
+          api.get('/scholarships/public-stats'),
+          api.get('/bursaries'),
+          api.get('/work-study/jobs'),
+        ]);
+        if (!isMounted) return;
+        if (statsRes.status === 'fulfilled' && statsRes.value.data?.success) {
+          const d = statsRes.value.data;
           setLiveStats({
-            totalScholars: res.data.totalScholars || '50,000+',
-            maxGrant: res.data.maxGrant || '₱160,000',
-            digitalProcessing: res.data.digitalProcessing || '100%',
-            activeProgramsCount: res.data.activeProgramsCount || 12,
+            totalScholars: d.totalScholars || '50,000+',
+            maxGrant: d.maxGrant || '₱160,000',
+            digitalProcessing: d.digitalProcessing || '100%',
+            activeProgramsCount: d.activeProgramsCount || 12,
           });
+        }
+        if (burRes.status === 'fulfilled' && Array.isArray(burRes.value.data)) {
+          setFeaturedBursaries(burRes.value.data);
+        }
+        if (wsRes.status === 'fulfilled') {
+          const raw = wsRes.value.data;
+          const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+          setFeaturedJobs(list);
         }
       } catch (_) {}
     };
@@ -490,6 +529,181 @@ export const LandingPage: React.FC = () => {
           </Link>
         </div>
       </section>
+
+      {/* Flagship Showcase: More Ways to Fund Your Studies — Bursaries & Work-Study */}
+      {(featuredBursaries.length > 0 || featuredJobs.length > 0) && (
+        <section className="py-14 px-4 sm:px-6 max-w-7xl mx-auto space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-sky-400">
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                <span>More Ways to Fund Your Studies</span>
+              </span>
+              <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight">
+                Bursaries &amp; Work-Study
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl">
+                Need immediate financial relief, or want to earn on campus around your classes? Explore live QC student support below.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* LEFT COLUMN: Bursaries & Emergency Aid (Warm Deep Navy + QC Gold Identity) */}
+            <div className="rounded-3xl overflow-hidden bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-500/25 shadow-[0_18px_40px_-16px_rgba(180,83,9,0.18)] flex flex-col">
+              <div className="p-5 sm:p-6 bg-gradient-to-r from-[#0A1A38] via-[#132C59] to-[#92400E] text-white flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="h-11 w-11 rounded-2xl bg-amber-400/20 border border-amber-300/40 text-amber-300 flex items-center justify-center shrink-0 shadow-inner">
+                    <HandCoins className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-heading font-extrabold text-lg leading-tight">
+                        Bursaries &amp; Emergency Aid
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-[10px] font-extrabold text-amber-200">
+                        Need-Based Relief
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-100/85 mt-1 leading-relaxed">
+                      One-time financial assistance for students facing hardship, emergencies, or inclusive access needs.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-3 flex-1">
+                {featuredBursaries.slice(0, 3).map((b) => {
+                  const deadlineDate = b.deadline ? new Date(b.deadline) : null;
+                  const isPast = Boolean(deadlineDate && !Number.isNaN(deadlineDate.getTime()) && deadlineDate.getTime() < Date.now());
+                  return (
+                    <Link
+                      key={b.id}
+                      to="/bursaries"
+                      className="group block p-3.5 rounded-2xl bg-gradient-to-r from-amber-50/55 via-white to-white dark:from-amber-950/20 dark:via-slate-800/80 dark:to-slate-800/80 border border-amber-200/70 dark:border-amber-500/20 hover:border-amber-400 dark:hover:border-amber-400/60 hover:shadow-md transition-all"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-9 w-9 rounded-xl bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                            <HeartHandshake className="h-4.5 w-4.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-heading font-extrabold text-sm text-slate-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors truncate">
+                              {b.title}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1 flex-wrap">
+                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-extrabold tabular-nums">
+                                ₱{Number(b.amount || 0).toLocaleString('en-PH')}
+                              </span>
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                {b.type || 'One-time Grant'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold whitespace-nowrap shrink-0 border ${
+                            isPast
+                              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-700/60'
+                              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/60'
+                          }`}
+                        >
+                          {isPast ? 'Next Cycle Soon' : 'Open Intake'}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="px-5 py-3.5 bg-amber-50/60 dark:bg-slate-800/60 border-t border-amber-200/60 dark:border-slate-800">
+                <Link
+                  to="/bursaries"
+                  className="inline-flex items-center justify-between w-full text-xs font-extrabold text-amber-800 dark:text-amber-300 hover:text-amber-950 dark:hover:text-amber-200 group"
+                >
+                  <span>See all bursaries ({featuredBursaries.length})</span>
+                  <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                </Link>
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: Work-Study Opportunities (Royal Blue + Emerald Identity) */}
+            <div className="rounded-3xl overflow-hidden bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-500/25 shadow-[0_18px_40px_-16px_rgba(5,150,105,0.18)] flex flex-col">
+              <div className="p-5 sm:p-6 bg-gradient-to-r from-[#0F2557] via-[#1D4ED8] to-[#047857] text-white flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="h-11 w-11 rounded-2xl bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 flex items-center justify-center shrink-0 shadow-inner">
+                    <Briefcase className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-heading font-extrabold text-lg leading-tight">
+                        Work-Study Opportunities
+                      </h3>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-[10px] font-extrabold text-emerald-100">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                        Hiring Now
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-100/85 mt-1 leading-relaxed">
+                      Paid part-time jobs in campus offices and Quezon City programs with flexible class-friendly hours.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-3 flex-1">
+                {featuredJobs.slice(0, 3).map((job) => {
+                  const openSlots = Math.max(1, (job.slots_available ?? 3) - (job.slots_filled ?? 0));
+                  return (
+                    <Link
+                      key={job.id}
+                      to="/work-study"
+                      className="group block p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50/50 via-white to-white dark:from-emerald-950/20 dark:via-slate-800/80 dark:to-slate-800/80 border border-emerald-200/70 dark:border-emerald-500/20 hover:border-emerald-400 dark:hover:border-emerald-400/60 hover:shadow-md transition-all"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-9 w-9 rounded-xl bg-blue-500/12 dark:bg-sky-400/15 text-blue-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+                            <Clock className="h-4.5 w-4.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-heading font-extrabold text-sm text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-sky-300 transition-colors truncate">
+                              {job.title}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1 flex-wrap">
+                              <span className="px-2 py-0.5 rounded-md bg-blue-600/12 dark:bg-sky-400/18 text-blue-700 dark:text-sky-200 text-xs font-extrabold tabular-nums">
+                                ₱{Math.round(Number(job.hourly_rate || 120))}/hr
+                              </span>
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {job.department || 'Campus Office'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/55 border border-emerald-200 dark:border-emerald-700/60 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          {openSlots} slots open
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="px-5 py-3.5 bg-emerald-50/55 dark:bg-slate-800/60 border-t border-emerald-200/60 dark:border-slate-800">
+                <Link
+                  to="/work-study"
+                  className="inline-flex items-center justify-between w-full text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-emerald-200 group"
+                >
+                  <span>See all work-study jobs ({featuredJobs.length})</span>
+                  <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Comprehensive Financial Assistance Features */}
       <section className="py-16 px-4 sm:px-6 max-w-7xl mx-auto space-y-12">

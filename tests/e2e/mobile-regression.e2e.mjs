@@ -646,12 +646,28 @@ async function run() {
       await new Promise((r) => setTimeout(r, 250));
     }
 
-    // Also scroll mid-page in Light Mode to verify Quick Services badges & Announcements
+    // Also scroll mid-page in Light Mode to verify Quick Services badges & Bursaries/Work-Study Bento Showcase
     if (screenshotDir) {
-      await cdp.evalExpr(`window.scrollTo(0, 380); window.dispatchEvent(new Event('scroll'));`);
+      await cdp.evalExpr(`window.scrollTo(0, 420); window.dispatchEvent(new Event('scroll'));`);
       await new Promise((r) => setTimeout(r, 400));
       const sMid = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'home_services_mobile.png'), Buffer.from(sMid.data, 'base64'));
+
+      // Verify Bursaries & Work-Study showcase renders & switches smoothly between Bursaries and Work-Study
+      const hasBursariesSection = await cdp.evalExpr(`Boolean(document.querySelector('section[aria-label="Bursaries and Work-Study"]'))`);
+      if (!hasBursariesSection) {
+        throw new Error('Expected Bursaries & Work-Study showcase section on Mobile Home');
+      }
+      await cdp.evalExpr(`document.querySelector('section[aria-label="Bursaries and Work-Study"]')?.scrollIntoView({ behavior: 'instant', block: 'center' })`);
+      await new Promise((r) => setTimeout(r, 350));
+      const sBur = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_bursaries_bento.png'), Buffer.from(sBur.data, 'base64'));
+
+      await cdp.evalExpr(`Array.from(document.querySelectorAll('section[aria-label="Bursaries and Work-Study"] button')).find((b) => /Work-Study/i.test(b.innerText))?.click()`);
+      await new Promise((r) => setTimeout(r, 350));
+      const sWs = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_workstudy_bento.png'), Buffer.from(sWs.data, 'base64'));
+
       await cdp.evalExpr(`window.scrollTo(0, 0); window.dispatchEvent(new Event('scroll'));`);
       await new Promise((r) => setTimeout(r, 350));
     }
@@ -769,8 +785,8 @@ async function run() {
       new Promise((resolve, reject) => {
         const t0 = Date.now();
         const check = () => {
-          if (window.location.pathname === '/home' && document.body?.innerText?.includes('Elena')) return resolve(true);
-          if (Date.now() - t0 > 8000) return reject(new Error('Home did not render in Dark Mode'));
+          if (window.location.pathname === '/home' && document.body?.innerText?.includes('QC Tertiary Academic Scholarship')) return resolve(true);
+          if (Date.now() - t0 > 10000) return reject(new Error('Home did not render in Dark Mode'));
           setTimeout(check, 80);
         };
         check();
@@ -833,7 +849,7 @@ async function run() {
       const t0 = Date.now();
       while (Date.now() - t0 < 10000) {
         try {
-          const hit = await cdp.evalExpr(`Boolean(document.getElementById('mobile-viewport-root') && document.body?.innerText?.includes('Elena'))`);
+          const hit = await cdp.evalExpr(`Boolean(document.getElementById('mobile-viewport-root') && document.body?.innerText?.includes('QC Tertiary Academic Scholarship'))`);
           if (hit) {
             homeMounted = true;
             break;
@@ -940,7 +956,20 @@ async function run() {
     ];
     for (const item of extraRoutes) {
       await cdp.send('Page.navigate', { url: `${origin}${item.route}` });
-      await new Promise((r) => setTimeout(r, 950));
+      await cdp.evalExpr(`
+        new Promise((resolve, reject) => {
+          const t0 = Date.now();
+          const check = () => {
+            if (window.location.pathname === ${JSON.stringify(item.route)} && document.querySelector('[data-testid="ask-govserve-orb"]')) {
+              return resolve(true);
+            }
+            if (Date.now() - t0 > 10000) return reject(new Error('Route shell + 3D Toga Orb did not hydrate on ' + ${JSON.stringify(item.route)}));
+            setTimeout(check, 80);
+          };
+          check();
+        })
+      `);
+      await new Promise((r) => setTimeout(r, 450));
       const ov = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
       if (ov > 2) throw new Error(`Horizontal overflow on ${item.route}: ${ov}px`);
       if (item.route === '/opportunities') {

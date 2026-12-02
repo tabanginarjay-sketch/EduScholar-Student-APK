@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Search,
@@ -86,8 +86,24 @@ function checkProgramMatch(prog: ScholarshipProgram, gpa?: number | null): { mat
 
 export const OpportunitiesScreen: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const [segment, setSegment] = useState<Segment>('scholarships');
+  const initialTabParam = searchParams.get('tab');
+  const [segment, setSegment] = useState<Segment>(() =>
+    initialTabParam === 'bursaries' ||
+    initialTabParam === 'workstudy' ||
+    initialTabParam === 'opportunities' ||
+    initialTabParam === 'scholarships'
+      ? initialTabParam
+      : 'scholarships'
+  );
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'bursaries' || t === 'workstudy' || t === 'opportunities' || t === 'scholarships') {
+      setSegment(t);
+    }
+  }, [searchParams]);
   const [search, setSearch] = useState('');
   const [onlyMatched, setOnlyMatched] = useState(false);
   const [loading, setLoading] = useState(true);

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Smartphone, Copy, Check, QrCode, Sun, Moon, X, Wifi } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
@@ -41,6 +42,7 @@ function computeDesktopPhoneScale(): { isDesktop: boolean; scale: number } {
  */
 export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { theme, toggleTheme } = useTheme();
+  const { pathname } = useLocation();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [layout, setLayout] = useState(() => computeDesktopPhoneScale());
@@ -81,6 +83,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const isDark = theme === 'dark';
+  const hasDarkTopCanopy = pathname === '/home' || pathname === '/welcome';
   const scaledWidth = Math.round(PHONE_OUTER_WIDTH * layout.scale);
   const scaledHeight = Math.round(PHONE_OUTER_HEIGHT * layout.scale);
 
@@ -170,7 +173,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                     <div
                       aria-hidden="true"
                       className={`pointer-events-none absolute top-0 inset-x-0 z-[200] h-[42px] px-6 flex items-center justify-between select-none transition-colors duration-300 ${
-                        isDark ? 'text-white' : 'text-[#0B1B38]'
+                        isDark || hasDarkTopCanopy ? 'text-white' : 'text-[#0B1B38]'
                       }`}
                     >
                       <span className="text-[12.5px] font-bold tracking-tight tabular-nums leading-none">
