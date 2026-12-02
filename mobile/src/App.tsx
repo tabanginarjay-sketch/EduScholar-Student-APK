@@ -1,8 +1,15 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Toaster } from 'sonner';
-import { Loader2 } from 'lucide-react';
-import { ThemeProvider } from './context/ThemeContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RealtimeProvider } from './context/RealtimeContext';
 import { MobileShell } from './components/MobileShell';
@@ -10,6 +17,12 @@ import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
 import { MobileLoading } from './components/MobilePrimitives';
 import { SessionTimeoutGuard } from './components/SessionTimeoutGuard';
 import { SessionLockScreen } from './components/SessionLockScreen';
+import {
+  AppLaunchSplash,
+  AppBootSurface,
+  hasSeenLaunchSplash,
+} from './components/AppLaunchSplash';
+import { EASE_SMOOTH, DURATION } from './utils/motion';
 
 // Eagerly loaded core startup screens for instant first paint
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
@@ -74,27 +87,72 @@ const ScholarshipHistoryScreen = lazy(() =>
 const ONBOARDING_KEY = 'eduscholar_mobile_onboarded';
 
 const RouteSkeletonFallback: React.FC = () => (
-  <div className="px-4 py-4 flex-1">
+  <motion.div
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+    className="px-4 py-4 flex-1"
+  >
     <MobileLoading label="Loading screen..." cards={3} />
-  </div>
+  </motion.div>
 );
 
-const BootSplash: React.FC = () => (
-  <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
-    <div className="p-2.5 rounded-3xl bg-white/12 border border-white/22 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.4)]">
-      <img
-        src="/logo-system.webp"
-        alt="GovServe"
-        className="h-14 w-14 rounded-full bg-white object-contain p-0.5"
-      />
-    </div>
-    <div>
-      <p className="font-heading font-extrabold text-xl tracking-tight">EduScholar</p>
-      <p className="text-xs text-blue-200/85 mt-0.5">GovServe • Quezon City Student App</p>
-    </div>
-    <Loader2 className="h-5 w-5 text-amber-300 animate-spin mt-2" />
-  </div>
-);
+const TOP_LEVEL_RANK: Record<string, number> = {
+  '/welcome': 0,
+  '/login': 1,
+  '/register': 2,
+  '/qr-login': 2,
+};
+
+/**
+ * Native directional transition wrapper for top-level non-shell routes
+ * (/welcome, /login, /register, /qr-login) with synchronized splash-reveal settle
+ * (never changes React key on splash dismiss so form state and effects stay intact).
+ */
+const TopLevelScreenTransition: React.FC<{
+  children: React.ReactNode;
+  direction: number;
+  splashCovering: boolean;
+}> = ({ children, direction, splashCovering }) => {
+  const { reducedMotion } = useTheme();
+  const osReduced = useReducedMotion();
+  const prefersReduced = Boolean(osReduced || reducedMotion);
+  const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    const inner = document.querySelector('#mobile-viewport-root > div');
+    if (inner) inner.scrollTop = 0;
+  }, [location.pathname]);
+
+  const initial = prefersReduced
+    ? false
+    : direction === 0
+    ? { opacity: splashCovering ? 0.92 : 0.72, scale: splashCovering ? 0.972 : 0.985 }
+    : { opacity: 0.28, x: direction * 28, scale: 0.986 };
+
+  return (
+    <motion.div
+      key={location.pathname}
+      initial={initial}
+      animate={
+        prefersReduced
+          ? { opacity: 1, x: 0, scale: 1 }
+          : splashCovering
+          ? { opacity: 0.92, x: 0, scale: 0.972 }
+          : { opacity: 1, x: 0, scale: 1 }
+      }
+      transition={
+        prefersReduced
+          ? { duration: 0 }
+          : { duration: direction === 0 ? 0.34 : DURATION.pageStack, ease: EASE_SMOOTH }
+      }
+      className="min-h-[100dvh] lg:min-h-full will-change-transform"
+    >
+      {children}
+    </motion.div>
+  );
+};
 
 function hasSeenOnboarding(): boolean {
   try {
@@ -106,19 +164,33 @@ function hasSeenOnboarding(): boolean {
 
 const ProtectedMobileRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading, isSessionLocked } = useAuth();
-  if (isLoading) return <BootSplash />;
+  const { reducedMotion } = useTheme();
+  const osReduced = useReducedMotion();
+  const prefersReduced = Boolean(osReduced || reducedMotion);
+
+  if (isLoading) return <AppBootSurface statusLabel="Syncing your scholar session..." />;
   if (!isAuthenticated) {
     return <Navigate to={hasSeenOnboarding() ? '/login' : '/welcome'} replace />;
   }
   if (isSessionLocked) {
-    return <SessionLockScreen />;
+    return (
+      <motion.div
+        key="session-lock-reveal"
+        initial={prefersReduced ? false : { opacity: 0, scale: 1.03 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={prefersReduced ? { duration: 0 } : { duration: 0.24, ease: EASE_SMOOTH }}
+        className="min-h-[100dvh] lg:min-h-full will-change-transform"
+      >
+        <SessionLockScreen />
+      </motion.div>
+    );
   }
   return <>{children}</>;
 };
 
 const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return <BootSplash />;
+  if (isLoading) return <AppBootSurface statusLabel="Preparing EduScholar..." />;
   if (isAuthenticated) {
     let target = '/home';
     try {
@@ -133,69 +205,124 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return <>{children}</>;
 };
 
+const AppStage: React.FC = () => {
+  const { isLoading } = useAuth();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const prevPathRef = useRef<string>(location.pathname);
+  const [splashCovering, setSplashCovering] = useState<boolean>(() => !hasSeenLaunchSplash());
+
+  const prevPath = prevPathRef.current;
+  let topDir = 0;
+  if (prevPath !== location.pathname) {
+    const prevRank = TOP_LEVEL_RANK[prevPath];
+    const nextRank = TOP_LEVEL_RANK[location.pathname];
+    if (navigationType === 'POP') {
+      topDir = -1;
+    } else if (prevRank !== undefined && nextRank !== undefined) {
+      topDir = nextRank >= prevRank ? 1 : -1;
+    } else {
+      topDir = 1;
+    }
+  }
+
+  useEffect(() => {
+    prevPathRef.current = location.pathname;
+  }, [location.pathname]);
+
+  const handleRevealStart = useCallback(() => {
+    setSplashCovering(false);
+  }, []);
+
+  return (
+    <>
+      <AppLaunchSplash isAuthLoading={isLoading} onRevealStart={handleRevealStart} />
+      <SessionTimeoutGuard />
+      <Toaster
+        position="top-center"
+        richColors
+        toastOptions={{
+          className: 'text-xs font-semibold rounded-2xl',
+        }}
+      />
+      <Suspense fallback={<RouteSkeletonFallback />}>
+        <Routes>
+          <Route
+            path="/welcome"
+            element={
+              <TopLevelScreenTransition direction={topDir} splashCovering={splashCovering}>
+                <WelcomeScreen />
+              </TopLevelScreenTransition>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <PublicOnlyRoute>
+                <TopLevelScreenTransition direction={topDir} splashCovering={splashCovering}>
+                  <LoginScreen />
+                </TopLevelScreenTransition>
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/qr-login"
+            element={
+              <TopLevelScreenTransition direction={topDir} splashCovering={splashCovering}>
+                <QrLoginScreen />
+              </TopLevelScreenTransition>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <PublicOnlyRoute>
+                <TopLevelScreenTransition direction={topDir} splashCovering={splashCovering}>
+                  <RegisterScreen />
+                </TopLevelScreenTransition>
+              </PublicOnlyRoute>
+            }
+          />
+
+          <Route
+            element={
+              <ProtectedMobileRoute>
+                <MobileShell splashCovering={splashCovering} />
+              </ProtectedMobileRoute>
+            }
+          >
+            <Route path="/home" element={<HomeScreen />} />
+            <Route path="/opportunities" element={<OpportunitiesScreen />} />
+            <Route path="/applications" element={<ApplicationsScreen />} />
+            <Route path="/tracker" element={<TrackerScreen />} />
+            <Route path="/vault" element={<VaultScreen />} />
+            <Route path="/scholar-id" element={<ScholarIdScreen />} />
+            <Route path="/notifications" element={<NotificationsScreen />} />
+            <Route path="/messages" element={<MessagesSupportScreen />} />
+            <Route path="/profile" element={<ProfileScreen />} />
+            <Route path="/settings" element={<SettingsScreen />} />
+            <Route path="/schedule" element={<ScheduleScreen />} />
+            <Route path="/more" element={<MoreScreen />} />
+            <Route path="/announcements" element={<AnnouncementsScreen />} />
+            <Route path="/accessibility" element={<AccessibilityScreen />} />
+            <Route path="/renewal" element={<RenewalScreen />} />
+            <Route path="/history" element={<ScholarshipHistoryScreen />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/home" replace />} />
+        </Routes>
+      </Suspense>
+    </>
+  );
+};
+
 export const App: React.FC = () => (
   <ThemeProvider>
     <AuthProvider>
       <RealtimeProvider>
         <BrowserRouter>
           <DesktopShowcaseFrame>
-            <SessionTimeoutGuard />
-            <Toaster
-              position="top-center"
-              richColors
-              toastOptions={{
-                className: 'text-xs font-semibold rounded-2xl',
-              }}
-            />
-            <Suspense fallback={<RouteSkeletonFallback />}>
-              <Routes>
-                <Route path="/welcome" element={<WelcomeScreen />} />
-                <Route
-                  path="/login"
-                  element={
-                    <PublicOnlyRoute>
-                      <LoginScreen />
-                    </PublicOnlyRoute>
-                  }
-                />
-                <Route path="/qr-login" element={<QrLoginScreen />} />
-                <Route
-                  path="/register"
-                  element={
-                    <PublicOnlyRoute>
-                      <RegisterScreen />
-                    </PublicOnlyRoute>
-                  }
-                />
-
-                <Route
-                  element={
-                    <ProtectedMobileRoute>
-                      <MobileShell />
-                    </ProtectedMobileRoute>
-                  }
-                >
-                  <Route path="/home" element={<HomeScreen />} />
-                  <Route path="/opportunities" element={<OpportunitiesScreen />} />
-                  <Route path="/applications" element={<ApplicationsScreen />} />
-                  <Route path="/tracker" element={<TrackerScreen />} />
-                  <Route path="/vault" element={<VaultScreen />} />
-                  <Route path="/scholar-id" element={<ScholarIdScreen />} />
-                  <Route path="/notifications" element={<NotificationsScreen />} />
-                  <Route path="/messages" element={<MessagesSupportScreen />} />
-                  <Route path="/profile" element={<ProfileScreen />} />
-                  <Route path="/settings" element={<SettingsScreen />} />
-                  <Route path="/schedule" element={<ScheduleScreen />} />
-                  <Route path="/more" element={<MoreScreen />} />
-                  <Route path="/announcements" element={<AnnouncementsScreen />} />
-                  <Route path="/accessibility" element={<AccessibilityScreen />} />
-                  <Route path="/renewal" element={<RenewalScreen />} />
-                  <Route path="/history" element={<ScholarshipHistoryScreen />} />
-                </Route>
-
-                <Route path="*" element={<Navigate to="/home" replace />} />
-              </Routes>
-            </Suspense>
+            <AppStage />
           </DesktopShowcaseFrame>
         </BrowserRouter>
       </RealtimeProvider>

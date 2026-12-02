@@ -349,10 +349,58 @@ async function run() {
         `);
         break;
       } catch (err) {
-        if (!String(err.message).includes('Execution context was destroyed') || attempt === 4) throw err;
+        const msg = String(err.message);
+        if (
+          (!msg.includes('Execution context was destroyed') &&
+            !msg.includes('Inspected target navigated or closed')) ||
+          attempt === 4
+        ) {
+          throw err;
+        }
         await new Promise((r) => setTimeout(r, 400));
       }
     }
+
+    // Verify cold-launch splash screen renders & transitions cleanly in Light Mode
+    if (screenshotDir) {
+      await cdp.evalExpr(`sessionStorage.removeItem('eduscholar_launch_splash_v1'); window.__preSplashReload = true;`);
+      await cdp.send('Page.reload', { ignoreCache: false });
+      let splashAppearedLight = false;
+      const tLight = Date.now();
+      while (Date.now() - tLight < 7000) {
+        try {
+          const hit = await cdp.evalExpr(`window.__preSplashReload === undefined && Boolean(document.querySelector('[data-testid="app-launch-splash"]'))`);
+          if (hit) {
+            splashAppearedLight = true;
+            break;
+          }
+        } catch {
+          // ignore transient navigation context errors during reload
+        }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      if (!splashAppearedLight) {
+        throw new Error('Light Mode cold-launch splash screen did not render on reload');
+      }
+      await new Promise((r) => setTimeout(r, 420));
+      const sSplashLight = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'launch_splash_light.png'), Buffer.from(sSplashLight.data, 'base64'));
+    }
+
+    // Wait for cold-launch splash to finish dismissing so Login screen is fully revealed
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (!document.querySelector('[data-testid="app-launch-splash"]') && document.querySelector('#login-email')) {
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 6000) return reject(new Error('Cold-launch splash did not dismiss cleanly'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
 
     // Assert unauthenticated redirect on /home
     await cdp.send('Page.navigate', { url: `${origin}/home` });
@@ -648,24 +696,44 @@ async function run() {
     // Verify Dark Mode persists across reload, then switch back to Light Mode via Settings for Desktop Showcase
     await cdp.evalExpr(`window.__preDarkReload = true`);
     await cdp.send('Page.reload');
-    await cdp.evalExpr(`
-      new Promise((resolve, reject) => {
-        const t0 = Date.now();
-        const check = () => {
-          if (!window.__preDarkReload && document.body?.innerText?.includes('Elena')) return resolve(true);
-          if (Date.now() - t0 > 10000) return reject(new Error('Dark reload check timed out'));
-          setTimeout(check, 80);
-        };
-        check();
-      })
-    `);
+    {
+      let darkReloadOk = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 12000) {
+        try {
+          const hit = await cdp.evalExpr(`window.__preDarkReload === undefined && Boolean(document.body?.innerText?.includes('Elena'))`);
+          if (hit) {
+            darkReloadOk = true;
+            break;
+          }
+        } catch {
+          // ignore transient context reset while browser reloads
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!darkReloadOk) throw new Error('Dark reload check timed out');
+    }
     const persistedDark = await cdp.evalExpr(`document.documentElement.classList.contains('dark')`);
     if (!persistedDark) throw new Error('Dark Mode did not survive page reload');
 
     // Switch back to Light Mode via Settings & verify Desktop Showcase
     await setThemeViaSettings('Light Mode', null);
     await cdp.send('Page.navigate', { url: `${origin}/home` });
-    await new Promise((r) => setTimeout(r, 450));
+    {
+      let homeMounted = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 10000) {
+        try {
+          const hit = await cdp.evalExpr(`Boolean(document.getElementById('mobile-viewport-root') && document.body?.innerText?.includes('Elena'))`);
+          if (hit) {
+            homeMounted = true;
+            break;
+          }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!homeMounted) throw new Error('Home did not mount before Desktop Showcase check');
+    }
     if (screenshotDir) {
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: 1440,
@@ -717,19 +785,23 @@ async function run() {
     // Session persistence across reload (ensure we wait for the NEW post-reload DOM, not pre-reload DOM)
     await cdp.evalExpr(`window.__preReloadMarker = true`);
     await cdp.send('Page.reload');
-    await cdp.evalExpr(`
-      new Promise((resolve, reject) => {
-        const t0 = Date.now();
-        const check = () => {
-          if (!window.__preReloadMarker && window.location.pathname === '/home' && document.querySelector('nav[aria-label="Primary student navigation"]')) {
-            return resolve(true);
+    {
+      let persistReloadOk = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 12000) {
+        try {
+          const hit = await cdp.evalExpr(`window.__preReloadMarker === undefined && window.location.pathname === '/home' && Boolean(document.querySelector('nav[aria-label="Primary student navigation"]'))`);
+          if (hit) {
+            persistReloadOk = true;
+            break;
           }
-          if (Date.now() - t0 > 12000) return reject(new Error('Reload did not settle on /home: ' + window.location.pathname));
-          setTimeout(check, 100);
-        };
-        check();
-      })
-    `);
+        } catch {
+          // ignore transient context reset while browser reloads
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!persistReloadOk) throw new Error('Reload did not settle on /home');
+    }
     await new Promise((r) => setTimeout(r, 250));
 
     // Offline banner verification
@@ -1240,6 +1312,42 @@ async function run() {
     if (screenshotDir) {
       const sDarkFresh = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'login_dark_fresh.png'), Buffer.from(sDarkFresh.data, 'base64'));
+
+      // Capture Dark Mode cold-launch splash (and verify it dismisses cleanly without blocking UI)
+      await cdp.evalExpr(`sessionStorage.removeItem('eduscholar_launch_splash_v1'); window.__preSplashDarkReload = true;`);
+      await cdp.send('Page.reload', { ignoreCache: false });
+      let splashAppearedDark = false;
+      const tDark = Date.now();
+      while (Date.now() - tDark < 7000) {
+        try {
+          const hit = await cdp.evalExpr(`window.__preSplashDarkReload === undefined && Boolean(document.querySelector('[data-testid="app-launch-splash"]'))`);
+          if (hit) {
+            splashAppearedDark = true;
+            break;
+          }
+        } catch {
+          // ignore transient navigation context errors during reload
+        }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      if (!splashAppearedDark) {
+        throw new Error('Dark Mode cold-launch splash screen did not render on reload');
+      }
+      await new Promise((r) => setTimeout(r, 420));
+      const sSplashDark = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'launch_splash_dark.png'), Buffer.from(sSplashDark.data, 'base64'));
+
+      await cdp.evalExpr(`
+        new Promise((resolve, reject) => {
+          const t0 = Date.now();
+          const check = () => {
+            if (!document.querySelector('[data-testid="app-launch-splash"]')) return resolve(true);
+            if (Date.now() - t0 > 6000) return reject(new Error('Dark Mode cold-launch splash did not dismiss'));
+            setTimeout(check, 80);
+          };
+          check();
+        })
+      `);
     }
 
     if (pageErrors.length > 0) {

@@ -10,6 +10,7 @@ import { SettingsScreen } from '../../src/screens/SettingsScreen';
 import { TrackerScreen } from '../../src/screens/TrackerScreen';
 import { DocumentScannerModal } from '../../src/components/DocumentScannerModal';
 import { ProgramMotionBanner, inferProgramVisual } from '../../src/components/ProgramMotionBanner';
+import { AppLaunchSplash, LAUNCH_SPLASH_SEEN_KEY } from '../../src/components/AppLaunchSplash';
 import * as soundManager from '../../src/utils/soundManager';
 
 const mockEndpoints = vi.hoisted(() => ({
@@ -310,5 +311,69 @@ describe('Mobile Components: Motion, Sound Settings, Tracker, Scanner & Pull-to-
     );
     expect(reducedRender.container.querySelector('video')).toBeNull();
     expect(reducedRender.container.querySelector('img')?.getAttribute('src')).toBe('/media/videos/tertiary-academic.jpg');
+  });
+
+  it('shows flagship AppLaunchSplash once on cold launch, waits for auth hydration, reveals cleanly, and skips replay', async () => {
+    const onRevealStart = vi.fn();
+    const { rerender } = render(
+      <ThemeProvider>
+        <AppLaunchSplash
+          isAuthLoading={true}
+          minDurationMs={40}
+          onRevealStart={onRevealStart}
+        />
+      </ThemeProvider>
+    );
+
+    // Cold launch mounts the splash with EduScholar crest & progress bar
+    expect(screen.getByTestId('app-launch-splash')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: /Launching EduScholar/i })).toBeInTheDocument();
+    expect(onRevealStart).not.toHaveBeenCalled();
+
+    // Still stays visible while auth is hydrating even after minDurationMs
+    await new Promise((r) => setTimeout(r, 70));
+    expect(screen.getByTestId('app-launch-splash')).toBeInTheDocument();
+    expect(onRevealStart).not.toHaveBeenCalled();
+
+    // Once auth finishes, triggers reveal callback, marks session seen, and dismisses
+    rerender(
+      <ThemeProvider>
+        <AppLaunchSplash
+          isAuthLoading={false}
+          minDurationMs={40}
+          onRevealStart={onRevealStart}
+        />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => expect(onRevealStart).toHaveBeenCalledTimes(1));
+    expect(sessionStorage.getItem(LAUNCH_SPLASH_SEEN_KEY)).toBe('1');
+    await waitFor(() => expect(screen.queryByTestId('app-launch-splash')).toBeNull());
+
+    // Subsequent mount in the same session does NOT replay the cold-launch splash
+    const secondRender = render(
+      <ThemeProvider>
+        <AppLaunchSplash isAuthLoading={false} minDurationMs={40} />
+      </ThemeProvider>
+    );
+    expect(secondRender.queryByTestId('app-launch-splash')).toBeNull();
+  });
+
+  it('dismisses AppLaunchSplash immediately without artificial delay under reduced motion', async () => {
+    localStorage.setItem('eduscholar_mobile_reduced_motion', '1');
+    const onRevealStart = vi.fn();
+
+    render(
+      <ThemeProvider>
+        <AppLaunchSplash
+          isAuthLoading={false}
+          minDurationMs={2000}
+          onRevealStart={onRevealStart}
+        />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => expect(onRevealStart).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('app-launch-splash')).toBeNull());
   });
 });
