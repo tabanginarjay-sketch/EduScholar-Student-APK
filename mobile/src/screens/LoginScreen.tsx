@@ -22,6 +22,7 @@ import {
   UserPlus,
   X,
   QrCode,
+  Clock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
@@ -49,6 +50,11 @@ import {
   maskEmailHint,
   type QuickUnlockProfile,
 } from '../utils/quickUnlock';
+import {
+  readSessionTimeoutNotice,
+  clearSessionTimeoutNotice,
+  type SessionTimeoutNotice,
+} from '../utils/sessionTimeout';
 import { getInitials } from '../utils/sixStage';
 
 type LoginStage = 'credentials' | 'mpin' | 'otp' | 'legacy_reset';
@@ -102,6 +108,9 @@ export const LoginScreen: React.FC = () => {
   const isDark = theme === 'dark';
 
   const [quickProfile, setQuickProfile] = useState<QuickUnlockProfile | null>(() => getQuickProfile());
+  const [timeoutNotice, setTimeoutNotice] = useState<SessionTimeoutNotice | null>(() =>
+    readSessionTimeoutNotice()
+  );
   const [useEmailForm, setUseEmailForm] = useState<boolean>(() => !getQuickProfile());
   const [stage, setStage] = useState<LoginStage>('credentials');
   const [email, setEmail] = useState(() => getQuickProfile()?.email || '');
@@ -572,6 +581,34 @@ export const LoginScreen: React.FC = () => {
                     transition={{ duration: 0.22, ease: EASE_SMOOTH }}
                     className="space-y-4"
                   >
+                    {timeoutNotice && (
+                      <div
+                        role="status"
+                        data-testid="session-timeout-notice"
+                        className="flex items-start justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-blue-500/12 border border-blue-400/35 text-[#1D4ED8] dark:text-sky-200 text-[11.5px] leading-snug"
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <Clock className="h-4 w-4 shrink-0 mt-0.5" />
+                          <p className="font-semibold">
+                            {timeoutNotice.reason === 'timeout'
+                              ? `Session timed out after ${timeoutNotice.minutes} min of inactivity. Unlock with Biometrics, MPIN, or Password to continue.`
+                              : 'Session locked for your security. Unlock with Biometrics, MPIN, or Password to continue.'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Dismiss session timeout notice"
+                          onClick={() => {
+                            clearSessionTimeoutNotice();
+                            setTimeoutNotice(null);
+                          }}
+                          className="h-6 w-6 rounded-full hover:bg-blue-500/15 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+
                     {quickProfile && !useEmailForm ? (
                       <>
                         {/* Remembered Scholar Header */}

@@ -24,6 +24,8 @@ import {
   VolumeX,
   Vibrate,
   Sliders,
+  Clock,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme, type FontScale } from '../context/ThemeContext';
@@ -51,6 +53,12 @@ import {
   saveQuickProfile,
   clearMpinPairing,
 } from '../utils/quickUnlock';
+import {
+  SESSION_TIMEOUT_OPTIONS,
+  getSavedSessionTimeoutMs,
+  saveSessionTimeoutMs,
+  formatTimeoutLabel,
+} from '../utils/sessionTimeout';
 import { MpinPinPad } from '../components/QuickUnlockSplitCard';
 import {
   checkBiometricCapability,
@@ -91,8 +99,11 @@ export const SettingsScreen: React.FC = () => {
     hapticsEnabled,
     setHapticsEnabled,
   } = useTheme();
-  const { user, logout } = useAuth();
+  const { user, logout, lockSessionNow } = useAuth();
   const audioSupported = isSoundSupported();
+  const [sessionTimeoutMs, setSessionTimeoutMs] = useState<number>(() =>
+    getSavedSessionTimeoutMs()
+  );
 
   const [serviceStatus, setServiceStatus] = useState<ServiceStatus>('reconnecting');
   const [testing, setTesting] = useState(false);
@@ -664,6 +675,79 @@ export const SettingsScreen: React.FC = () => {
               </div>
             </div>
           )}
+        </MobileCard>
+
+        {/* Session Auto-Lock Timeout */}
+        <MobileCard className="p-4 space-y-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-blue-500/12 border border-blue-500/25 text-[#1D4ED8] dark:text-sky-300 flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading font-extrabold text-sm text-foreground">
+                  Session Auto-Lock
+                </h2>
+                <p className="text-[11px] text-muted leading-snug">
+                  Locks automatically after inactivity (60s warning before lock)
+                </p>
+              </div>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-blue-500/12 text-[#1D4ED8] dark:text-sky-300 font-extrabold text-[10.5px] shrink-0">
+              {formatTimeoutLabel(sessionTimeoutMs)}
+            </span>
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label="Session Auto-Lock Timeout"
+            className="grid grid-cols-4 gap-2"
+          >
+            {SESSION_TIMEOUT_OPTIONS.map((opt) => {
+              const active = sessionTimeoutMs === opt.ms;
+              return (
+                <button
+                  key={opt.minutes}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    hapticSelection();
+                    playSound('buttonPress', { fromUserGesture: true });
+                    const saved = saveSessionTimeoutMs(opt.ms);
+                    setSessionTimeoutMs(saved);
+                    toast.success(`Session auto-lock set to ${opt.label}.`);
+                  }}
+                  className={`min-h-[40px] rounded-xl border text-xs font-extrabold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-sm'
+                      : 'bg-background border-border text-muted hover:text-foreground'
+                  }`}
+                >
+                  {opt.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-border/70">
+            <p className="text-[11px] text-muted leading-snug">
+              Re-open quickly anytime using Biometrics, MPIN, or Password.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                tapHaptic();
+                playSound('modalOpen', { fromUserGesture: true });
+                lockSessionNow('manual', '/home');
+                toast.info('Session locked. Unlock with Biometrics, MPIN, or Password.');
+                navigate('/login', { replace: true });
+              }}
+              className="min-h-[36px] px-3 rounded-xl bg-blue-500/12 border border-blue-500/25 text-[#1D4ED8] dark:text-sky-300 text-[11.5px] font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:bg-blue-500/20 transition-colors"
+            >
+              <Lock className="h-3.5 w-3.5" /> Lock Now
+            </button>
+          </div>
         </MobileCard>
 
         {/* Theme & Readability */}

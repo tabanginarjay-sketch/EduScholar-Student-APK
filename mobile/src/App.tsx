@@ -8,6 +8,7 @@ import { RealtimeProvider } from './context/RealtimeContext';
 import { MobileShell } from './components/MobileShell';
 import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
 import { MobileLoading } from './components/MobilePrimitives';
+import { SessionTimeoutGuard } from './components/SessionTimeoutGuard';
 
 // Eagerly loaded core startup screens for instant first paint
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
@@ -134,6 +135,7 @@ export const App: React.FC = () => (
       <RealtimeProvider>
         <BrowserRouter>
           <DesktopShowcaseFrame>
+            <SessionTimeoutGuard />
             <Toaster
               position="top-center"
               richColors

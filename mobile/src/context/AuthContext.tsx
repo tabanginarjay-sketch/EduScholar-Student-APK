@@ -14,9 +14,45 @@ import {
   loginWithMpin as apiLoginWithMpin,
 } from '../api/endpoints';
 import { saveQuickProfile, clearMpinPairing, clearQuickProfile } from '../utils/quickUnlock';
+import {
+  touchSessionActivity,
+  clearSessionActivity,
+  isSessionIdleExpired,
+  getSavedSessionTimeoutMs,
+  saveSessionTimeoutNotice,
+  clearSessionTimeoutNotice,
+} from '../utils/sessionTimeout';
 import type { StudentUser } from '../types';
 
 const USER_KEY = 'eduscholar_mobile_user';
+const POST_LOGIN_TARGET_STORAGE_KEY = 'eduscholar_post_login_target';
+
+function readInitialSession(): { token: string | null; user: StudentUser | null } {
+  try {
+    const savedToken = localStorage.getItem(TOKEN_KEY);
+    if (!savedToken) return { token: null, user: null };
+
+    // Enforce inactivity timeout immediately on app open/resume before mounting any protected route
+    if (isSessionIdleExpired()) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.setItem('eduscholar_mobile_onboarded', '1');
+      clearSessionActivity();
+      saveSessionTimeoutNotice({
+        reason: 'timeout',
+        minutes: Math.round(getSavedSessionTimeoutMs() / 60000),
+        at: Date.now(),
+      });
+      return { token: null, user: null };
+    }
+
+    const savedUserRaw = localStorage.getItem(USER_KEY);
+    const savedUser = savedUserRaw ? (JSON.parse(savedUserRaw) as StudentUser) : null;
+    return { token: savedToken, user: savedUser };
+  } catch {
+    return { token: null, user: null };
+  }
+}
 
 interface LoginResult {
   requireOtp?: boolean;
@@ -41,30 +77,22 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
   saveProfile: (payload: Partial<StudentUser>) => Promise<boolean>;
   logout: () => void;
+  lockSessionNow: (reason?: 'manual' | 'timeout', returnPath?: string) => void;
   forgetDeviceProfile: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [token, setToken] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(TOKEN_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const initialSessionRef = useRef<{ token: string | null; user: StudentUser | null } | null>(null);
+  if (initialSessionRef.current === null) {
+    initialSessionRef.current = readInitialSession();
+  }
 
-  const [user, setUser] = useState<StudentUser | null>(() => {
-    try {
-      const saved = localStorage.getItem(USER_KEY);
-      return saved ? (JSON.parse(saved) as StudentUser) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [token, setToken] = useState<string | null>(initialSessionRef.current.token);
+  const [user, setUser] = useState<StudentUser | null>(initialSessionRef.current.user);
 
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(token));
+  const [isLoading, setIsLoading] = useState<boolean>(Boolean(initialSessionRef.current.token));
   const expiredToastGuardRef = useRef<number>(0);
 
   const persistSession = useCallback((nextToken: string, nextUser: StudentUser) => {
@@ -76,6 +104,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(TOKEN_KEY, nextToken);
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     localStorage.setItem('eduscholar_mobile_onboarded', '1');
+    touchSessionActivity();
+    clearSessionTimeoutNotice();
     saveQuickProfile(nextUser);
     setToken(nextToken);
     setUser(nextUser);
@@ -86,9 +116,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
     } catch { }
+    clearSessionActivity();
     setToken(null);
     setUser(null);
   }, []);
+
+  const lockSessionNow = useCallback(
+    (reason: 'manual' | 'timeout' = 'manual', returnPath?: string) => {
+      try {
+        localStorage.setItem('eduscholar_mobile_onboarded', '1');
+        if (
+          returnPath &&
+          returnPath.startsWith('/') &&
+          !['/login', '/welcome', '/register', '/qr-login'].some((p) => returnPath.startsWith(p))
+        ) {
+          sessionStorage.setItem(POST_LOGIN_TARGET_STORAGE_KEY, returnPath);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      saveSessionTimeoutNotice({
+        reason,
+        minutes: Math.round(getSavedSessionTimeoutMs() / 60000),
+        at: Date.now(),
+      });
+      logout();
+    },
+    [logout]
+  );
 
   const forgetDeviceProfile = useCallback(() => {
     clearQuickProfile();
@@ -265,6 +320,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshUser,
         saveProfile,
         logout,
+        lockSessionNow,
         forgetDeviceProfile,
       }}
     >
