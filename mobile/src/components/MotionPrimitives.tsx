@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { WifiOff, RefreshCw, Bell, AlertCircle } from 'lucide-react';
 import {
@@ -19,44 +19,121 @@ import {
 export { SPRING_SNAPPY, SPRING_GENTLE, EASE_SMOOTH, DURATION };
 
 /**
- * Signature GovServe flowing royal-blue & warm-gold decorative wave ribbon.
- * Pure lightweight SVG (zero image assets, crisp at any DPI, pointer-events-none).
+ * Signature GovServe living royal-blue, cerulean & QC warm-gold flowing liquid wave ribbon.
+ * Seamless 800px 2-period tiled SVG layers gliding on the GPU at 60fps with opposing wave
+ * velocities so crests and troughs continuously undulate with zero visible seams.
  */
 export const GovServeRibbonAccent: React.FC<{
   className?: string;
   flip?: boolean;
-}> = ({ className = '', flip = false }) => (
-  <svg
-    viewBox="0 0 430 64"
-    fill="none"
-    preserveAspectRatio="none"
-    aria-hidden="true"
-    className={`pointer-events-none select-none w-full ${flip ? 'scale-x-[-1]' : ''} ${className}`}
-  >
-    <path
-      d="M0 44C76 14 166 8 258 28C326 42 384 40 430 16V64H0V44Z"
-      fill="url(#govserveGoldWave)"
-      fillOpacity="0.9"
-    />
-    <path
-      d="M0 50C84 22 174 18 264 36C332 50 388 46 430 24V64H0V50Z"
-      fill="url(#govserveRoyalWave)"
-      fillOpacity="0.95"
-    />
-    <defs>
-      <linearGradient id="govserveGoldWave" x1="0" y1="20" x2="430" y2="54" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#F59E0B" />
-        <stop offset="0.52" stopColor="#FBBF24" />
-        <stop offset="1" stopColor="#D97706" />
-      </linearGradient>
-      <linearGradient id="govserveRoyalWave" x1="0" y1="24" x2="430" y2="64" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#1D4ED8" />
-        <stop offset="0.55" stopColor="#2563EB" />
-        <stop offset="1" stopColor="#1E3A8A" />
-      </linearGradient>
-    </defs>
-  </svg>
-);
+}> = ({ className = '', flip = false }) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const goldFillId = `govserveGoldWaveFill-${uid}`;
+  const goldStrokeId = `govserveGoldWaveCrest-${uid}`;
+  const midFillId = `govserveMidWaveFill-${uid}`;
+  const royalFillId = `govserveRoyalWaveFill-${uid}`;
+  const royalStrokeId = `govserveRoyalWaveCrest-${uid}`;
+
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="govserve-animated-ribbon-wave"
+      className={`pointer-events-none select-none overflow-hidden ${flip ? 'scale-x-[-1]' : ''} ${className}`}
+    >
+      {/* Back Layer: Counter-flowing luminous QC Gold shimmer wave */}
+      <svg
+        viewBox="0 0 800 64"
+        fill="none"
+        preserveAspectRatio="none"
+        className="govserve-ribbon-back absolute bottom-0 h-full opacity-90"
+      >
+        <path
+          d="M0 30 Q 100 6 200 30 T 400 30 T 600 30 T 800 30 L 800 64 L 0 64 Z"
+          fill={`url(#${goldFillId})`}
+        />
+        <path
+          d="M0 30 Q 100 6 200 30 T 400 30 T 600 30 T 800 30"
+          stroke={`url(#${goldStrokeId})`}
+          strokeWidth="2.8"
+          strokeLinecap="round"
+        />
+        <defs>
+          <linearGradient id={goldFillId} x1="0" y1="8" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#FBBF24" stopOpacity="0.44" />
+            <stop offset="0.58" stopColor="#F59E0B" stopOpacity="0.26" />
+            <stop offset="1" stopColor="#D97706" stopOpacity="0.14" />
+          </linearGradient>
+          <linearGradient id={goldStrokeId} x1="0" y1="0" x2="800" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#F59E0B" />
+            <stop offset="0.25" stopColor="#FDE68A" />
+            <stop offset="0.5" stopColor="#F59E0B" />
+            <stop offset="0.75" stopColor="#FDE68A" />
+            <stop offset="1" stopColor="#F59E0B" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      {/* Mid Layer: Cerulean-Sky translucent liquid wave */}
+      <svg
+        viewBox="0 0 800 64"
+        fill="none"
+        preserveAspectRatio="none"
+        className="govserve-ribbon-mid absolute bottom-0 h-[88%] opacity-85"
+      >
+        <path
+          d="M0 34 Q 100 56 200 34 T 400 34 T 600 34 T 800 34 L 800 64 L 0 64 Z"
+          fill={`url(#${midFillId})`}
+        />
+        <path
+          d="M0 34 Q 100 56 200 34 T 400 34 T 600 34 T 800 34"
+          stroke="rgba(186, 230, 253, 0.72)"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        <defs>
+          <linearGradient id={midFillId} x1="0" y1="16" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#38BDF8" stopOpacity="0.46" />
+            <stop offset="0.6" stopColor="#2563EB" stopOpacity="0.62" />
+            <stop offset="1" stopColor="#1E3A8A" stopOpacity="0.72" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      {/* Front Layer: Deep GovServe Royal-Blue silk wave */}
+      <svg
+        viewBox="0 0 800 64"
+        fill="none"
+        preserveAspectRatio="none"
+        className="govserve-ribbon-front absolute bottom-0 h-[76%] opacity-95"
+      >
+        <path
+          d="M0 34 Q 100 12 200 34 T 400 34 T 600 34 T 800 34 L 800 64 L 0 64 Z"
+          fill={`url(#${royalFillId})`}
+        />
+        <path
+          d="M0 34 Q 100 12 200 34 T 400 34 T 600 34 T 800 34"
+          stroke={`url(#${royalStrokeId})`}
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <defs>
+          <linearGradient id={royalFillId} x1="0" y1="16" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#2563EB" stopOpacity="0.88" />
+            <stop offset="0.52" stopColor="#1D4ED8" stopOpacity="0.94" />
+            <stop offset="1" stopColor="#172554" stopOpacity="0.96" />
+          </linearGradient>
+          <linearGradient id={royalStrokeId} x1="0" y1="0" x2="800" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#93C5FD" stopOpacity="0.82" />
+            <stop offset="0.25" stopColor="#FDE68A" stopOpacity="0.92" />
+            <stop offset="0.5" stopColor="#93C5FD" stopOpacity="0.82" />
+            <stop offset="0.75" stopColor="#FDE68A" stopOpacity="0.92" />
+            <stop offset="1" stopColor="#93C5FD" stopOpacity="0.82" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+  );
+};
 
 /**
  * Seamless dual-layer flowing Liquid Wave inspired by the GovServe ribbon.
@@ -64,71 +141,78 @@ export const GovServeRibbonAccent: React.FC<{
  */
 export const GovServeLiquidWave: React.FC<{
   className?: string;
-}> = ({ className = '' }) => (
-  <div
-    aria-hidden="true"
-    className={`pointer-events-none select-none overflow-hidden ${className}`}
-  >
-    {/* Back subtle sky-to-gold shimmer wave */}
-    <svg
-      viewBox="0 0 800 56"
-      fill="none"
-      preserveAspectRatio="none"
-      className="govserve-wave-track-slow absolute inset-x-0 bottom-0 h-full opacity-55 dark:opacity-45"
-    >
-      <path
-        d="M0 30 Q 100 10 200 30 T 400 30 T 600 30 T 800 30 L 800 56 L 0 56 Z"
-        fill="url(#liquidWaveBackFill)"
-      />
-      <path
-        d="M0 30 Q 100 10 200 30 T 400 30 T 600 30 T 800 30"
-        stroke="url(#liquidWaveCrest)"
-        strokeWidth="2.2"
-        strokeOpacity="0.7"
-      />
-      <defs>
-        <linearGradient id="liquidWaveBackFill" x1="0" y1="16" x2="800" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#93C5FD" stopOpacity="0.28" />
-          <stop offset="0.5" stopColor="#60A5FA" stopOpacity="0.34" />
-          <stop offset="1" stopColor="#93C5FD" stopOpacity="0.28" />
-        </linearGradient>
-        <linearGradient id="liquidWaveCrest" x1="0" y1="0" x2="800" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#60A5FA" />
-          <stop offset="0.28" stopColor="#FBBF24" />
-          <stop offset="0.62" stopColor="#3B82F6" />
-          <stop offset="0.88" stopColor="#FBBF24" />
-          <stop offset="1" stopColor="#60A5FA" />
-        </linearGradient>
-      </defs>
-    </svg>
+}> = ({ className = '' }) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const backFillId = `liquidWaveBackFill-${uid}`;
+  const crestId = `liquidWaveCrest-${uid}`;
+  const frontFillId = `liquidWaveFrontFill-${uid}`;
 
-    {/* Front GovServe Royal Blue liquid wave */}
-    <svg
-      viewBox="0 0 800 56"
-      fill="none"
-      preserveAspectRatio="none"
-      className="govserve-wave-track absolute inset-x-0 bottom-0 h-[86%] opacity-45 dark:opacity-65"
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none select-none overflow-hidden ${className}`}
     >
-      <path
-        d="M0 34 Q 100 16 200 34 T 400 34 T 600 34 T 800 34 L 800 56 L 0 56 Z"
-        fill="url(#liquidWaveFrontFill)"
-      />
-      <path
-        d="M0 34 Q 100 16 200 34 T 400 34 T 600 34 T 800 34"
-        stroke="rgba(191, 219, 254, 0.72)"
-        strokeWidth="1.25"
-      />
-      <defs>
-        <linearGradient id="liquidWaveFrontFill" x1="0" y1="20" x2="800" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#1D4ED8" stopOpacity="0.32" />
-          <stop offset="0.35" stopColor="#2563EB" stopOpacity="0.4" />
-          <stop offset="0.7" stopColor="#3B82F6" stopOpacity="0.34" />
-          <stop offset="1" stopColor="#1D4ED8" stopOpacity="0.32" />
-        </linearGradient>
-      </defs>
-    </svg>
-  </div>
-);
+      {/* Back subtle sky-to-gold shimmer wave */}
+      <svg
+        viewBox="0 0 800 56"
+        fill="none"
+        preserveAspectRatio="none"
+        className="govserve-wave-track-slow absolute bottom-0 h-full opacity-60 dark:opacity-50"
+      >
+        <path
+          d="M0 30 Q 100 10 200 30 T 400 30 T 600 30 T 800 30 L 800 56 L 0 56 Z"
+          fill={`url(#${backFillId})`}
+        />
+        <path
+          d="M0 30 Q 100 10 200 30 T 400 30 T 600 30 T 800 30"
+          stroke={`url(#${crestId})`}
+          strokeWidth="2.2"
+          strokeOpacity="0.78"
+        />
+        <defs>
+          <linearGradient id={backFillId} x1="0" y1="16" x2="800" y2="56" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#93C5FD" stopOpacity="0.3" />
+            <stop offset="0.5" stopColor="#60A5FA" stopOpacity="0.38" />
+            <stop offset="1" stopColor="#93C5FD" stopOpacity="0.3" />
+          </linearGradient>
+          <linearGradient id={crestId} x1="0" y1="0" x2="800" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#60A5FA" />
+            <stop offset="0.25" stopColor="#FBBF24" />
+            <stop offset="0.5" stopColor="#3B82F6" />
+            <stop offset="0.75" stopColor="#FBBF24" />
+            <stop offset="1" stopColor="#60A5FA" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      {/* Front GovServe Royal Blue liquid wave */}
+      <svg
+        viewBox="0 0 800 56"
+        fill="none"
+        preserveAspectRatio="none"
+        className="govserve-wave-track absolute bottom-0 h-[86%] opacity-50 dark:opacity-70"
+      >
+        <path
+          d="M0 34 Q 100 16 200 34 T 400 34 T 600 34 T 800 34 L 800 56 L 0 56 Z"
+          fill={`url(#${frontFillId})`}
+        />
+        <path
+          d="M0 34 Q 100 16 200 34 T 400 34 T 600 34 T 800 34"
+          stroke="rgba(191, 219, 254, 0.78)"
+          strokeWidth="1.4"
+        />
+        <defs>
+          <linearGradient id={frontFillId} x1="0" y1="20" x2="800" y2="56" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#1D4ED8" stopOpacity="0.34" />
+            <stop offset="0.35" stopColor="#2563EB" stopOpacity="0.44" />
+            <stop offset="0.7" stopColor="#3B82F6" stopOpacity="0.36" />
+            <stop offset="1" stopColor="#1D4ED8" stopOpacity="0.34" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+  );
+};
 
 export const StaggerList: React.FC<{
   children: React.ReactNode;

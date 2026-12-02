@@ -486,6 +486,7 @@ export const QrLoginScreen: React.FC = () => {
         title="Scan Scholar ID"
         subtitle="Secure QCYDO Quick Sign-In"
         variant="navy"
+        showWave
         onBack={() => {
           stopCamera();
           navigate('/login');

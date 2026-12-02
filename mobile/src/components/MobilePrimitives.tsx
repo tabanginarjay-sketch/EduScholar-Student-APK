@@ -7,7 +7,7 @@ import type { StatusTone } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
 import { playSound } from '../utils/soundManager';
 import { SPRING_SHEET } from '../utils/motion';
-import { ShakeOnError } from './MotionPrimitives';
+import { GovServeRibbonAccent, ShakeOnError } from './MotionPrimitives';
 
 export const StatusPill: React.FC<{
   label: string;
@@ -172,9 +172,14 @@ export const SubScreenHeader: React.FC<{
   onBack: () => void;
   rightSlot?: React.ReactNode;
   variant?: 'surface' | 'navy';
-}> = ({ title, subtitle, onBack, rightSlot }) => {
+  showWave?: boolean;
+}> = ({ title, subtitle, onBack, rightSlot, showWave = false }) => {
   return (
-    <header className="sticky top-0 z-30 shrink-0 relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+6px)] pb-2.5 px-3.5 rounded-b-[26px] shadow-[0_14px_34px_-12px_rgba(8,20,52,0.54)] border-b border-blue-400/25">
+    <header
+      className={`sticky top-0 z-30 shrink-0 relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+6px)] ${
+        showWave ? 'pb-6' : 'pb-2.5'
+      } px-3.5 rounded-b-[26px] shadow-[0_14px_34px_-12px_rgba(8,20,52,0.54)] border-b border-blue-400/25`}
+    >
       {/* Subtle Living Royal Aurora Glow Orbs */}
       <div
         aria-hidden="true"
@@ -210,11 +215,14 @@ export const SubScreenHeader: React.FC<{
         </div>
         {rightSlot && <div className="shrink-0">{rightSlot}</div>}
       </div>
-      {/* Flowing Royal-Blue to QC-Gold Bottom Accent Line */}
-      <div
-        aria-hidden="true"
-        className="h-[2.5px] absolute inset-x-0 bottom-0 prestige-trim-flow opacity-90"
-      />
+      {showWave ? (
+        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-5 opacity-90" />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="h-[2.5px] absolute inset-x-0 bottom-0 prestige-trim-flow opacity-90"
+        />
+      )}
     </header>
   );
 };

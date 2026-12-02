@@ -631,7 +631,7 @@ export const LoginScreen: React.FC = () => {
       className="mobile-shell-frame liquid-glass-canvas w-full h-[100dvh] lg:h-full min-h-0 overflow-x-clip overflow-y-auto no-scrollbar [container-type:size] text-foreground flex flex-col transition-colors duration-300"
     >
       {/* PRESTIGE LIVING ROYAL NAVY AURORA HEADER (Matching Home Page Aesthetic) */}
-      <header className="relative overflow-hidden shrink-0 hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+clamp(8px,1.4cqh,14px))] pb-[clamp(20px,3.4cqh,32px)] px-4 sm:px-5 rounded-b-[28px] shadow-[0_16px_38px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25">
+      <header className="relative overflow-hidden shrink-0 hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+clamp(8px,1.4cqh,14px))] pb-[clamp(28px,4.4cqh,40px)] px-4 sm:px-5 rounded-b-[28px] shadow-[0_16px_38px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25">
         {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
         <div
           aria-hidden="true"
@@ -701,7 +701,7 @@ export const LoginScreen: React.FC = () => {
             </div>
           </div>
         </div>
-        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-6 opacity-70" />
+        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-8 opacity-95" />
       </header>
 
       {/* MAIN CONTENT AREA (Fluid zero-scroll vertical rhythm from compact 320x568 to flagship phones) */}

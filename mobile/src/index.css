@@ -870,7 +870,10 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-ambient-glow,
   .govserve-wave-track,
-  .govserve-wave-track-slow {
+  .govserve-wave-track-slow,
+  .govserve-ribbon-back,
+  .govserve-ribbon-mid,
+  .govserve-ribbon-front {
     animation: none !important;
   }
   .hero-ambient-glow {
@@ -880,7 +883,10 @@
 
 :root[data-motion="reduced"] .hero-ambient-glow,
 :root[data-motion="reduced"] .govserve-wave-track,
-:root[data-motion="reduced"] .govserve-wave-track-slow {
+:root[data-motion="reduced"] .govserve-wave-track-slow,
+:root[data-motion="reduced"] .govserve-ribbon-back,
+:root[data-motion="reduced"] .govserve-ribbon-mid,
+:root[data-motion="reduced"] .govserve-ribbon-front {
   animation: none !important;
 }
 
@@ -893,16 +899,53 @@
   }
 }
 
+@keyframes govserveWaveFlowReverse {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
 .govserve-wave-track {
   width: 200%;
+  max-width: none;
+  left: 0;
   will-change: transform;
-  animation: govserveWaveFlow 13s linear infinite;
+  animation: govserveWaveFlow 7.2s linear infinite;
 }
 
 .govserve-wave-track-slow {
   width: 200%;
+  max-width: none;
+  left: 0;
   will-change: transform;
-  animation: govserveWaveFlow 19s linear infinite reverse;
+  animation: govserveWaveFlowReverse 10.8s linear infinite;
+}
+
+.govserve-ribbon-back {
+  width: 200%;
+  max-width: none;
+  left: 0;
+  will-change: transform;
+  animation: govserveWaveFlowReverse 8.4s linear infinite;
+}
+
+.govserve-ribbon-mid {
+  width: 200%;
+  max-width: none;
+  left: 0;
+  will-change: transform;
+  animation: govserveWaveFlow 6.2s linear infinite;
+}
+
+.govserve-ribbon-front {
+  width: 200%;
+  max-width: none;
+  left: 0;
+  will-change: transform;
+  animation: govserveWaveFlow 4.8s linear infinite;
 }
 
 /* Premium Card Elevation & Tactile Hover/Press Feedback */

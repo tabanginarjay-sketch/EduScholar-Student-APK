@@ -74,6 +74,7 @@ export const RegisterScreen: React.FC = () => {
         title="Create Student Account"
         subtitle="Quezon City GovServe EduScholar"
         variant="navy"
+        showWave
         onBack={() => navigate('/login')}
       />
 

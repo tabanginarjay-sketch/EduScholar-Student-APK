@@ -250,25 +250,38 @@ export const SessionLockScreen: React.FC = () => {
       data-testid="session-lock-screen"
       className="mobile-shell-frame min-h-[100dvh] flex flex-col bg-[#EEF4FF] dark:bg-[#050C1D] text-foreground overflow-x-hidden"
     >
-      {/* Compact Theme-Matched GovServe Header */}
-      <header className="relative overflow-hidden bg-gradient-to-b from-[#EEF4FD] via-[#E5EFFD] to-[#DCE9FC] dark:from-[#060D1C] dark:via-[#0B1C3D] dark:to-[#112B66] text-[#0B1B38] dark:text-white px-5 safe-pt-4 pb-10 shrink-0 border-b border-blue-200/70 dark:border-blue-400/20">
+      {/* Prestige Living Royal Navy Aurora Header with Flowing Liquid Wave */}
+      <header className="relative overflow-hidden hero-navy-mesh text-white px-5 safe-pt-4 pb-12 shrink-0 rounded-b-[28px] shadow-[0_16px_38px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25">
+        <div
+          aria-hidden="true"
+          className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-48 w-48 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)] blur-[2px]"
+        />
+        <div
+          aria-hidden="true"
+          className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[2px]"
+        />
+        <div
+          aria-hidden="true"
+          className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
+        />
+
         <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/80 dark:bg-white/12 border border-blue-200/80 dark:border-white/20 text-[11px] font-bold text-[#1D4ED8] dark:text-sky-200 shadow-xs">
-            <Lock className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-sky-300" />
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/14 border border-white/20 backdrop-blur-md text-[11px] font-bold text-sky-200 shadow-xs">
+            <Lock className="h-3.5 w-3.5 text-amber-300" />
             <span>
               {lockReason === 'timeout'
                 ? `Auto-Locked • ${timeoutLabel} idle`
                 : 'Session Locked'}
             </span>
           </div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#334E7B] dark:text-blue-100/90">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-300" />
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-100/90">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
             <span>GovServe Secured</span>
           </div>
         </div>
 
         <div className="relative z-10 flex items-center gap-3.5">
-          <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] dark:bg-white/15 border-2 border-white dark:border-white/35 text-white font-heading font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden shadow-md">
+          <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] ring-2 ring-amber-300/70 text-white font-heading font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden shadow-md">
             {avatarUrl ? (
               <img src={avatarUrl} alt={studentName} className="h-full w-full object-cover" />
             ) : (
@@ -276,21 +289,21 @@ export const SessionLockScreen: React.FC = () => {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-200/90">
+            <p className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-amber-300">
               Account Stays Signed In
             </p>
-            <h1 className="font-heading font-extrabold text-[20px] leading-tight text-[#0B1B38] dark:text-white truncate">
-              Hi, {firstName}
+            <h1 className="font-heading font-extrabold text-[20px] leading-tight text-white truncate">
+              Hi, <span className="gold-text-shimmer">{firstName}</span>
             </h1>
             {studentEmail && (
-              <p className="text-[12px] text-[#475569] dark:text-blue-100/80 truncate mt-0.5">
+              <p className="text-[12px] text-blue-100/80 truncate mt-0.5">
                 {maskEmailHint(studentEmail)}
               </p>
             )}
           </div>
         </div>
 
-        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-8 opacity-45 dark:opacity-85" />
+        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-8 opacity-95" />
       </header>
 
       {/* Main Frosted Glass PIN / Biometrics Unlock Card */}
@@ -302,7 +315,7 @@ export const SessionLockScreen: React.FC = () => {
           aria-label="Unlock EduScholar Session"
           className="rounded-[28px] overflow-hidden glass-hero-card border border-blue-200/75 dark:border-blue-400/25 shadow-[0_20px_50px_-16px_rgba(7,20,48,0.28)]"
         >
-          <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8]" />
+          <div className="h-[3.5px] w-full prestige-trim-flow" />
 
           <div className="p-5 space-y-4">
             <div className="text-center space-y-1">

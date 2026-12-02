@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { MobileButton } from '../components/MobilePrimitives';
 import { tapHaptic } from '../utils/serverConfig';
-import { EASE_SMOOTH } from '../components/MotionPrimitives';
+import { EASE_SMOOTH, GovServeRibbonAccent } from '../components/MotionPrimitives';
 
 export const ONBOARDING_KEY = 'eduscholar_mobile_onboarded';
 
@@ -173,7 +173,7 @@ export const WelcomeScreen: React.FC = () => {
       </div>
 
       {/* Footer Step Dots & CTA */}
-      <div className="space-y-4">
+      <div className="relative z-10 space-y-4">
         <div className="flex items-center justify-center gap-2">
           {SLIDES.map((_, i) => (
             <button
@@ -205,6 +205,9 @@ export const WelcomeScreen: React.FC = () => {
           Swipe left or right • Quezon City Youth Development Office
         </p>
       </div>
+
+      {/* Living GovServe Flowing Wave Ribbon along Bottom Edge */}
+      <GovServeRibbonAccent className="absolute inset-x-0 bottom-0 h-10 opacity-50" />
     </div>
   );
 };
