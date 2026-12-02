@@ -432,30 +432,40 @@ export const ScholarIdScreen: React.FC = () => {
           </StaggerList>
         )}
 
-        {/* High-Contrast QR Pass Sheet */}
+        {/* High-Contrast QR Pass Sheet (Fluidly adapts from compact 320x568 phones to flagship displays with zero scroll) */}
         <BottomSheet
           open={showQrSheet}
           onClose={() => setShowQrSheet(false)}
           title="Official Verification QR Pass"
           subtitle="Present to QCYDO, School Registrar, or City Treasury"
         >
-          <div className="flex flex-col items-center text-center space-y-3">
-            <div className="p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
-              <QRCodeSVG value={qrPayload} size={192} level="H" />
+          <div className="flex flex-col items-center text-center gap-[clamp(8px,1.5cqh,13px)]">
+            <div className="p-[clamp(8px,1.5cqh,14px)] bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+              <QRCodeSVG
+                value={qrPayload}
+                size={200}
+                level="H"
+                style={{
+                  width: 'clamp(124px, 24cqh, 192px)',
+                  height: 'clamp(124px, 24cqh, 192px)',
+                }}
+              />
             </div>
 
             <div className="space-y-0.5">
-              <p className="font-heading font-extrabold text-[15px] text-foreground">{fullName}</p>
+              <p className="font-heading font-extrabold text-[clamp(13.5px,2cqh,15px)] text-foreground leading-tight">
+                {fullName}
+              </p>
               <p className="text-xs font-mono font-extrabold text-primary">{studentId}</p>
-              <p className="text-[11.5px] text-muted">{school}</p>
+              <p className="text-[11px] text-muted leading-tight">{school}</p>
             </div>
 
-            <div className="w-full px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-900/60 text-[11px] text-amber-900 dark:text-amber-200 font-semibold flex items-center justify-center gap-1.5">
+            <div className="w-full px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-900/60 text-[10.5px] text-amber-900 dark:text-amber-200 font-semibold flex items-center justify-center gap-1.5">
               <Sun className="h-3.5 w-3.5 shrink-0" />
               <span>Raise screen brightness for fast scanner reading</span>
             </div>
 
-            <MobileButton className="w-full" onClick={handleCopyId}>
+            <MobileButton size="md" className="w-full" onClick={handleCopyId}>
               <Copy className="h-4 w-4" /> Copy Scholar ID Number
             </MobileButton>
 

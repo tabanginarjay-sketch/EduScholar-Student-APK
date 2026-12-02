@@ -368,11 +368,11 @@ export const MpinPinPad: React.FC<{
         )}
       </div>
 
-      {/* Tactile 3x4 Mobile Keypad */}
+      {/* Tactile 3x4 Mobile Keypad (Adapts cleanly on compact 568px–640px screens) */}
       <div
         role="group"
         aria-label="MPIN numeric keypad"
-        className="grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto"
+        className="grid grid-cols-3 gap-2 max-w-[260px] mx-auto"
       >
         {keys.map((k, idx) => {
           if (k === '') {
@@ -387,7 +387,7 @@ export const MpinPinPad: React.FC<{
                 disabled={isLocked || value.length === 0}
                 aria-label="Delete digit"
                 onClick={popDigit}
-                className="h-14 rounded-2xl glass-tile inline-flex items-center justify-center text-muted hover:text-foreground disabled:opacity-35 cursor-pointer"
+                className="h-[clamp(44px,6.8cqh,56px)] rounded-2xl glass-tile inline-flex items-center justify-center text-muted hover:text-foreground disabled:opacity-35 cursor-pointer"
               >
                 <Delete className="h-5 w-5" />
               </motion.button>
@@ -400,7 +400,7 @@ export const MpinPinPad: React.FC<{
               type="button"
               disabled={isLocked}
               onClick={() => pushDigit(k)}
-              className="h-14 rounded-2xl glass-tile font-heading font-extrabold text-xl text-foreground hover:border-blue-400/50 active:bg-blue-500/12 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+              className="h-[clamp(44px,6.8cqh,56px)] rounded-2xl glass-tile font-heading font-extrabold text-[clamp(17px,2.6cqh,20px)] text-foreground hover:border-blue-400/50 active:bg-blue-500/12 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
             >
               {k}
             </motion.button>

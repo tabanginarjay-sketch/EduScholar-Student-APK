@@ -646,13 +646,14 @@ async function run() {
     }
 
     // Verify Dark Mode persists across reload, then switch back to Light Mode via Settings for Desktop Showcase
+    await cdp.evalExpr(`window.__preDarkReload = true`);
     await cdp.send('Page.reload');
     await cdp.evalExpr(`
       new Promise((resolve, reject) => {
         const t0 = Date.now();
         const check = () => {
-          if (document.body.innerText.includes('Elena')) return resolve(true);
-          if (Date.now() - t0 > 8000) return reject(new Error('Dark reload check timed out'));
+          if (!window.__preDarkReload && document.body?.innerText?.includes('Elena')) return resolve(true);
+          if (Date.now() - t0 > 10000) return reject(new Error('Dark reload check timed out'));
           setTimeout(check, 80);
         };
         check();
@@ -804,24 +805,35 @@ async function run() {
         const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
 
-        // Verify BottomSheet portals cleanly ABOVE bottom nav dock & fits without scroll on Scholar ID QR Pass and Vault Upload
+        // Verify BottomSheet portals cleanly ABOVE bottom nav dock & fits without scroll across compact (320x568, 360x640) & standard (390x844) phones
         if (item.route === '/scholar-id') {
           await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /Zoom QR Pass/i.test(b.innerText))?.click()`);
           await new Promise((r) => setTimeout(r, 450));
-          const qrSheetCheck = await cdp.evalExpr(`(() => {
-            const dlg = document.querySelector('[data-bottom-sheet-open="true"]');
-            const body = dlg?.querySelector('.overflow-y-auto');
-            return {
-              portaledDirectChild: Boolean(dlg && dlg.parentElement && (dlg.parentElement.id === 'mobile-viewport-root' || dlg.parentElement === document.body)),
-              needsScroll: body ? body.scrollHeight - body.clientHeight > 4 : true,
-              scrollDiff: body ? body.scrollHeight - body.clientHeight : -1,
-            };
-          })()`);
-          if (!qrSheetCheck.portaledDirectChild || qrSheetCheck.needsScroll) {
-            throw new Error('QR Pass BottomSheet failed no-scroll/portal check: ' + JSON.stringify(qrSheetCheck));
+          for (const vp of [
+            { w: 390, h: 844, shot: 'qr_pass_sheet_fixed.png' },
+            { w: 360, h: 640, shot: 'qr_pass_small_360x640.png' },
+            { w: 320, h: 568, shot: null },
+          ]) {
+            await cdp.send('Emulation.setDeviceMetricsOverride', { width: vp.w, height: vp.h, deviceScaleFactor: 2, mobile: true });
+            await new Promise((r) => setTimeout(r, 250));
+            const qrSheetCheck = await cdp.evalExpr(`(() => {
+              const dlg = document.querySelector('[data-bottom-sheet-open="true"]');
+              const body = dlg?.querySelector('.overflow-y-auto');
+              return {
+                portaledDirectChild: Boolean(dlg && dlg.parentElement && (dlg.parentElement.id === 'mobile-viewport-root' || dlg.parentElement === document.body)),
+                needsScroll: body ? body.scrollHeight - body.clientHeight > 4 : true,
+                scrollDiff: body ? body.scrollHeight - body.clientHeight : -1,
+              };
+            })()`);
+            if (!qrSheetCheck.portaledDirectChild || qrSheetCheck.needsScroll) {
+              throw new Error(`QR Pass BottomSheet failed no-scroll/portal check at ${vp.w}x${vp.h}: ` + JSON.stringify(qrSheetCheck));
+            }
+            if (vp.shot) {
+              const sQr = await cdp.send('Page.captureScreenshot', { format: 'png' });
+              fs.writeFileSync(path.join(screenshotDir, vp.shot), Buffer.from(sQr.data, 'base64'));
+            }
           }
-          const sQr = await cdp.send('Page.captureScreenshot', { format: 'png' });
-          fs.writeFileSync(path.join(screenshotDir, 'qr_pass_sheet_fixed.png'), Buffer.from(sQr.data, 'base64'));
+          await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
           await cdp.evalExpr(`document.querySelector('[data-bottom-sheet-open="true"] button[aria-label="Close"]')?.click()`);
           await new Promise((r) => setTimeout(r, 300));
         }
@@ -829,20 +841,31 @@ async function run() {
         if (item.route === '/vault') {
           await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /^\\s*Upload\\s*$/i.test(b.innerText))?.click()`);
           await new Promise((r) => setTimeout(r, 450));
-          const vaultSheetCheck = await cdp.evalExpr(`(() => {
-            const dlg = document.querySelector('[data-bottom-sheet-open="true"]');
-            const body = dlg?.querySelector('.overflow-y-auto');
-            return {
-              portaledDirectChild: Boolean(dlg && dlg.parentElement && (dlg.parentElement.id === 'mobile-viewport-root' || dlg.parentElement === document.body)),
-              needsScroll: body ? body.scrollHeight - body.clientHeight > 4 : true,
-              scrollDiff: body ? body.scrollHeight - body.clientHeight : -1,
-            };
-          })()`);
-          if (!vaultSheetCheck.portaledDirectChild || vaultSheetCheck.needsScroll) {
-            throw new Error('Vault Upload BottomSheet failed no-scroll/portal check: ' + JSON.stringify(vaultSheetCheck));
+          for (const vp of [
+            { w: 390, h: 844, shot: 'vault_upload_sheet_fixed.png' },
+            { w: 360, h: 640, shot: 'vault_upload_small_360x640.png' },
+            { w: 320, h: 568, shot: null },
+          ]) {
+            await cdp.send('Emulation.setDeviceMetricsOverride', { width: vp.w, height: vp.h, deviceScaleFactor: 2, mobile: true });
+            await new Promise((r) => setTimeout(r, 250));
+            const vaultSheetCheck = await cdp.evalExpr(`(() => {
+              const dlg = document.querySelector('[data-bottom-sheet-open="true"]');
+              const body = dlg?.querySelector('.overflow-y-auto');
+              return {
+                portaledDirectChild: Boolean(dlg && dlg.parentElement && (dlg.parentElement.id === 'mobile-viewport-root' || dlg.parentElement === document.body)),
+                needsScroll: body ? body.scrollHeight - body.clientHeight > 4 : true,
+                scrollDiff: body ? body.scrollHeight - body.clientHeight : -1,
+              };
+            })()`);
+            if (!vaultSheetCheck.portaledDirectChild || vaultSheetCheck.needsScroll) {
+              throw new Error(`Vault Upload BottomSheet failed no-scroll/portal check at ${vp.w}x${vp.h}: ` + JSON.stringify(vaultSheetCheck));
+            }
+            if (vp.shot) {
+              const sUpload = await cdp.send('Page.captureScreenshot', { format: 'png' });
+              fs.writeFileSync(path.join(screenshotDir, vp.shot), Buffer.from(sUpload.data, 'base64'));
+            }
           }
-          const sUpload = await cdp.send('Page.captureScreenshot', { format: 'png' });
-          fs.writeFileSync(path.join(screenshotDir, 'vault_upload_sheet_fixed.png'), Buffer.from(sUpload.data, 'base64'));
+          await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
           await cdp.evalExpr(`document.querySelector('[data-bottom-sheet-open="true"] button[aria-label="Close"]')?.click()`);
           await new Promise((r) => setTimeout(r, 300));
         }

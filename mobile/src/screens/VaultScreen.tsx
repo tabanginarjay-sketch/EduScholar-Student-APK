@@ -917,7 +917,7 @@ export const VaultScreen: React.FC = () => {
           title="Upload Existing File"
           subtitle="Choose a PDF or photo from your phone (max 10 MB)"
         >
-          <form onSubmit={handleUploadSubmit} className="space-y-3">
+          <form onSubmit={handleUploadSubmit} className="flex flex-col gap-[clamp(8px,1.5cqh,12px)]">
             <input
               ref={pickerRef}
               type="file"
@@ -933,33 +933,33 @@ export const VaultScreen: React.FC = () => {
                   setUploadOpen(false);
                   launchScanner(category, docName || category.replace(/[^A-Za-z0-9]+/g, '_'));
                 }}
-                className="min-h-[70px] rounded-2xl border-2 border-dashed border-primary/45 bg-blue-50/60 dark:bg-blue-950/30 flex flex-col items-center justify-center gap-1 text-primary cursor-pointer"
+                className="min-h-[clamp(56px,9cqh,72px)] rounded-2xl border-2 border-dashed border-primary/45 bg-blue-50/60 dark:bg-blue-950/30 flex flex-col items-center justify-center gap-1 text-primary cursor-pointer"
               >
-                <ScanLine className="h-5 w-5" />
+                <ScanLine className="h-4.5 w-4.5" />
                 <span className="text-xs font-extrabold">Use PDF Scanner</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => pickerRef.current?.click()}
-                className="min-h-[70px] rounded-2xl border-2 border-dashed border-border bg-background flex flex-col items-center justify-center gap-1 text-foreground cursor-pointer"
+                className="min-h-[clamp(56px,9cqh,72px)] rounded-2xl border-2 border-dashed border-border bg-background flex flex-col items-center justify-center gap-1 text-foreground cursor-pointer"
               >
-                <UploadCloud className="h-5 w-5 text-primary" />
+                <UploadCloud className="h-4.5 w-4.5 text-primary" />
                 <span className="text-xs font-extrabold">Choose File</span>
               </button>
             </div>
 
             {file && (
-              <div className="p-3 rounded-2xl bg-background border border-border flex items-center gap-3">
+              <div className="p-2.5 rounded-2xl bg-background border border-border flex items-center gap-2.5">
                 {filePreview ? (
                   <img
                     src={filePreview}
                     alt="Preview"
-                    className="h-12 w-12 rounded-xl object-cover shrink-0"
+                    className="h-10 w-10 rounded-xl object-cover shrink-0"
                   />
                 ) : (
-                  <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center shrink-0">
-                    <FileText className="h-5 w-5" />
+                  <div className="h-10 w-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center shrink-0">
+                    <FileText className="h-4.5 w-4.5" />
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
@@ -969,12 +969,12 @@ export const VaultScreen: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className="text-xs font-bold text-foreground">Requirement Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
+                className="w-full h-[clamp(38px,5.6cqh,44px)] px-3 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -984,19 +984,19 @@ export const VaultScreen: React.FC = () => {
               </select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className="text-xs font-bold text-foreground">Document Label</label>
               <input
                 type="text"
                 value={docName}
                 onChange={(e) => setDocName(e.target.value)}
                 placeholder="e.g. COR_AY2026_1stSem.pdf"
-                className="w-full h-11 px-3.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
+                className="w-full h-[clamp(38px,5.6cqh,44px)] px-3.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
               />
             </div>
 
             {uploading && uploadProgress > 0 && (
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] font-bold text-primary">
                   <span>{uploadProgress < 65 ? 'Optimizing file...' : 'Uploading to Vault...'}</span>
                   <span className="tabular-nums">{uploadProgress}%</span>
@@ -1005,7 +1005,7 @@ export const VaultScreen: React.FC = () => {
               </div>
             )}
 
-            <MobileButton type="submit" size="lg" loading={uploading} className="w-full">
+            <MobileButton type="submit" size="md" loading={uploading} className="w-full mt-0.5">
               Upload to Document Vault
             </MobileButton>
           </form>
@@ -1025,7 +1025,7 @@ export const VaultScreen: React.FC = () => {
                   <img
                     src={preview.file_data}
                     alt={preview.name}
-                    className="w-full max-h-[260px] object-contain"
+                    className="w-full max-h-[clamp(140px,26cqh,240px)] object-contain"
                   />
                 </div>
               ) : (

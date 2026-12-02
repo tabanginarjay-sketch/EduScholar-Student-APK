@@ -344,7 +344,7 @@ export const BottomSheet: React.FC<{
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: prefersReduced ? 0 : 0.2 }}
-          className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/60 backdrop-blur-[3px]"
+          className="fixed inset-0 z-[120] [container-type:size] flex items-end justify-center bg-slate-950/60 backdrop-blur-[3px]"
           onClick={onClose}
         >
           <motion.div
@@ -361,29 +361,35 @@ export const BottomSheet: React.FC<{
               }
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[430px] max-h-[calc(100%-var(--app-safe-top,0px)-12px)] glass-hero-card rounded-t-[28px] flex flex-col overflow-hidden"
+            className="w-full max-w-[430px] max-h-[calc(100%-var(--app-safe-top,0px)-8px)] glass-hero-card rounded-t-[26px] flex flex-col overflow-hidden"
           >
             <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8] shrink-0" />
-            <div className="pt-2.5 pb-1 flex justify-center shrink-0 cursor-grab active:cursor-grabbing">
-              <div className="h-1.5 w-11 rounded-full bg-blue-300/60 dark:bg-blue-400/30" />
+            <div className="pt-[clamp(6px,1.2cqh,10px)] pb-0.5 flex justify-center shrink-0 cursor-grab active:cursor-grabbing">
+              <div className="h-1 w-10 rounded-full bg-blue-300/60 dark:bg-blue-400/30" />
             </div>
-            <div className="px-5 py-2.5 border-b border-blue-200/45 dark:border-blue-400/15 flex items-start justify-between gap-3 shrink-0">
+            <div className="px-4 sm:px-5 py-[clamp(7px,1.3cqh,11px)] border-b border-blue-200/45 dark:border-blue-400/15 flex items-start justify-between gap-2.5 shrink-0">
               <div className="min-w-0">
-                <h3 className="font-heading font-extrabold text-[15.5px] text-foreground leading-snug">
+                <h3 className="font-heading font-extrabold text-[clamp(14px,2.2cqh,16px)] text-foreground leading-snug">
                   {title}
                 </h3>
-                {subtitle && <p className="text-[11.5px] text-muted mt-0.5 leading-snug">{subtitle}</p>}
+                {subtitle && (
+                  <p className="text-[clamp(10.5px,1.6cqh,12px)] text-muted mt-0.5 leading-snug">
+                    {subtitle}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="h-8.5 w-8.5 rounded-full glass-tile text-muted hover:text-foreground inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+                className="h-8 w-8 rounded-full glass-tile text-muted hover:text-foreground inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="px-5 pt-4 safe-pb-6 overflow-y-auto no-scrollbar flex-1">{children}</div>
+            <div className="px-4 sm:px-5 pt-[clamp(10px,1.8cqh,16px)] pb-[calc(clamp(12px,2cqh,20px)+var(--app-safe-bottom,0px))] overflow-y-auto no-scrollbar flex-1">
+              {children}
+            </div>
           </motion.div>
         </motion.div>
       )}
