@@ -439,30 +439,30 @@ export const ScholarIdScreen: React.FC = () => {
           title="Official Verification QR Pass"
           subtitle="Present to QCYDO, School Registrar, or City Treasury"
         >
-          <div className="flex flex-col items-center text-center space-y-4">
-            <div className="p-4 bg-white rounded-3xl border-2 border-slate-200 shadow-sm">
-              <QRCodeSVG value={qrPayload} size={220} level="H" />
+          <div className="flex flex-col items-center text-center space-y-3">
+            <div className="p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+              <QRCodeSVG value={qrPayload} size={192} level="H" />
             </div>
 
-            <div className="space-y-1">
-              <p className="font-heading font-extrabold text-base text-foreground">{fullName}</p>
+            <div className="space-y-0.5">
+              <p className="font-heading font-extrabold text-[15px] text-foreground">{fullName}</p>
               <p className="text-xs font-mono font-extrabold text-primary">{studentId}</p>
-              <p className="text-xs text-muted">{school}</p>
+              <p className="text-[11.5px] text-muted">{school}</p>
             </div>
 
-            <div className="w-full p-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-900/60 text-[11px] text-amber-900 dark:text-amber-200 font-semibold flex items-center justify-center gap-1.5">
+            <div className="w-full px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-900/60 text-[11px] text-amber-900 dark:text-amber-200 font-semibold flex items-center justify-center gap-1.5">
               <Sun className="h-3.5 w-3.5 shrink-0" />
-              <span>Tip: Raise screen brightness for fast scanner reading</span>
-            </div>
-
-            <div className="w-full p-3 rounded-2xl bg-background border border-border text-[11px] text-muted flex items-center justify-center gap-2">
-              <img src="/logo-system.webp" alt="GovServe" className="h-5 w-5 object-contain rounded-full" />
-              <span>Verified via Quezon City GovServe Registry</span>
+              <span>Raise screen brightness for fast scanner reading</span>
             </div>
 
             <MobileButton className="w-full" onClick={handleCopyId}>
               <Copy className="h-4 w-4" /> Copy Scholar ID Number
             </MobileButton>
+
+            <div className="flex items-center justify-center gap-1.5 text-[10.5px] text-muted">
+              <img src="/logo-system.webp" alt="GovServe" className="h-4 w-4 object-contain rounded-full" />
+              <span>Verified via Quezon City GovServe Registry</span>
+            </div>
           </div>
         </BottomSheet>
 

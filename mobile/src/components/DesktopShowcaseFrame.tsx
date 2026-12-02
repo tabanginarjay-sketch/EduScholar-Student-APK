@@ -169,7 +169,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                   {layout.isDesktop && (
                     <div
                       aria-hidden="true"
-                      className={`pointer-events-none absolute top-0 inset-x-0 z-50 h-[42px] px-6 flex items-center justify-between select-none transition-colors duration-300 ${
+                      className={`pointer-events-none absolute top-0 inset-x-0 z-[200] h-[42px] px-6 flex items-center justify-between select-none transition-colors duration-300 ${
                         isDark ? 'text-white' : 'text-[#0B1B38]'
                       }`}
                     >
@@ -212,7 +212,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                   {layout.isDesktop && (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute bottom-[7px] inset-x-0 z-50 flex justify-center"
+                      className="pointer-events-none absolute bottom-[7px] inset-x-0 z-[200] flex justify-center"
                     >
                       <span
                         className={`h-[4.5px] w-[124px] rounded-full transition-colors duration-300 ${

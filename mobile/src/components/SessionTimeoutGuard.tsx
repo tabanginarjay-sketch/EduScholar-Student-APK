@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ShieldAlert, Clock, Lock } from 'lucide-react';
 import { toast } from 'sonner';
@@ -224,7 +225,12 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
     Math.min(100, (secondsRemaining / Math.max(1, Math.ceil(warningWindowMs / 1000))) * 100)
   );
 
-  return (
+  const portalTarget =
+    typeof document !== 'undefined'
+      ? document.getElementById('mobile-viewport-root') || document.body
+      : null;
+
+  const dialogNode = (
     <AnimatePresence>
       {isAuthenticated && !isSessionLocked && warningOpen && (
         <motion.div
@@ -237,7 +243,7 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
           aria-modal="true"
           aria-labelledby="session-timeout-title"
           aria-describedby="session-timeout-desc"
-          className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-[#06122A]/75 backdrop-blur-md"
+          className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-[#06122A]/75 backdrop-blur-md"
         >
           <motion.div
             key="session-timeout-dialog"
@@ -318,4 +324,6 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
       )}
     </AnimatePresence>
   );
+
+  return portalTarget ? createPortal(dialogNode, portalTarget) : dialogNode;
 };

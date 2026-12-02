@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Sparkles,
@@ -267,17 +268,23 @@ export const AskGovServeAssistant: React.FC<{
         )}
       </AnimatePresence>
 
-      {/* Smooth Morphed Liquid Glass Panel */}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: prefersReduced ? 0 : DURATION.modal * 0.7 }}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-[#06122A]/45 backdrop-blur-[4px] px-3 pb-[calc(16px+env(safe-area-inset-bottom,0px))]"
-          >
+      {/* Smooth Morphed Liquid Glass Panel (Portaled above header & nav dock) */}
+      {(() => {
+        const portalTarget =
+          typeof document !== 'undefined'
+            ? document.getElementById('mobile-viewport-root') || document.body
+            : null;
+        const panelNode = (
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: prefersReduced ? 0 : DURATION.modal * 0.7 }}
+                onClick={() => setOpen(false)}
+                className="fixed inset-0 z-[115] flex items-end justify-center bg-[#06122A]/45 backdrop-blur-[4px] px-3 pb-[calc(16px+var(--app-safe-bottom))]"
+              >
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -383,6 +390,9 @@ export const AskGovServeAssistant: React.FC<{
           </motion.div>
         )}
       </AnimatePresence>
+        );
+        return portalTarget ? createPortal(panelNode, portalTarget) : panelNode;
+      })()}
     </>
   );
 };

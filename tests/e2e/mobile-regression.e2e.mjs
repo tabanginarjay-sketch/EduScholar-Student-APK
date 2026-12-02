@@ -373,8 +373,18 @@ async function run() {
     }
     if (redirectedPath === '/welcome') {
       await cdp.send('Page.navigate', { url: `${origin}/login` });
-      await new Promise((r) => setTimeout(r, 600));
     }
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (document.querySelector('#login-email')) return resolve(true);
+          if (Date.now() - t0 > 10000) return reject(new Error('Login form did not mount on /login'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
 
     // Screenshot 0: Fresh Login screen (Light Mode — verify NO Quick Login / Biometrics / MPIN, NO header theme/refresh controls & responsive widths 360/390/430)
     const loginFreshAudit = await cdp.evalExpr(`({
@@ -470,7 +480,7 @@ async function run() {
       new Promise((resolve, reject) => {
         const t0 = Date.now();
         const check = () => {
-          if (window.location.pathname === '/home' && document.body.innerText.includes('Elena')) return resolve(true);
+          if (window.location.pathname === '/home' && document.body?.innerText?.includes('Elena')) return resolve(true);
           const errEl = document.querySelector('.text-rose-700');
           if (errEl && errEl.textContent) return reject(new Error('Post-OTP login error: ' + errEl.textContent));
           if (Date.now() - t0 > 12000) return reject(new Error('Timed out waiting for /home: ' + window.location.pathname));
@@ -602,7 +612,7 @@ async function run() {
       new Promise((resolve, reject) => {
         const t0 = Date.now();
         const check = () => {
-          if (window.location.pathname === '/home' && document.body.innerText.includes('Elena')) return resolve(true);
+          if (window.location.pathname === '/home' && document.body?.innerText?.includes('Elena')) return resolve(true);
           if (Date.now() - t0 > 8000) return reject(new Error('Home did not render in Dark Mode'));
           setTimeout(check, 80);
         };
@@ -793,6 +803,49 @@ async function run() {
       if (screenshotDir) {
         const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
+
+        // Verify BottomSheet portals cleanly ABOVE bottom nav dock & fits without scroll on Scholar ID QR Pass and Vault Upload
+        if (item.route === '/scholar-id') {
+          await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /Zoom QR Pass/i.test(b.innerText))?.click()`);
+          await new Promise((r) => setTimeout(r, 450));
+          const qrSheetCheck = await cdp.evalExpr(`(() => {
+            const dlg = document.querySelector('[data-bottom-sheet-open="true"]');
+            const body = dlg?.querySelector('.overflow-y-auto');
+            return {
+              portaledDirectChild: Boolean(dlg && dlg.parentElement && (dlg.parentElement.id === 'mobile-viewport-root' || dlg.parentElement === document.body)),
+              needsScroll: body ? body.scrollHeight - body.clientHeight > 4 : true,
+              scrollDiff: body ? body.scrollHeight - body.clientHeight : -1,
+            };
+          })()`);
+          if (!qrSheetCheck.portaledDirectChild || qrSheetCheck.needsScroll) {
+            throw new Error('QR Pass BottomSheet failed no-scroll/portal check: ' + JSON.stringify(qrSheetCheck));
+          }
+          const sQr = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'qr_pass_sheet_fixed.png'), Buffer.from(sQr.data, 'base64'));
+          await cdp.evalExpr(`document.querySelector('[data-bottom-sheet-open="true"] button[aria-label="Close"]')?.click()`);
+          await new Promise((r) => setTimeout(r, 300));
+        }
+
+        if (item.route === '/vault') {
+          await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /^\\s*Upload\\s*$/i.test(b.innerText))?.click()`);
+          await new Promise((r) => setTimeout(r, 450));
+          const vaultSheetCheck = await cdp.evalExpr(`(() => {
+            const dlg = document.querySelector('[data-bottom-sheet-open="true"]');
+            const body = dlg?.querySelector('.overflow-y-auto');
+            return {
+              portaledDirectChild: Boolean(dlg && dlg.parentElement && (dlg.parentElement.id === 'mobile-viewport-root' || dlg.parentElement === document.body)),
+              needsScroll: body ? body.scrollHeight - body.clientHeight > 4 : true,
+              scrollDiff: body ? body.scrollHeight - body.clientHeight : -1,
+            };
+          })()`);
+          if (!vaultSheetCheck.portaledDirectChild || vaultSheetCheck.needsScroll) {
+            throw new Error('Vault Upload BottomSheet failed no-scroll/portal check: ' + JSON.stringify(vaultSheetCheck));
+          }
+          const sUpload = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'vault_upload_sheet_fixed.png'), Buffer.from(sUpload.data, 'base64'));
+          await cdp.evalExpr(`document.querySelector('[data-bottom-sheet-open="true"] button[aria-label="Close"]')?.click()`);
+          await new Promise((r) => setTimeout(r, 300));
+        }
 
         if (item.route === '/opportunities') {
           // Scroll to trigger lazy-load playback on lower cards & pause offscreen upper cards

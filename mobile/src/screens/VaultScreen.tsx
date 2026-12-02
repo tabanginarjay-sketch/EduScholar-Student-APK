@@ -917,7 +917,7 @@ export const VaultScreen: React.FC = () => {
           title="Upload Existing File"
           subtitle="Choose a PDF or photo from your phone (max 10 MB)"
         >
-          <form onSubmit={handleUploadSubmit} className="space-y-4">
+          <form onSubmit={handleUploadSubmit} className="space-y-3">
             <input
               ref={pickerRef}
               type="file"
@@ -933,7 +933,7 @@ export const VaultScreen: React.FC = () => {
                   setUploadOpen(false);
                   launchScanner(category, docName || category.replace(/[^A-Za-z0-9]+/g, '_'));
                 }}
-                className="min-h-[82px] rounded-2xl border-2 border-dashed border-primary/45 bg-blue-50/60 dark:bg-blue-950/30 flex flex-col items-center justify-center gap-1.5 text-primary cursor-pointer"
+                className="min-h-[70px] rounded-2xl border-2 border-dashed border-primary/45 bg-blue-50/60 dark:bg-blue-950/30 flex flex-col items-center justify-center gap-1 text-primary cursor-pointer"
               >
                 <ScanLine className="h-5 w-5" />
                 <span className="text-xs font-extrabold">Use PDF Scanner</span>
@@ -942,7 +942,7 @@ export const VaultScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => pickerRef.current?.click()}
-                className="min-h-[82px] rounded-2xl border-2 border-dashed border-border bg-background flex flex-col items-center justify-center gap-1.5 text-foreground cursor-pointer"
+                className="min-h-[70px] rounded-2xl border-2 border-dashed border-border bg-background flex flex-col items-center justify-center gap-1 text-foreground cursor-pointer"
               >
                 <UploadCloud className="h-5 w-5 text-primary" />
                 <span className="text-xs font-extrabold">Choose File</span>

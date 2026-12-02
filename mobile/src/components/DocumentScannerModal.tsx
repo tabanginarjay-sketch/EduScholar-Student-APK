@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   Camera,
@@ -290,9 +291,14 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
 
   if (!open) return null;
 
-  return (
+  const portalTarget =
+    typeof document !== 'undefined'
+      ? document.getElementById('mobile-viewport-root') || document.body
+      : null;
+
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 bg-[#050C1B] text-white flex flex-col max-w-[430px] mx-auto"
+      className="fixed inset-0 z-[130] bg-[#050C1B] text-white flex flex-col max-w-[430px] mx-auto"
       role="dialog"
       aria-modal="true"
       aria-label={modeLabel}
@@ -676,4 +682,6 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       )}
     </div>
   );
+
+  return portalTarget ? createPortal(modalNode, portalTarget) : modalNode;
 };
