@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
@@ -6,21 +6,23 @@ import {
   RotateCw,
   QrCode,
   Copy,
+  Download,
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
   Camera,
   Sparkles,
-  Sun,
   Wallet,
   Share2,
+  MousePointerClick,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { getMyScholarRecord } from '../api/endpoints';
 import type { ScholarRegistryRecord } from '../types';
 import { formatCurrency, getInitials } from '../utils/sixStage';
-import { tapHaptic, hapticSuccess } from '../utils/serverConfig';
+import { tapHaptic, hapticSuccess, hapticError } from '../utils/serverConfig';
+import { downloadOfficialQrPassPng } from '../utils/qrImageDecoder';
 import {
   MobileCard,
   MobileButton,
@@ -43,6 +45,8 @@ export const ScholarIdScreen: React.FC = () => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [showQrSheet, setShowQrSheet] = useState(false);
   const [showWalletSheet, setShowWalletSheet] = useState(false);
+  const [downloadingQr, setDownloadingQr] = useState(false);
+  const exportQrSvgRef = useRef<SVGSVGElement | null>(null);
 
   const loadRecord = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
@@ -106,6 +110,32 @@ export const ScholarIdScreen: React.FC = () => {
     } catch {
       tapHaptic();
       toast.info(`Scholar ID: ${studentId}`);
+    }
+  };
+
+  const handleDownloadQrPass = async () => {
+    if (downloadingQr) return;
+    tapHaptic();
+    setDownloadingQr(true);
+    try {
+      const result = await downloadOfficialQrPassPng({
+        svgElement: exportQrSvgRef.current,
+        studentId,
+        fullName,
+        school,
+      });
+      if (result.ok) {
+        hapticSuccess();
+        toast.success(`Saved official QR Pass (${result.filename})! Use this for instant QR Login.`);
+      } else {
+        hapticError();
+        toast.error('Could not generate QR PNG right now. Please try again.');
+      }
+    } catch {
+      hapticError();
+      toast.error('Could not save QR image right now. Please try again.');
+    } finally {
+      setDownloadingQr(false);
     }
   };
 
@@ -292,15 +322,31 @@ export const ScholarIdScreen: React.FC = () => {
                             tapHaptic();
                             setShowQrSheet(true);
                           }}
-                          aria-label="Enlarge verification QR code"
-                          className="absolute left-[27.2%] top-[18.4%] w-[43.4%] h-[27.1%] bg-white rounded-[8px] border-[2px] border-slate-900 p-2 flex items-center justify-center shadow-sm cursor-pointer"
+                          aria-label="Click here to enlarge and download verification QR code"
+                          className="absolute left-[27.2%] top-[17.8%] w-[43.4%] h-[25.4%] bg-white rounded-[8px] border-[2px] border-slate-900 p-1 flex items-center justify-center shadow-sm cursor-pointer hover:ring-2 hover:ring-blue-500/70 transition-shadow"
                         >
                           <QRCodeSVG
                             value={qrPayload}
-                            size={120}
+                            size={140}
                             level="H"
+                            includeMargin
                             style={{ width: '100%', height: '100%' }}
                           />
+                        </button>
+
+                        {/* Clear Tap-Here Callout Badge cleanly seated on the lower QR frame edge above Emergency Contact */}
+                        <button
+                          type="button"
+                          data-testid="scholar-id-qr-callout"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            tapHaptic();
+                            setShowQrSheet(true);
+                          }}
+                          className="absolute left-1/2 -translate-x-1/2 top-[42.6%] whitespace-nowrap px-2 py-[2px] rounded-full bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#1D4ED8] text-white text-[7.8px] font-extrabold tracking-tight shadow-[0_4px_10px_-2px_rgba(29,78,216,0.75)] ring-[1.5px] ring-white inline-flex items-center gap-1 cursor-pointer active:scale-95"
+                        >
+                          <MousePointerClick className="h-2.5 w-2.5 text-amber-300 shrink-0" />
+                          <span>Click here · Save QR</span>
                         </button>
 
                         <div className="absolute left-[35.5%] top-[51.7%] w-[51.5%] text-[9.5px] font-extrabold text-[#0B162C] truncate leading-none">
@@ -346,7 +392,7 @@ export const ScholarIdScreen: React.FC = () => {
                   </div>
 
                   {/* Secondary Quick Actions Row */}
-                  <div className="flex items-center justify-center gap-4 pt-0.5 text-[11px] font-bold text-blue-100/90">
+                  <div className="flex items-center justify-center flex-wrap gap-x-3.5 gap-y-1.5 pt-0.5 text-[11px] font-bold text-blue-100/95">
                     <button
                       type="button"
                       data-compact-touch="true"
@@ -362,10 +408,20 @@ export const ScholarIdScreen: React.FC = () => {
                     <button
                       type="button"
                       data-compact-touch="true"
+                      disabled={downloadingQr}
+                      onClick={() => void handleDownloadQrPass()}
+                      className="inline-flex items-center gap-1.5 hover:text-white cursor-pointer disabled:opacity-60"
+                    >
+                      <Download className="h-3.5 w-3.5 text-emerald-300" /> Download QR
+                    </button>
+                    <span className="text-white/25">•</span>
+                    <button
+                      type="button"
+                      data-compact-touch="true"
                       onClick={() => void handleCopyId()}
                       className="inline-flex items-center gap-1.5 hover:text-white cursor-pointer"
                     >
-                      <Copy className="h-3.5 w-3.5 text-blue-300" /> Copy ID Number
+                      <Copy className="h-3.5 w-3.5 text-blue-300" /> Copy ID
                     </button>
                   </div>
                 </div>
@@ -432,19 +488,25 @@ export const ScholarIdScreen: React.FC = () => {
           </StaggerList>
         )}
 
+        {/* High-Resolution Offscreen SVG used for 1-Tap Official QR PNG Export */}
+        <div aria-hidden="true" className="sr-only pointer-events-none">
+          <QRCodeSVG ref={exportQrSvgRef} value={qrPayload} size={512} level="H" includeMargin />
+        </div>
+
         {/* High-Contrast QR Pass Sheet (Fluidly adapts from compact 320x568 phones to flagship displays with zero scroll) */}
         <BottomSheet
           open={showQrSheet}
           onClose={() => setShowQrSheet(false)}
           title="Official Verification QR Pass"
-          subtitle="Present to QCYDO, School Registrar, or City Treasury"
+          subtitle="Present to QCYDO, Registrar, or save for QR Login"
         >
-          <div className="flex flex-col items-center text-center gap-[clamp(8px,1.5cqh,13px)]">
-            <div className="p-[clamp(8px,1.5cqh,14px)] bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+          <div className="flex flex-col items-center text-center gap-[clamp(8px,1.4cqh,12px)]">
+            <div className="p-[clamp(6px,1.2cqh,10px)] bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
               <QRCodeSVG
                 value={qrPayload}
                 size={200}
                 level="H"
+                includeMargin
                 style={{
                   width: 'clamp(124px, 24cqh, 192px)',
                   height: 'clamp(124px, 24cqh, 192px)',
@@ -460,14 +522,24 @@ export const ScholarIdScreen: React.FC = () => {
               <p className="text-[11px] text-muted leading-tight">{school}</p>
             </div>
 
-            <div className="w-full px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-900/60 text-[10.5px] text-amber-900 dark:text-amber-200 font-semibold flex items-center justify-center gap-1.5">
-              <Sun className="h-3.5 w-3.5 shrink-0" />
-              <span>Raise screen brightness for fast scanner reading</span>
+            <div className="w-full px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 text-[10.5px] text-[#1D4ED8] dark:text-sky-200 font-semibold flex items-center justify-center gap-1.5">
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span>Download QR PNG for instant QR Login (clearer than screenshots)</span>
             </div>
 
-            <MobileButton size="md" className="w-full" onClick={handleCopyId}>
-              <Copy className="h-4 w-4" /> Copy Scholar ID Number
-            </MobileButton>
+            <div className="w-full grid grid-cols-2 gap-2">
+              <MobileButton
+                size="sm"
+                loading={downloadingQr}
+                className="w-full"
+                onClick={() => void handleDownloadQrPass()}
+              >
+                <Download className="h-3.5 w-3.5" /> Download QR
+              </MobileButton>
+              <MobileButton size="sm" variant="outline" className="w-full" onClick={handleCopyId}>
+                <Copy className="h-3.5 w-3.5" /> Copy ID
+              </MobileButton>
+            </div>
 
             <div className="flex items-center justify-center gap-1.5 text-[10.5px] text-muted">
               <img src="/logo-system.webp" alt="GovServe" className="h-4 w-4 object-contain rounded-full" />

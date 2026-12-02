@@ -21,6 +21,7 @@ import {
 } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
+  SubScreenHeader,
   MobileCard,
   StatusPill,
   MobileButton,
@@ -78,19 +79,25 @@ export const TrackerScreen: React.FC = () => {
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (pct / 100) * circumference;
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/home', { replace: true });
+    }
+  };
+
   return (
-    <PullToRefresh onRefresh={() => load(true)}>
-      <div className="px-4 py-4 space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
-              Application Tracker
-            </h1>
-            <p className="text-xs text-muted mt-0.5">
-              Official 6-stage QCYDO verification workflow
-            </p>
-          </div>
-        </div>
+    <div className="flex flex-col flex-1">
+      <SubScreenHeader
+        title="Application Tracker"
+        subtitle="Official 6-stage QCYDO verification workflow"
+        variant="navy"
+        onBack={handleBack}
+      />
+
+      <PullToRefresh onRefresh={() => load(true)}>
+        <div className="px-4 py-3.5 space-y-4">
 
         {applications.length > 1 && (
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -347,6 +354,7 @@ export const TrackerScreen: React.FC = () => {
           </StaggerList>
         )}
       </div>
-    </PullToRefresh>
+      </PullToRefresh>
+    </div>
   );
 };

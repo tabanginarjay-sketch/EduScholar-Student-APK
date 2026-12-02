@@ -85,7 +85,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
   const scaledHeight = Math.round(PHONE_OUTER_HEIGHT * layout.scale);
 
   return (
-    <div className="desktop-showcase-root min-h-[100dvh] w-full">
+    <div className="desktop-showcase-root min-h-[100dvh] w-full overflow-x-clip">
       {/* Desktop Showcase Wrapper (>= 1024px only) */}
       <div className="lg:min-h-[100dvh] lg:w-full lg:flex lg:items-center lg:justify-center lg:gap-12 xl:gap-16 lg:px-8 lg:py-4">
         {/* LEFT: True-Proportion 9:19.5 Flagship Smartphone Demo (Desktop Only) / Full-Screen (Mobile) */}
@@ -154,7 +154,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                   className={
                     layout.isDesktop
                       ? 'w-full h-full rounded-[44px] overflow-hidden relative [transform:translateZ(0)] bg-background'
-                      : 'w-full min-h-[100dvh] bg-background'
+                      : 'w-full min-h-[100dvh] overflow-x-clip bg-background'
                   }
                   style={
                     layout.isDesktop

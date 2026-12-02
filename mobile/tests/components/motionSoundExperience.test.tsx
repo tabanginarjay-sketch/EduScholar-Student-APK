@@ -8,6 +8,8 @@ import { PullToRefresh, NotificationBellButton } from '../../src/components/Moti
 import { AskGovServeAssistant } from '../../src/components/LiquidGlassPrimitives';
 import { SettingsScreen } from '../../src/screens/SettingsScreen';
 import { TrackerScreen } from '../../src/screens/TrackerScreen';
+import { OpportunitiesScreen } from '../../src/screens/OpportunitiesScreen';
+import { ScholarIdScreen } from '../../src/screens/ScholarIdScreen';
 import { DocumentScannerModal } from '../../src/components/DocumentScannerModal';
 import { ProgramMotionBanner, inferProgramVisual } from '../../src/components/ProgramMotionBanner';
 import { AppLaunchSplash, LAUNCH_SPLASH_SEEN_KEY } from '../../src/components/AppLaunchSplash';
@@ -29,6 +31,23 @@ vi.mock('../../src/api/endpoints', () => ({
   revokeMyPasskey: vi.fn(),
   setupMpin: vi.fn(),
   disableMpin: vi.fn(),
+  getScholarships: vi.fn().mockResolvedValue({ data: [] }),
+  getOpportunities: vi.fn().mockResolvedValue({ data: [] }),
+  getBursaries: vi.fn().mockResolvedValue({ data: [] }),
+  getWorkStudyJobs: vi.fn().mockResolvedValue({ data: [] }),
+  getPortalSettings: vi.fn().mockResolvedValue({ data: { data: { isOpen: true } } }),
+  getMyDocuments: vi.fn().mockResolvedValue({ data: [] }),
+  createApplication: vi.fn(),
+  getMyScholarRecord: vi.fn().mockResolvedValue({
+    data: {
+      student_id: 'QCU-2026-9001',
+      full_name: 'Synthetic Scholar',
+      school: 'Quezon City University',
+      program_name: 'QC Tertiary Academic Scholarship',
+      status: 'Active',
+      is_verified_scholar: true,
+    },
+  }),
 }));
 
 vi.mock('../../src/context/AuthContext', () => ({
@@ -375,5 +394,48 @@ describe('Mobile Components: Motion, Sound Settings, Tracker, Scanner & Pull-to-
 
     await waitFor(() => expect(onRevealStart).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByTestId('app-launch-splash')).toBeNull());
+  });
+
+  it('renders Back buttons in navy SubScreenHeader on Programs & Aid and Application Tracker, plus QR callout & Download QR on Scholar ID', async () => {
+    const user = userEvent.setup();
+    mockEndpoints.getMyApplications.mockResolvedValue({ data: [] });
+
+    const { unmount: unmountOpp } = render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/home', '/opportunities']} initialIndex={1}>
+          <OpportunitiesScreen />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('button', { name: /Go back/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Programs & Aid/i })).toBeInTheDocument();
+    unmountOpp();
+
+    const { unmount: unmountTracker } = render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/home', '/tracker']} initialIndex={1}>
+          <TrackerScreen />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('button', { name: /Go back/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Application Tracker/i })).toBeInTheDocument();
+    unmountTracker();
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/scholar-id']}>
+          <ScholarIdScreen />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    const callout = await screen.findByTestId('scholar-id-qr-callout');
+    expect(callout).toHaveTextContent(/Click here/i);
+    expect(screen.getByRole('button', { name: /^Download QR$/i })).toBeInTheDocument();
+
+    // Clicking the QR callout opens the Official Verification QR Pass sheet with a Download QR action
+    await user.click(callout);
+    expect(await screen.findByText(/Official Verification QR Pass/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Download QR$/i }).length).toBeGreaterThanOrEqual(2);
   });
 });

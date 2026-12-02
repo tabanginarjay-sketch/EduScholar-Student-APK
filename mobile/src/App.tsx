@@ -147,7 +147,7 @@ const TopLevelScreenTransition: React.FC<{
           ? { duration: 0 }
           : { duration: direction === 0 ? 0.34 : DURATION.pageStack, ease: EASE_SMOOTH }
       }
-      className="min-h-[100dvh] lg:min-h-full will-change-transform"
+      className="min-h-[100dvh] lg:min-h-0 lg:h-full will-change-transform"
     >
       {children}
     </motion.div>
@@ -179,7 +179,7 @@ const ProtectedMobileRoute: React.FC<{ children: React.ReactNode }> = ({ childre
         initial={prefersReduced ? false : { opacity: 0, scale: 1.03 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={prefersReduced ? { duration: 0 } : { duration: 0.24, ease: EASE_SMOOTH }}
-        className="min-h-[100dvh] lg:min-h-full will-change-transform"
+        className="min-h-[100dvh] lg:min-h-0 lg:h-full will-change-transform"
       >
         <SessionLockScreen />
       </motion.div>

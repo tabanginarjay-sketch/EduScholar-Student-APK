@@ -39,6 +39,7 @@ import type {
 import { formatCurrency, formatShortDate, daysUntil } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
+  SubScreenHeader,
   MobileCard,
   StatusPill,
   BottomSheet,
@@ -263,24 +264,32 @@ export const OpportunitiesScreen: React.FC = () => {
     }
   };
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/home', { replace: true });
+    }
+  };
+
   return (
-    <PullToRefresh onRefresh={load}>
-      <div className="px-4 py-4 space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="font-heading font-extrabold text-xl text-foreground tracking-tight">
-              Programs &amp; Aid
-            </h1>
-            <p className="text-xs text-muted mt-0.5">
-              Official QCYDO scholarships, bursaries &amp; work-study
-            </p>
-          </div>
+    <div className="flex flex-col flex-1">
+      <SubScreenHeader
+        title="Programs & Aid"
+        subtitle="Official QCYDO scholarships, bursaries & work-study"
+        variant="navy"
+        onBack={handleBack}
+        rightSlot={
           <StatusPill
             label={isPortalOpen ? 'Intake Open' : 'Closed'}
             tone={isPortalOpen ? 'success' : 'danger'}
             dot
           />
-        </div>
+        }
+      />
+
+      <PullToRefresh onRefresh={load}>
+        <div className="px-4 py-3.5 space-y-4">
 
         {/* Search Field */}
         <div className="relative">
@@ -930,6 +939,7 @@ export const OpportunitiesScreen: React.FC = () => {
           )}
         </BottomSheet>
       </div>
-    </PullToRefresh>
+      </PullToRefresh>
+    </div>
   );
 };

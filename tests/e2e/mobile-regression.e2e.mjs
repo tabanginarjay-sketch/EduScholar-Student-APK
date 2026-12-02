@@ -462,12 +462,79 @@ async function run() {
       const ovLogin = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
       if (ovLogin > 2) throw new Error(`Horizontal overflow on /login at ${width}px: ${ovLogin}px`);
     }
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    await new Promise((r) => setTimeout(r, 350));
-    if (screenshotDir) {
-      const sLogin = await cdp.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(screenshotDir, 'login_light_mobile.png'), Buffer.from(sLogin.data, 'base64'));
+    // Verify ZERO vertical scroll on /login across compact (360x640) & standard (390x844) phones
+    for (const vp of [
+      { w: 360, h: 640, shot: 'login_compact_360x640.png' },
+      { w: 390, h: 844, shot: 'login_light_mobile.png' },
+    ]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: vp.w, height: vp.h, deviceScaleFactor: 2, mobile: true });
+      await new Promise((r) => setTimeout(r, 300));
+      const loginScroll = await cdp.evalExpr(`(() => {
+        const root = document.querySelector('[data-testid="login-screen-root"]');
+        return root ? { diff: root.scrollHeight - root.clientHeight, sh: root.scrollHeight, ch: root.clientHeight } : null;
+      })()`);
+      if (!loginScroll || loginScroll.diff > 4) {
+        throw new Error(`Sign In (/login) required vertical scroll at ${vp.w}x${vp.h}: ${JSON.stringify(loginScroll)}`);
+      }
+      if (screenshotDir && vp.shot) {
+        const sLogin = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(screenshotDir, vp.shot), Buffer.from(sLogin.data, 'base64'));
+      }
     }
+
+    // Verify Sign Up (/register) fits with ZERO vertical scroll on compact (360x640) & standard (390x844) phones
+    await cdp.evalExpr(`Array.from(document.querySelectorAll('a')).find((a) => /Create Student Account/i.test(a.innerText))?.click()`);
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (window.location.pathname === '/register' && document.querySelector('[data-testid="register-screen-root"]')) return resolve(true);
+          if (Date.now() - t0 > 6000) return reject(new Error('Register screen did not mount'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    for (const vp of [
+      { w: 390, h: 844, shot: 'register_mobile_390.png' },
+      { w: 360, h: 640, shot: 'register_compact_360x640.png' },
+    ]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: vp.w, height: vp.h, deviceScaleFactor: 2, mobile: true });
+      await new Promise((r) => setTimeout(r, 300));
+      const regScroll = await cdp.evalExpr(`(() => {
+        const root = document.querySelector('[data-testid="register-screen-root"]');
+        const signInLink = Array.from(document.querySelectorAll('a')).find((a) => /^\\s*Sign In\\s*$/i.test(a.innerText));
+        const linkBottom = signInLink ? Math.round(signInLink.getBoundingClientRect().bottom) : -1;
+        return root ? {
+          diff: root.scrollHeight - root.clientHeight,
+          ovX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          sh: root.scrollHeight,
+          ch: root.clientHeight,
+          linkBottom,
+          vpH: window.innerHeight,
+        } : null;
+      })()`);
+      if (!regScroll || regScroll.diff > 2 || regScroll.ovX > 2 || regScroll.linkBottom > regScroll.vpH) {
+        throw new Error(`Sign Up (/register) overflowed viewport at ${vp.w}x${vp.h}: ${JSON.stringify(regScroll)}`);
+      }
+      if (screenshotDir && vp.shot) {
+        const sReg = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(screenshotDir, vp.shot), Buffer.from(sReg.data, 'base64'));
+      }
+    }
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await cdp.evalExpr(`document.querySelector('header button[aria-label="Go back"]')?.click()`);
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (window.location.pathname === '/login' && document.querySelector('#login-email')) return resolve(true);
+          if (Date.now() - t0 > 6000) return reject(new Error('Back from /register did not return to /login'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
 
     // Login using React synthetic credentials (wait for React state flush before submit)
     testDb.clearSentEmails();
@@ -873,13 +940,40 @@ async function run() {
           throw new Error(`Top card <video> failed mobile autoplay/metadata checks: ${JSON.stringify(videoCheck.firstState)}`);
         }
       }
+      if (item.route === '/tracker' || item.route === '/opportunities') {
+        const hasBackBtn = await cdp.evalExpr(`Boolean(document.querySelector('header button[aria-label="Go back"]'))`);
+        if (!hasBackBtn) {
+          throw new Error(`Expected visible navy SubScreenHeader back button on ${item.route}`);
+        }
+      }
       if (screenshotDir) {
         const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(screenshotDir, item.shot), Buffer.from(snap.data, 'base64'));
 
-        // Verify BottomSheet portals cleanly ABOVE bottom nav dock & fits without scroll across compact (320x568, 360x640) & standard (390x844) phones
+        // Verify Digital Scholar ID back-side "Click here" QR callout, Download QR button, & zero-scroll QR Pass BottomSheet
         if (item.route === '/scholar-id') {
-          await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /Zoom QR Pass/i.test(b.innerText))?.click()`);
+          await cdp.evalExpr(`
+            new Promise((resolve, reject) => {
+              const t0 = Date.now();
+              const check = () => {
+                const btn = document.querySelector('button[aria-label="Flip to QR back"]');
+                if (btn) { btn.click(); return resolve(true); }
+                if (Date.now() - t0 > 8000) return reject(new Error('Flip to QR back button did not mount'));
+                setTimeout(check, 80);
+              };
+              check();
+            })
+          `);
+          await new Promise((r) => setTimeout(r, 700));
+          const hasCallout = await cdp.evalExpr(`Boolean(document.querySelector('[data-testid="scholar-id-qr-callout"]'))`);
+          if (!hasCallout) {
+            throw new Error('Expected "Click here · Open & Download QR" callout on Scholar ID back');
+          }
+          const sIdBack = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'scholar_id_back_callout.png'), Buffer.from(sIdBack.data, 'base64'));
+
+          // Tap the callout badge to open the Official Verification QR Pass sheet
+          await cdp.evalExpr(`document.querySelector('[data-testid="scholar-id-qr-callout"]')?.click()`);
           await new Promise((r) => setTimeout(r, 450));
           for (const vp of [
             { w: 390, h: 844, shot: 'qr_pass_sheet_fixed.png' },
@@ -891,14 +985,16 @@ async function run() {
             const qrSheetCheck = await cdp.evalExpr(`(() => {
               const dlg = document.querySelector('[data-bottom-sheet-open="true"]');
               const body = dlg?.querySelector('.overflow-y-auto');
+              const hasDownloadBtn = Boolean(Array.from(dlg?.querySelectorAll('button') || []).find((b) => /Download QR/i.test(b.innerText)));
               return {
                 portaledDirectChild: Boolean(dlg && dlg.parentElement && (dlg.parentElement.id === 'mobile-viewport-root' || dlg.parentElement === document.body)),
                 needsScroll: body ? body.scrollHeight - body.clientHeight > 4 : true,
                 scrollDiff: body ? body.scrollHeight - body.clientHeight : -1,
+                hasDownloadBtn,
               };
             })()`);
-            if (!qrSheetCheck.portaledDirectChild || qrSheetCheck.needsScroll) {
-              throw new Error(`QR Pass BottomSheet failed no-scroll/portal check at ${vp.w}x${vp.h}: ` + JSON.stringify(qrSheetCheck));
+            if (!qrSheetCheck.portaledDirectChild || qrSheetCheck.needsScroll || !qrSheetCheck.hasDownloadBtn) {
+              throw new Error(`QR Pass BottomSheet failed no-scroll/portal/download check at ${vp.w}x${vp.h}: ` + JSON.stringify(qrSheetCheck));
             }
             if (vp.shot) {
               const sQr = await cdp.send('Page.captureScreenshot', { format: 'png' });
@@ -911,7 +1007,18 @@ async function run() {
         }
 
         if (item.route === '/vault') {
-          await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /^\\s*Upload\\s*$/i.test(b.innerText))?.click()`);
+          await cdp.evalExpr(`
+            new Promise((resolve, reject) => {
+              const t0 = Date.now();
+              const check = () => {
+                const btn = Array.from(document.querySelectorAll('button')).find((b) => /^\\s*Upload\\s*$/i.test(b.innerText));
+                if (btn) { btn.click(); return resolve(true); }
+                if (Date.now() - t0 > 8000) return reject(new Error('Vault Upload button did not mount'));
+                setTimeout(check, 80);
+              };
+              check();
+            })
+          `);
           await new Promise((r) => setTimeout(r, 450));
           for (const vp of [
             { w: 390, h: 844, shot: 'vault_upload_sheet_fixed.png' },
@@ -1348,6 +1455,55 @@ async function run() {
           check();
         })
       `);
+
+      // Real E2E Screenshot-QR Decode Verification: upload actual full-screen Scholar ID back screenshot into /qr-login!
+      const idBackShotPath = path.join(screenshotDir, 'scholar_id_back_callout.png');
+      if (fs.existsSync(idBackShotPath)) {
+        await cdp.send('Page.navigate', { url: `${origin}/qr-login` });
+        await cdp.evalExpr(`
+          new Promise((resolve, reject) => {
+            const t0 = Date.now();
+            const check = () => {
+              if (document.querySelector('input[type="file"][accept="image/*"]')) return resolve(true);
+              if (Date.now() - t0 > 8000) return reject(new Error('QR file upload input did not mount on /qr-login'));
+              setTimeout(check, 80);
+            };
+            check();
+          })
+        `);
+        await cdp.send('DOM.enable');
+        const { root } = await cdp.send('DOM.getDocument');
+        const { nodeId } = await cdp.send('DOM.querySelector', {
+          nodeId: root.nodeId,
+          selector: 'input[type="file"][accept="image/*"]',
+        });
+        await cdp.send('DOM.setFileInputFiles', {
+          nodeId,
+          files: [idBackShotPath],
+        });
+        const qrDecodeResult = await cdp.evalExpr(`
+          new Promise((resolve, reject) => {
+            const t0 = Date.now();
+            const check = () => {
+              const txt = document.body?.innerText || '';
+              if (/Confirm|6-digit|Elena|QCU-2026-8841|Verification Code/i.test(txt)) {
+                return resolve({ ok: true, snippet: txt.slice(0, 220) });
+              }
+              if (/No readable QR code/i.test(txt)) {
+                return reject(new Error('Screenshot QR decode failed: ' + txt.slice(0, 260)));
+              }
+              if (Date.now() - t0 > 12000) {
+                return reject(new Error('Timed out waiting for uploaded Scholar ID screenshot QR decode: ' + txt.slice(0, 260)));
+              }
+              setTimeout(check, 120);
+            };
+            check();
+          })
+        `);
+        if (!qrDecodeResult?.ok) {
+          throw new Error('Expected uploaded Scholar ID screenshot to decode cleanly in /qr-login');
+        }
+      }
     }
 
     if (pageErrors.length > 0) {

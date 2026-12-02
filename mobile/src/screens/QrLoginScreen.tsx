@@ -37,6 +37,7 @@ import {
 } from '../utils/biometricDeviceAuth';
 import { tapHaptic } from '../utils/serverConfig';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
+import { decodeQrFromImageElement } from '../utils/qrImageDecoder';
 import { SubScreenHeader, MobileButton } from '../components/MobilePrimitives';
 import { EASE_SMOOTH } from '../components/MotionPrimitives';
 import { POST_LOGIN_TARGET_KEY } from './LoginScreen';
@@ -312,31 +313,43 @@ export const QrLoginScreen: React.FC = () => {
     }
   };
 
-  // Allow decoding a Scholar ID QR from a photo/screenshot (helpful when camera unavailable)
+  // Allow decoding a Scholar ID QR from a downloaded QR PNG or smartphone screenshot
   const handleImageFileScan = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    stopCamera();
+    scanLockRef.current = false;
+    setUiState('verifying_id');
+    setStatusMessage('Scanning uploaded image for your Scholar ID QR...');
+
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0);
-        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const decoded = jsQR(data.data, data.width, data.height, {
-          inversionAttempts: 'attemptBoth',
-        });
-        if (decoded?.data) {
-          void handleDecodedQr(decoded.data);
-        } else {
-          setUiState('invalid_qr');
-          setStatusMessage('No readable QR code was found in that image. Try a clearer photo.');
-        }
+        void (async () => {
+          try {
+            const decodedText = await decodeQrFromImageElement(img);
+            if (decodedText) {
+              await handleDecodedQr(decodedText);
+              return;
+            }
+            setUiState('invalid_qr');
+            setStatusMessage(
+              'No readable QR code found in this photo. Tip: Open Digital Scholar ID, flip to the back, click the QR to open the Official QR Pass, and tap Download QR.'
+            );
+          } catch {
+            setUiState('invalid_qr');
+            setStatusMessage(
+              'Could not read that image. Try downloading your Official QR PNG from the Digital Scholar ID screen.'
+            );
+          }
+        })();
+      };
+      img.onerror = () => {
+        setUiState('invalid_qr');
+        setStatusMessage('Could not load that image file. Please select a valid PNG or JPG photo.');
       };
       img.src = String(reader.result || '');
     };
