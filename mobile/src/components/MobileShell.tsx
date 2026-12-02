@@ -51,6 +51,7 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
 
   const isTabRoute = TAB_ROUTES.has(location.pathname);
   const isHomeRoute = location.pathname === '/home';
+  const hasCustomHeroHeader = isHomeRoute || location.pathname === '/vault';
 
   // Hide-on-scroll bottom navigation state (GPU transform only; never hides under reduced motion)
   const [navHidden, setNavHidden] = useState(false);
@@ -229,7 +230,7 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
     let removeListener: (() => Promise<void>) | undefined;
     CapApp.addListener('backButton', ({ canGoBack }) => {
       if (location.pathname === '/home') {
-        CapApp.minimizeApp().catch(() => CapApp.exitApp().catch(() => {}));
+        CapApp.minimizeApp().catch(() => CapApp.exitApp().catch(() => { }));
       } else if (TAB_ROUTES.has(location.pathname)) {
         navigate('/home', { replace: true });
       } else if (canGoBack) {
@@ -241,10 +242,10 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
       .then((h) => {
         removeListener = () => h.remove();
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
-      removeListener?.().catch(() => {});
+      removeListener?.().catch(() => { });
     };
   }, [location.pathname, navigate]);
 
@@ -254,7 +255,7 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
 
       {/* Main Tab Top Bar (GovServe logo ONLY; cohesive Blue Liquid Glass across primary tabs) */}
       <AnimatePresence initial={false}>
-        {isTabRoute && !isHomeRoute && (
+        {isTabRoute && !hasCustomHeroHeader && (
           <motion.header
             key="secondary-tab-header"
             initial={prefersReduced ? false : { opacity: 0, y: -10 }}
@@ -315,13 +316,12 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
 
       {/* Active Mobile Screen Content: Native Spatial Tab Glide + iOS/Android Push/Pop Stack */}
       <main
-        className={`flex-1 flex flex-col overflow-x-clip ${
-          isHomeRoute
+        className={`flex-1 flex flex-col overflow-x-clip ${hasCustomHeroHeader
             ? 'pb-[calc(134px+var(--app-safe-bottom))]'
             : isTabRoute
-            ? 'pb-[calc(96px+var(--app-safe-bottom))]'
-            : 'safe-pb-6'
-        }`}
+              ? 'pb-[calc(96px+var(--app-safe-bottom))]'
+              : 'safe-pb-6'
+          }`}
       >
         <motion.div
           key={location.pathname}
@@ -329,28 +329,28 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
             prefersReduced
               ? false
               : !hasNavigatedRef.current && !routeChanged
-              ? { opacity: splashCovering ? 0.92 : 0, y: splashCovering ? 0 : 10, scale: splashCovering ? 0.974 : 0.986 }
-              : isTabSwitch
-              ? { opacity: 0.34, x: tabDir * 22, scale: 0.992 }
-              : stackDir !== 0
-              ? { opacity: stackDir > 0 ? 0.18 : 0.42, x: stackDir > 0 ? 38 : -24, scale: 0.986 }
-              : { opacity: 0.5, scale: 0.99 }
+                ? { opacity: splashCovering ? 0.92 : 0, y: splashCovering ? 0 : 10, scale: splashCovering ? 0.974 : 0.986 }
+                : isTabSwitch
+                  ? { opacity: 0.34, x: tabDir * 22, scale: 0.992 }
+                  : stackDir !== 0
+                    ? { opacity: stackDir > 0 ? 0.18 : 0.42, x: stackDir > 0 ? 38 : -24, scale: 0.986 }
+                    : { opacity: 0.5, scale: 0.99 }
           }
           animate={
             prefersReduced
               ? { opacity: 1, x: 0, y: 0, scale: 1 }
               : splashCovering && !hasNavigatedRef.current
-              ? { opacity: 0.92, x: 0, y: 0, scale: 0.974 }
-              : { opacity: 1, x: 0, y: 0, scale: 1 }
+                ? { opacity: 0.92, x: 0, y: 0, scale: 0.974 }
+                : { opacity: 1, x: 0, y: 0, scale: 1 }
           }
           transition={
             prefersReduced
               ? { duration: 0 }
               : isTabSwitch
-              ? { duration: DURATION.pageTab, ease: EASE_SMOOTH }
-              : stackDir !== 0
-              ? { duration: stackDir > 0 ? DURATION.pageStack : 0.24, ease: EASE_SMOOTH }
-              : { duration: 0.32, ease: EASE_SMOOTH }
+                ? { duration: DURATION.pageTab, ease: EASE_SMOOTH }
+                : stackDir !== 0
+                  ? { duration: stackDir > 0 ? DURATION.pageStack : 0.24, ease: EASE_SMOOTH }
+                  : { duration: 0.32, ease: EASE_SMOOTH }
           }
           className="flex-1 flex flex-col will-change-transform"
         >
@@ -373,10 +373,10 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
               prefersReduced
                 ? { y: 0, opacity: 1, scale: 1 }
                 : {
-                    y: navHidden ? 5 : 0,
-                    opacity: 1,
-                    scale: navHidden ? 0.91 : 1,
-                  }
+                  y: navHidden ? 5 : 0,
+                  opacity: 1,
+                  scale: navHidden ? 0.91 : 1,
+                }
             }
             exit={
               prefersReduced
@@ -388,9 +388,8 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
           >
             <div className="w-full max-w-[430px] mx-auto px-3 pb-2.5 pt-1">
               <div
-                className={`pointer-events-auto glass-dock rounded-[26px] px-1.5 transition-[padding,box-shadow] duration-200 ${
-                  navHidden ? 'py-1 opacity-95' : 'py-1.5 opacity-100'
-                }`}
+                className={`pointer-events-auto glass-dock rounded-[26px] px-1.5 transition-[padding,box-shadow] duration-200 ${navHidden ? 'py-1 opacity-95' : 'py-1.5 opacity-100'
+                  }`}
               >
                 <div className="grid grid-cols-5">
                   {BOTTOM_TABS.map((tab) => {
@@ -412,13 +411,11 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
                             tapHaptic();
                           }
                         }}
-                        className={`relative flex flex-col items-center justify-center rounded-2xl transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
-                          navHidden ? 'min-h-[42px] gap-0' : 'min-h-[52px] gap-0.5'
-                        } ${
-                          active
+                        className={`relative flex flex-col items-center justify-center rounded-2xl transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${navHidden ? 'min-h-[42px] gap-0' : 'min-h-[52px] gap-0.5'
+                          } ${active
                             ? 'text-[#1D4ED8] dark:text-sky-200'
                             : 'text-muted hover:text-foreground'
-                        }`}
+                          }`}
                       >
                         {active && (
                           <>
@@ -450,11 +447,10 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
                             />
                           </motion.span>
                           <span
-                            className={`text-[10px] leading-none transition-all duration-200 overflow-hidden ${
-                              navHidden
+                            className={`text-[10px] leading-none transition-all duration-200 overflow-hidden ${navHidden
                                 ? 'max-h-0 opacity-0 mt-0'
                                 : 'max-h-4 opacity-100 mt-0.5'
-                            } ${active ? 'font-extrabold' : 'font-semibold'}`}
+                              } ${active ? 'font-extrabold' : 'font-semibold'}`}
                           >
                             {tab.label}
                           </span>

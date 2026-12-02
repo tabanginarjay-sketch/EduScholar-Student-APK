@@ -83,7 +83,8 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const isDark = theme === 'dark';
-  const hasDarkTopCanopy = pathname === '/home' || pathname === '/welcome';
+  const hasDarkTopCanopy =
+    pathname === '/home' || pathname === '/vault' || pathname === '/welcome';
   const scaledWidth = Math.round(PHONE_OUTER_WIDTH * layout.scale);
   const scaledHeight = Math.round(PHONE_OUTER_HEIGHT * layout.scale);
 
@@ -105,10 +106,10 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
             style={
               layout.isDesktop
                 ? {
-                    width: `${PHONE_OUTER_WIDTH}px`,
-                    height: `${PHONE_OUTER_HEIGHT}px`,
-                    transform: `scale(${layout.scale})`,
-                  }
+                  width: `${PHONE_OUTER_WIDTH}px`,
+                  height: `${PHONE_OUTER_HEIGHT}px`,
+                  transform: `scale(${layout.scale})`,
+                }
                 : undefined
             }
           >
@@ -162,9 +163,9 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                   style={
                     layout.isDesktop
                       ? ({
-                          '--app-safe-top': '42px',
-                          '--app-safe-bottom': '18px',
-                        } as React.CSSProperties)
+                        '--app-safe-top': '42px',
+                        '--app-safe-bottom': '18px',
+                      } as React.CSSProperties)
                       : undefined
                   }
                 >
@@ -172,9 +173,8 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                   {layout.isDesktop && (
                     <div
                       aria-hidden="true"
-                      className={`pointer-events-none absolute top-0 inset-x-0 z-[200] h-[42px] px-6 flex items-center justify-between select-none transition-colors duration-300 ${
-                        isDark || hasDarkTopCanopy ? 'text-white' : 'text-[#0B1B38]'
-                      }`}
+                      className={`pointer-events-none absolute top-0 inset-x-0 z-[200] h-[42px] px-6 flex items-center justify-between select-none transition-colors duration-300 ${isDark || hasDarkTopCanopy ? 'text-white' : 'text-[#0B1B38]'
+                        }`}
                     >
                       <span className="text-[12.5px] font-bold tracking-tight tabular-nums leading-none">
                         {clockText}
@@ -218,9 +218,8 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                       className="pointer-events-none absolute bottom-[7px] inset-x-0 z-[200] flex justify-center"
                     >
                       <span
-                        className={`h-[4.5px] w-[124px] rounded-full transition-colors duration-300 ${
-                          isDark ? 'bg-white/40' : 'bg-[#0B1B38]/30'
-                        }`}
+                        className={`h-[4.5px] w-[124px] rounded-full transition-colors duration-300 ${isDark ? 'bg-white/40' : 'bg-[#0B1B38]/30'
+                          }`}
                       />
                     </div>
                   )}

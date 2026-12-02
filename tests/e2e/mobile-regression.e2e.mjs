@@ -264,6 +264,21 @@ async function run() {
       [`ANN-E2E-${Date.now()}`]
     );
 
+    // Seed 3 real Vault files (Official Award Certificate, Uploaded PDF, and Uploaded Image) to verify Document Viewer
+    const samplePdfRaw = `%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 180] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>endobj\n4 0 obj<< /Length 58 >>stream\nBT /F1 14 Tf 24 110 Td (QCYDO Verified COR Document) Tj ET\nendstream\nendobj\n5 0 obj<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>endobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n0000000349 00000 n \ntrailer<< /Size 6 /Root 1 0 R >>\nstartxref\n419\n%%EOF`;
+    const samplePdfDataUrl = `data:application/pdf;base64,${Buffer.from(samplePdfRaw, 'utf8').toString('base64')}`;
+    const sampleImgBytes = fs.readFileSync(path.join(ROOT, 'mobile', 'public', 'media', 'program-tertiary.jpg'));
+    const sampleImgDataUrl = `data:image/jpeg;base64,${sampleImgBytes.toString('base64')}`;
+
+    await testDb.pool.query(
+      `INSERT INTO documents (user_id, name, category, upload_date, status, size, file_path, file_data, mime_type)
+       VALUES
+         ($1, 'Official_Scholar_Award_Certificate_QCYDO-2026-8841.pdf', 'award_certificate', CURRENT_DATE, 'verified', '124.5 KB', '/certificates/QCYDO-2026-8841.pdf', NULL, 'application/pdf'),
+         ($1, 'COR_AY2026_1stSem.pdf', 'Certificate of Registration (COR)', CURRENT_DATE, 'pending', '111 KB', '/uploads/COR_AY2026_1stSem.pdf', $2, 'application/pdf'),
+         ($1, 'QCitizen_School_ID.png', 'Valid School ID / Resident ID', CURRENT_DATE, 'verified', '64 KB', '/uploads/QCitizen_School_ID.png', $3, 'image/jpeg')`,
+      [student.id, samplePdfDataUrl, sampleImgDataUrl]
+    );
+
     httpServer = http.createServer(app);
     await new Promise((resolve) => httpServer.listen(backendPort, '127.0.0.1', resolve));
     console.log(`[E2E] Isolated backend listening on 127.0.0.1:${backendPort}`);
@@ -1158,6 +1173,71 @@ async function run() {
           }
           await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
           await cdp.evalExpr(`document.querySelector('[data-bottom-sheet-open="true"] button[aria-label="Close"]')?.click()`);
+          await new Promise((r) => setTimeout(r, 350));
+
+          // Verify Vault Prestige Aurora Header matches Home
+          const vaultHdrAnim = await cdp.evalExpr(`(() => {
+            const h = document.querySelector('[data-testid="vault-aurora-header"]');
+            return h ? getComputedStyle(h).animationName : 'missing';
+          })()`);
+          if (!String(vaultHdrAnim).includes('heroAuroraFlow')) {
+            throw new Error(`Expected Vault Prestige Aurora header animation, got ${vaultHdrAnim}`);
+          }
+
+          // Scroll to Uploaded Files list & capture screenshot
+          await cdp.evalExpr(`Array.from(document.querySelectorAll('h2')).find((el) => /Your Vault Files/i.test(el.textContent || ''))?.scrollIntoView({ behavior: 'instant', block: 'start' })`);
+          await new Promise((r) => setTimeout(r, 400));
+          const sVaultFiles = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'vault_files_list.png'), Buffer.from(sVaultFiles.data, 'base64'));
+
+          // 1) Open Uploaded PNG Image & verify real Image Viewer renders
+          await cdp.evalExpr(`Array.from(document.querySelectorAll('[role="button"].glass-surface')).find((el) => el.textContent && el.textContent.includes('QCitizen_School_ID.png'))?.click()`);
+          await new Promise((r) => setTimeout(r, 450));
+          const imgViewerOk = await cdp.evalExpr(`(() => {
+            const img = document.querySelector('[data-testid="vault-preview-image"]');
+            return Boolean(img && img.complete && img.naturalWidth > 0);
+          })()`);
+          if (!imgViewerOk) {
+            throw new Error('Expected uploaded image to render live inside Vault Document Viewer');
+          }
+          const sImgViewer = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'vault_viewer_image.png'), Buffer.from(sImgViewer.data, 'base64'));
+          await cdp.evalExpr(`document.querySelector('button[aria-label="Close document viewer"]')?.click()`);
+          await new Promise((r) => setTimeout(r, 350));
+
+          // 2) Open Uploaded PDF & verify real PDF.js canvas renders crisp PDF page
+          await cdp.evalExpr(`Array.from(document.querySelectorAll('[role="button"].glass-surface')).find((el) => el.textContent && el.textContent.includes('COR_AY2026_1stSem.pdf'))?.click()`);
+          const pdfCanvasOk = await cdp.evalExpr(`
+            new Promise((resolve) => {
+              const t0 = Date.now();
+              const check = () => {
+                const c = document.querySelector('[data-testid="vault-preview-pdf-canvas"]');
+                if (c && c.width > 120 && c.height > 80 && getComputedStyle(c).opacity !== '0') return resolve(true);
+                if (Date.now() - t0 > 9000) return resolve(false);
+                setTimeout(check, 100);
+              };
+              check();
+            })
+          `);
+          if (!pdfCanvasOk) {
+            throw new Error('Expected real PDF.js canvas to render uploaded PDF page live');
+          }
+          await new Promise((r) => setTimeout(r, 200));
+          const sPdfViewer = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'vault_viewer_pdf.png'), Buffer.from(sPdfViewer.data, 'base64'));
+          await cdp.evalExpr(`document.querySelector('button[aria-label="Close document viewer"]')?.click()`);
+          await new Promise((r) => setTimeout(r, 350));
+
+          // 3) Open Official Scholar Award Certificate & verify live Certificate renders
+          await cdp.evalExpr(`Array.from(document.querySelectorAll('[role="button"].glass-surface')).find((el) => el.textContent && el.textContent.includes('Official_Scholar_Award_Certificate'))?.click()`);
+          await new Promise((r) => setTimeout(r, 450));
+          const certViewerOk = await cdp.evalExpr(`Boolean(document.querySelector('[data-testid="vault-preview-certificate"]') && document.body.innerText.includes('Elena Reyes'))`);
+          if (!certViewerOk) {
+            throw new Error('Expected Official Scholar Award Certificate preview to render for Elena Reyes');
+          }
+          const sCertViewer = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(screenshotDir, 'vault_viewer_certificate.png'), Buffer.from(sCertViewer.data, 'base64'));
+          await cdp.evalExpr(`document.querySelector('button[aria-label="Close document viewer"]')?.click()`);
           await new Promise((r) => setTimeout(r, 300));
         }
 

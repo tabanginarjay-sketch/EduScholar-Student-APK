@@ -1,10 +1,10 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   UploadCloud,
   FileText,
   Eye,
-  Download,
-  Trash2,
   CheckCircle2,
   Clock,
   AlertCircle,
@@ -15,8 +15,13 @@ import {
   MessageSquareWarning,
   Info,
   Sparkles,
+  ShieldCheck,
+  Award,
+  ChevronDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '../context/AuthContext';
+import { useRealtime } from '../context/RealtimeContext';
 import {
   getMyDocuments,
   getMyApplications,
@@ -27,7 +32,7 @@ import {
   deleteVaultDocument,
 } from '../api/endpoints';
 import type { VaultDocument, ScholarshipProgram } from '../types';
-import { formatShortDate } from '../utils/sixStage';
+import { formatShortDate, getInitials } from '../utils/sixStage';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
@@ -47,12 +52,7 @@ import {
   MobileLoading,
   MobileEmpty,
   MobileError,
-  CollapsingTitle,
 } from '../components/MobilePrimitives';
-
-const DocumentScannerModal = lazy(() =>
-  import('../components/DocumentScannerModal').then((m) => ({ default: m.DocumentScannerModal }))
-);
 import {
   PullToRefresh,
   StaggerList,
@@ -60,7 +60,20 @@ import {
   AnimatedProgressBar,
   AnimatedCheckmark,
   ShakeOnError,
+  NotificationBellButton,
+  GovServeLiquidWave,
+  EASE_SMOOTH,
 } from '../components/MotionPrimitives';
+import { LiquidGlassCard } from '../components/LiquidGlassPrimitives';
+import {
+  DocumentViewerModal,
+  getDocumentImageThumb,
+  resolveDocumentPreviewKind,
+} from '../components/DocumentViewerModal';
+
+const DocumentScannerModal = lazy(() =>
+  import('../components/DocumentScannerModal').then((m) => ({ default: m.DocumentScannerModal }))
+);
 
 const CATEGORIES = [
   'Valid School ID / Resident ID',
@@ -85,41 +98,48 @@ const DEFAULT_CHECKLIST: ChecklistSpec[] = [
     id: 'qcid',
     label: 'QCitizen ID or Valid School ID',
     category: 'Valid School ID / Resident ID',
-    instruction: 'Clear front photo showing your full name, photo, and Quezon City / school ID number.',
+    instruction:
+      'Clear front photo showing your full name, photo, and Quezon City / school ID number.',
     keywords: /qcitizen|school id|valid id|resident id|student id|qc id/i,
   },
   {
     id: 'residency',
     label: 'Barangay Certificate of Residency',
     category: 'Barangay Certificate of Residency',
-    instruction: 'Recent Quezon City Barangay Clearance or Certificate of Residency with official seal.',
+    instruction:
+      'Recent Quezon City Barangay Clearance or Certificate of Residency with official seal.',
     keywords: /barangay|residency|voter/i,
   },
   {
     id: 'cor-cog',
     label: 'Official Grades (COG) & Enrollment (COR)',
     category: 'Certificate of Grades (COG) / Transcript',
-    instruction: 'Registrar-certified Certificate of Registration or Grade Report showing GWA and units.',
+    instruction:
+      'Registrar-certified Certificate of Registration or Grade Report showing GWA and units.',
     keywords: /grade|cog|cor|registration|transcript|enrollment|tor/i,
   },
   {
     id: 'income',
     label: 'Proof of Income / Indigency',
     category: 'Proof of Income / Indigency',
-    instruction: 'Latest BIR ITR, Certificate of Indigency, or 4Ps Pantawid ID from Barangay/DSWD.',
+    instruction:
+      'Latest BIR ITR, Certificate of Indigency, or 4Ps Pantawid ID from Barangay/DSWD.',
     keywords: /income|indigency|itr|tax|4ps|financial/i,
   },
 ];
 
 function buildChecklistForProgram(program: ScholarshipProgram | null): ChecklistSpec[] {
-  const reqDocs: Array<{ title: string; description?: string }> = Array.isArray(program?.required_documents)
+  const reqDocs: Array<{ title: string; description?: string }> = Array.isArray(
+    program?.required_documents
+  )
     ? program.required_documents
       .map((item) => {
         if (typeof item === 'string') {
           return { title: item.trim() };
         }
         const title = (item?.label || item?.name || '').trim();
-        const description = typeof item?.description === 'string' ? item.description.trim() : undefined;
+        const description =
+          typeof item?.description === 'string' ? item.description.trim() : undefined;
         return { title, description };
       })
       .filter((x) => x.title.length > 0)
@@ -143,8 +163,15 @@ function buildChecklistForProgram(program: ScholarshipProgram | null): Checklist
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, ' ')
       .split(/\s+/)
-      .filter((w: string) => w.length >= 4 && !['with', 'from', 'your', 'copy', 'latest', 'official', 'proof'].includes(w));
-    const rx = tokens.length > 0 ? new RegExp(tokens.slice(0, 4).join('|'), 'i') : new RegExp(t.slice(0, 12), 'i');
+      .filter(
+        (w: string) =>
+          w.length >= 4 &&
+          !['with', 'from', 'your', 'copy', 'latest', 'official', 'proof'].includes(w)
+      );
+    const rx =
+      tokens.length > 0
+        ? new RegExp(tokens.slice(0, 4).join('|'), 'i')
+        : new RegExp(t.slice(0, 12), 'i');
     const inferredCat = /endorsement|recommend|dean|coach/i.test(t)
       ? 'Endorsement / Recommendation Letter'
       : /cor|registration|enroll/i.test(t)
@@ -157,7 +184,9 @@ function buildChecklistForProgram(program: ScholarshipProgram | null): Checklist
       id: `prog-req-${idx}`,
       label: t,
       category: inferredCat,
-      instruction: reqItem.description || `Upload a clear, complete scan of your ${t} with all 4 corners visible.`,
+      instruction:
+        reqItem.description ||
+        `Upload a clear, complete scan of your ${t} with all 4 corners visible.`,
       keywords: rx,
     };
   });
@@ -171,13 +200,20 @@ function formatSize(bytes: number): string {
 type ChecklistState = 'approved' | 'pending' | 'submitted' | 'rejected' | 'missing';
 
 export const VaultScreen: React.FC = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { unreadCount } = useRealtime();
+  const prefersReduced = useReducedMotion();
+
   const [docs, setDocs] = useState<VaultDocument[]>([]);
   const [activeAppId, setActiveAppId] = useState<string | undefined>(undefined);
   const [activeProgram, setActiveProgram] = useState<ScholarshipProgram | null>(null);
   const [programLabel, setProgramLabel] = useState<string>('Quezon City Scholarship Program');
+  const [grantAmount, setGrantAmount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filterTab, setFilterTab] = useState<'all' | 'action' | 'approved' | 'pending'>('all');
+  const [checklistOpen, setChecklistOpen] = useState(true);
 
   // Manual file upload sheet (for existing PDFs / device files)
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -198,7 +234,7 @@ export const VaultScreen: React.FC = () => {
   const [resubmitTarget, setResubmitTarget] = useState<VaultDocument | null>(null);
   const [scannerUploading, setScannerUploading] = useState(false);
 
-  // Preview / Action sheet
+  // Full Document Viewer modal
   const [preview, setPreview] = useState<VaultDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -260,11 +296,11 @@ export const VaultScreen: React.FC = () => {
           ? schRes.value.data
           : [];
 
-      // Match actual scholarship program to build dynamic program-specific checklist
       const targetProgramId = apps[0]?.program_id || reg?.program_id || '';
       const targetProgramName =
         apps[0]?.program_name || apps[0]?.title || reg?.program_name || '';
       if (apps[0]?.id) setActiveAppId(String(apps[0].id));
+      setGrantAmount(apps[0]?.amount || reg?.grant_amount || null);
 
       const matchedProg =
         allPrograms.find(
@@ -311,7 +347,9 @@ export const VaultScreen: React.FC = () => {
       setDocs([...vaultList, ...appDocs]);
       return true;
     } catch (err: any) {
-      setError(toFriendlyErrorMessage(err, "We're temporarily unable to load your Document Vault."));
+      setError(
+        toFriendlyErrorMessage(err, "We're temporarily unable to load your Document Vault.")
+      );
       return false;
     } finally {
       setLoading(false);
@@ -333,7 +371,6 @@ export const VaultScreen: React.FC = () => {
     [activeProgram]
   );
 
-  // Track which rejected documents already have a newer replacement submitted
   const supersededIds = useMemo(() => {
     const s = new Set<string>();
     docs.forEach((d) => {
@@ -344,10 +381,7 @@ export const VaultScreen: React.FC = () => {
 
   const checklistWithState = useMemo(() => {
     return programChecklist.map((spec) => {
-      // Find newest non-superseded matching document
-      const matches = docs.filter((d) =>
-        spec.keywords.test(`${d.category} ${d.name}`)
-      );
+      const matches = docs.filter((d) => spec.keywords.test(`${d.category} ${d.name}`));
       const preferred =
         matches.find((m) => m.status === 'verified') ||
         matches.find((m) => m.status === 'pending') ||
@@ -370,13 +404,29 @@ export const VaultScreen: React.FC = () => {
   const completedChecklistCount = checklistWithState.filter(
     (c) => c.state === 'approved' || c.state === 'pending' || c.state === 'submitted'
   ).length;
+  const approvedCount = docs.filter((d) => d.status === 'verified').length;
+  const pendingCount = docs.filter((d) => d.status === 'pending').length;
   const activeRejectedDocs = docs.filter(
     (d) => d.status === 'rejected' && !supersededIds.has(d.id)
   );
 
+  const readinessPercent =
+    checklistWithState.length > 0
+      ? Math.round((completedChecklistCount / checklistWithState.length) * 100)
+      : 0;
+  const ringRadius = 27;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference - (readinessPercent / 100) * ringCircumference;
+  const ringTipAngle = (readinessPercent / 100) * 2 * Math.PI;
+  const ringTipX = Number((32 + ringRadius * Math.cos(ringTipAngle)).toFixed(2));
+  const ringTipY = Number((32 + ringRadius * Math.sin(ringTipAngle)).toFixed(2));
+
   const warnedRejectCountRef = useRef<number>(0);
   useEffect(() => {
-    if (activeRejectedDocs.length > 0 && activeRejectedDocs.length !== warnedRejectCountRef.current) {
+    if (
+      activeRejectedDocs.length > 0 &&
+      activeRejectedDocs.length !== warnedRejectCountRef.current
+    ) {
       warnedRejectCountRef.current = activeRejectedDocs.length;
       hapticWarning();
     }
@@ -389,7 +439,11 @@ export const VaultScreen: React.FC = () => {
     return docs;
   }, [docs, activeRejectedDocs, filterTab]);
 
-  const launchScanner = (cat: string, suggestedName = '', replaceDoc: VaultDocument | null = null) => {
+  const launchScanner = (
+    cat: string,
+    suggestedName = '',
+    replaceDoc: VaultDocument | null = null
+  ) => {
     tapHaptic();
     setScannerCategory(cat);
     setScannerName(suggestedName);
@@ -537,18 +591,6 @@ export const VaultScreen: React.FC = () => {
     }
   };
 
-  const handleDownload = (doc: VaultDocument) => {
-    const url = doc.file_data || doc.file_path;
-    if (!url) {
-      toast.info('File download is unavailable for this record.');
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = doc.name;
-    a.click();
-  };
-
   const stateBadge = (state: ChecklistState) => {
     switch (state) {
       case 'approved':
@@ -566,330 +608,702 @@ export const VaultScreen: React.FC = () => {
 
   return (
     <PullToRefresh onRefresh={load}>
-      <div className="px-4 py-4 space-y-4">
-        {/* Collapsing Header & Primary Scan/Upload Pill Row */}
-        <div className="space-y-3">
-          <CollapsingTitle
-            title="Documents"
-            subtitle="Smart checklist, PDF scanner & reviewer feedback"
-            rightSlot={
-              <button
-                type="button"
-                data-compact-touch="true"
-                onClick={() => openFileUploadFor(CATEGORIES[0])}
-                className="h-9 px-3.5 rounded-full glass-pill-blue glass-sheen text-white text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer shrink-0"
-              >
-                <UploadCloud className="h-3.5 w-3.5" /> Upload
-              </button>
-            }
+      <div className="flex flex-col flex-1 relative">
+        {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY AURORA HEADER (Matching Home Page) */}
+        <header
+          data-testid="vault-aurora-header"
+          className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-12 rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25"
+        >
+          {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
+          <div
+            aria-hidden="true"
+            className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)] blur-[2px]"
+          />
+          <div
+            aria-hidden="true"
+            className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[2px]"
+          />
+          <div
+            aria-hidden="true"
+            className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)] blur-[4px]"
+          />
+          <div
+            aria-hidden="true"
+            className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
           />
 
-          {/* Soft Blue Liquid Glass Reassurance & Built-in PDF Scanner Callout */}
-          <div className="p-3.5 rounded-[22px] glass-surface flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]">
-                <FileText className="h-5 w-5" />
+          <div className="relative z-10 space-y-3">
+            {/* Row 1: Unified Brand Header + Bell & Profile Avatar */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+                <div className="h-8.5 w-8.5 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.45)] ring-2 ring-amber-300/55">
+                  <img
+                    src="/logo-system.webp"
+                    alt="GovServe"
+                    className="h-full w-full object-contain rounded-full"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="block font-heading font-extrabold text-[14.5px] leading-none tracking-tight text-white truncate">
+                    EduScholar
+                  </span>
+                  <p className="text-[10px] text-sky-200/90 font-bold mt-0.5 truncate">
+                    GovServe • Quezon City QCYDO
+                  </p>
+                </div>
               </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <NotificationBellButton
+                  variant="hero"
+                  unreadCount={unreadCount}
+                  onClick={() => navigate('/notifications')}
+                  className="h-8.5 w-8.5"
+                />
+
+                <motion.button
+                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
+                  type="button"
+                  data-compact-touch="true"
+                  aria-label="Student Profile"
+                  onClick={() => {
+                    tapHaptic();
+                    navigate('/profile');
+                  }}
+                  className="h-8.5 w-8.5 rounded-full bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] ring-2 ring-amber-300/70 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-sm"
+                >
+                  {user?.avatar ? (
+                    <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
+                  ) : (
+                    getInitials(user?.name)
+                  )}
+                </motion.button>
+              </div>
+            </div>
+
+            {/* Row 2: Document Vault Identity + Stored Files Badge */}
+            <div className="flex items-end justify-between gap-2 pt-0.5">
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-foreground leading-snug">
-                  Complete your requirements to keep your application active.
-                </p>
-                <p className="text-[11px] text-muted mt-0.5">
-                  Auto-crop &amp; export crisp PDFs with your phone camera
+                <h1 className="font-heading font-extrabold text-[19px] leading-tight tracking-tight text-white truncate">
+                  Document <span className="gold-text-shimmer">Vault</span>
+                </h1>
+                <p className="text-[11px] text-blue-100/80 font-medium truncate mt-0.5">
+                  Encrypted QCYDO File Storage • Tap any file to view
                 </p>
               </div>
+
+              <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                <span>{docs.length} {docs.length === 1 ? 'File' : 'Files'}</span>
+              </span>
             </div>
-            <button
-              type="button"
-              data-compact-touch="true"
-              onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
-              className="h-9 px-3 rounded-xl glass-tile glass-sheen text-[#1D4ED8] dark:text-sky-200 text-[11px] font-extrabold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform cursor-pointer"
-            >
-              <ScanLine className="h-3.5 w-3.5" /> Scan to PDF
-            </button>
           </div>
-        </div>
+        </header>
 
-        {/* Confirmed Upload Feedback Banner (only rendered after real backend confirmation) */}
-        {uploadConfirmedName && (
-          <div className="p-3.5 rounded-2xl glass-surface border border-blue-400/45 flex items-center gap-2.5 text-xs font-bold text-[#1D4ED8] dark:text-sky-200">
-            <span className="h-7 w-7 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
-              <AnimatedCheckmark size={15} className="text-white" strokeWidth={2.8} />
-            </span>
-            <span className="min-w-0 truncate">
-              {uploadConfirmedName} uploaded &amp; queued for verification
-            </span>
-          </div>
-        )}
+        {/* Main Content overlapping Royal Navy Canopy (Matching Home Page Prestige Hierarchy) */}
+        <div className="relative z-10 px-3.5 -mt-8 space-y-4 pb-2">
+          {/* 1. PRESTIGE VAULT READINESS PASS CARD */}
+          <motion.section
+            aria-label="Document Vault Readiness"
+            initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: EASE_SMOOTH }}
+          >
+            <div className="rounded-[26px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_22px_46px_-14px_rgba(9,24,62,0.34),0_2px_10px_rgba(9,24,62,0.08)] dark:shadow-[0_24px_50px_-14px_rgba(0,0,0,0.78)]">
+              {/* Flowing Royal-Blue to QC-Gold Top Specular Hairline */}
+              <div className="h-[3.5px] w-full prestige-trim-flow" />
 
-        {/* Rejected Document Reviewer Feedback Callout */}
-        {activeRejectedDocs.length > 0 && (
-          <ShakeOnError triggerKey={activeRejectedDocs.length}>
-            <MobileCard className="p-4 border-rose-300/90 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
-                <MessageSquareWarning className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-xs font-extrabold text-rose-900 dark:text-rose-200">
-                  {activeRejectedDocs.length === 1
-                    ? '1 Document Needs Correction'
-                    : `${activeRejectedDocs.length} Documents Need Correction`}
-                </p>
-                <p className="text-[11.5px] font-bold text-foreground truncate">
-                  {activeRejectedDocs[0].name}
-                </p>
-                <p className="text-[11px] text-rose-800 dark:text-rose-300 leading-relaxed">
-                  <strong>Reviewer Feedback:</strong>{' '}
-                  {activeRejectedDocs[0].reviewer_feedback ||
-                    'This document could not be verified. Please scan a clearer copy with all corners visible.'}
-                </p>
-              </div>
-            </div>
-            <MobileButton
-              variant="danger"
-              size="sm"
-              className="w-full"
-              onClick={() =>
-                launchScanner(
-                  activeRejectedDocs[0].category,
-                  `${activeRejectedDocs[0].name.replace(/\.[^.]+$/, '')}_Corrected`,
-                  activeRejectedDocs[0]
-                )
-              }
-            >
-              <Camera className="h-4 w-4" /> Scan &amp; Resubmit Replacement
-            </MobileButton>
-          </MobileCard>
-          </ShakeOnError>
-        )}
+              {/* Faint Embossed Official Seal Watermark */}
+              <img
+                src="/logo-system.webp"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -right-5 -top-4 h-32 w-32 opacity-[0.055] dark:opacity-[0.09] grayscale"
+              />
 
-        {/* Smart Program-Based Document Checklist */}
-        <MobileCard className="p-4 space-y-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-primary">
-                <Sparkles className="h-3 w-3" /> Smart Document Checklist
-              </div>
-              <p className="text-xs font-extrabold text-foreground mt-0.5 truncate">
-                {programLabel}
-              </p>
-            </div>
-            <span className="text-xs font-extrabold text-primary tabular-nums shrink-0">
-              {completedChecklistCount}/{checklistWithState.length}
-            </span>
-          </div>
+              {/* Subtle Flowing GovServe Wavy Ribbon along Bottom Edge */}
+              <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-11 opacity-60 dark:opacity-75" />
 
-          <AnimatedProgressBar
-            percent={
-              checklistWithState.length > 0
-                ? (completedChecklistCount / checklistWithState.length) * 100
-                : 0
-            }
-            colorClass={
-              completedChecklistCount >= checklistWithState.length ? 'bg-emerald-500' : 'bg-primary'
-            }
-          />
+              <div className="relative z-10 p-4 space-y-3.5">
+                {/* Header Eyebrow + Live Status Pill */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#1D4ED8] dark:text-sky-300">
+                    <span className="relative flex h-2 w-2 items-center justify-center">
+                      {!prefersReduced && (
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-65" />
+                      )}
+                      <span className="relative h-1.5 w-1.5 rounded-full bg-amber-500" />
+                    </span>
+                    <span>Requirements Readiness</span>
+                  </span>
 
-          <div className="space-y-2.5">
-            {checklistWithState.map((item) => (
-              <div
-                key={item.id}
-                className={`p-3 rounded-2xl border space-y-2 ${item.state === 'rejected'
-                  ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/60'
-                  : item.state === 'approved'
-                    ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50'
-                    : 'bg-background border-border/80'
-                  }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2 min-w-0">
-                    {item.state === 'approved' ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    ) : item.state === 'rejected' ? (
-                      <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
-                    ) : item.state === 'pending' || item.state === 'submitted' ? (
-                      <Clock className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                    ) : (
-                      <Info className="h-4 w-4 text-muted shrink-0 mt-0.5" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-xs font-extrabold text-foreground leading-snug">
-                        {item.label}
-                      </p>
-                      <p className="text-[11px] text-muted leading-relaxed mt-0.5">
-                        {item.instruction}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="shrink-0">{stateBadge(item.state)}</div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold tracking-tight border ${activeRejectedDocs.length > 0
+                        ? 'bg-rose-500/12 border-rose-300/60 text-rose-700 dark:text-rose-300 dark:border-rose-500/35'
+                        : readinessPercent >= 100
+                          ? 'bg-emerald-500/12 border-emerald-300/70 text-emerald-700 dark:bg-emerald-500/16 dark:text-emerald-300 dark:border-emerald-400/35'
+                          : 'bg-amber-500/14 border-amber-300/60 text-amber-800 dark:text-amber-300 dark:border-amber-500/35'
+                      }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${activeRejectedDocs.length > 0
+                          ? 'bg-rose-500'
+                          : readinessPercent >= 100
+                            ? 'bg-emerald-500'
+                            : 'bg-amber-500'
+                        }`}
+                    />
+                    <span>
+                      {activeRejectedDocs.length > 0
+                        ? 'Needs Fix'
+                        : readinessPercent >= 100
+                          ? 'All Submitted'
+                          : 'In Progress'}
+                    </span>
+                  </span>
                 </div>
 
-                {/* Exact Reviewer Feedback inside Checklist Item if Rejected */}
-                {item.state === 'rejected' && item.doc?.reviewer_feedback && (
-                  <div className="p-2.5 rounded-xl bg-white/80 dark:bg-black/25 border border-rose-200/80 dark:border-rose-900/60 text-[11px] text-rose-800 dark:text-rose-200 leading-relaxed">
-                    <strong>Reviewer Note:</strong> {item.doc.reviewer_feedback}
-                  </div>
-                )}
-
-                {(item.state === 'missing' || item.state === 'rejected') && (
-                  <div className="flex items-center gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      data-compact-touch="true"
-                      onClick={() =>
-                        launchScanner(
-                          item.category,
-                          item.label.replace(/[^A-Za-z0-9]+/g, '_'),
-                          item.state === 'rejected' ? item.doc : null
-                        )
-                      }
-                      className="flex-1 h-9 px-3 rounded-xl bg-primary text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Camera className="h-3.5 w-3.5" />
-                      {item.state === 'rejected' ? 'Rescan & Resubmit' : 'Scan to PDF'}
-                    </button>
-                    <button
-                      type="button"
-                      data-compact-touch="true"
-                      onClick={() => openFileUploadFor(item.category)}
-                      className="h-9 px-3 rounded-xl glass-tile text-[11px] font-bold text-foreground inline-flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <UploadCloud className="h-3.5 w-3.5 text-primary" /> File
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </MobileCard>
-
-        {/* Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {([
-            { id: 'all', label: `All Files (${docs.length})` },
-            ...(activeRejectedDocs.length > 0
-              ? [{ id: 'action' as const, label: `Needs Fix (${activeRejectedDocs.length})` }]
-              : []),
-            { id: 'approved', label: 'Approved' },
-            { id: 'pending', label: 'Pending' },
-          ] as const).map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              data-compact-touch="true"
-              onClick={() => {
-                hapticSelection();
-                setFilterTab(chip.id);
-              }}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${filterTab === chip.id
-                ? 'glass-pill-blue text-white'
-                : 'glass-tile text-muted hover:text-foreground'
-                }`}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Uploaded Documents List */}
-        {loading ? (
-          <MobileLoading label="Loading your documents..." cards={3} />
-        ) : error ? (
-          <MobileError message={error} onRetry={load} />
-        ) : filteredDocs.length === 0 ? (
-          <MobileEmpty
-            icon={<FolderOpen className="h-7 w-7" />}
-            title="No Documents in This View"
-            description="Tap Scan to PDF above to capture, crop, enhance, and submit your scholarship requirements."
-            action={
-              <MobileButton
-                size="sm"
-                onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
-              >
-                <ScanLine className="h-4 w-4" /> Scan First Document
-              </MobileButton>
-            }
-          />
-        ) : (
-          <StaggerList className="space-y-2.5">
-            {filteredDocs.map((doc) => {
-              const isPdf = doc.mime_type?.includes('pdf') || /\.pdf$/i.test(doc.name);
-              const isSuperseded = supersededIds.has(doc.id);
-              return (
-                <StaggerItem key={`${doc.source}-${doc.id}`}>
-                  <MobileCard
-                    onClick={() => setPreview(doc)}
-                    className="p-3.5 space-y-2"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 border ${doc.status === 'rejected'
-                          ? 'bg-rose-50 border-rose-200/70 dark:bg-rose-950/60 dark:border-rose-800/50 text-rose-600 dark:text-rose-300'
-                          : doc.status === 'pending'
-                            ? 'bg-amber-50 border-amber-200/70 dark:bg-amber-950/55 dark:border-amber-800/50 text-amber-700 dark:text-amber-300'
-                            : isPdf
-                              ? 'bg-[#EBF3FF] border-blue-200/70 dark:bg-blue-950/60 dark:border-blue-800/50 text-primary'
-                              : 'bg-emerald-50 border-emerald-200/70 dark:bg-emerald-950/60 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300'
-                          }`}
-                      >
-                        {isPdf ? <FileText className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-extrabold text-foreground truncate">{doc.name}</p>
-                        <p className="text-[11px] text-muted truncate mt-0.5">
-                          {doc.category} • {doc.size}
-                        </p>
-                        <p className="text-[10px] text-muted mt-0.5">
-                          Uploaded {formatShortDate(doc.uploadDate)}
-                          {doc.resubmission_of_id ? ' • Resubmitted Copy' : ''}
-                        </p>
-                      </div>
-
-                      <div className="shrink-0">
-                        <StatusPill
-                          label={
-                            isSuperseded
-                              ? 'Replaced'
-                              : doc.status === 'verified'
-                                ? 'Approved'
-                                : doc.status === 'rejected'
-                                  ? 'Rejected'
-                                  : 'Pending'
-                          }
-                          tone={
-                            isSuperseded
-                              ? 'neutral'
-                              : doc.status === 'verified'
-                                ? 'success'
-                                : doc.status === 'rejected'
-                                  ? 'danger'
-                                  : 'warning'
-                          }
-                        />
-                      </div>
+                {/* Program Title + Readiness Summary + Living Circular Progress Ring */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <h2 className="font-heading font-extrabold text-[16.5px] text-[#0A162E] dark:text-white leading-snug line-clamp-2">
+                      {programLabel}
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                        {approvedCount} Approved
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-amber-500/14 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-300 tabular-nums">
+                        {pendingCount} Pending
+                      </span>
                     </div>
+                  </div>
 
-                    {doc.reviewer_feedback && (
+                  {/* Sculpted Living Circular SVG Progress Ring (Matching Home) */}
+                  <div
+                    aria-label={`Document readiness ${readinessPercent} percent`}
+                    className="relative h-[74px] w-[74px] shrink-0 flex items-center justify-center"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="ring-halo-breathe pointer-events-none absolute inset-1 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.22)_0%,rgba(245,158,11,0.12)_55%,transparent_76%)]"
+                    />
+                    <svg className="relative z-10 h-[74px] w-[74px] -rotate-90 overflow-visible" viewBox="0 0 64 64">
+                      <defs>
+                        <linearGradient id="vaultPrestigeRing" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stopColor="#1D4ED8" />
+                          <stop offset="48%" stopColor="#38BDF8" />
+                          <stop offset="82%" stopColor="#F59E0B" />
+                          <stop offset="100%" stopColor="#1D4ED8" />
+                          {!prefersReduced && (
+                            <animateTransform
+                              attributeName="gradientTransform"
+                              type="rotate"
+                              from="0 32 32"
+                              to="360 32 32"
+                              dur="5.2s"
+                              repeatCount="indefinite"
+                            />
+                          )}
+                        </linearGradient>
+                        <mask id="vaultPrestigeRingFillMask">
+                          <circle
+                            cx="32"
+                            cy="32"
+                            r={ringRadius}
+                            fill="none"
+                            stroke="white"
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                            strokeDasharray={ringCircumference}
+                            strokeDashoffset={ringDashOffset}
+                          />
+                        </mask>
+                      </defs>
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="5"
+                        className="text-blue-200/70 dark:text-white/12"
+                      />
+                      <motion.circle
+                        cx="32"
+                        cy="32"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="url(#vaultPrestigeRing)"
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeDasharray={ringCircumference}
+                        initial={prefersReduced ? false : { strokeDashoffset: ringCircumference }}
+                        animate={{ strokeDashoffset: ringDashOffset }}
+                        transition={{ duration: prefersReduced ? 0 : 0.85, ease: EASE_SMOOTH }}
+                      />
+                      {!prefersReduced && readinessPercent > 0 && (
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="rgba(255,255,255,0.85)"
+                          strokeWidth="3.2"
+                          strokeLinecap="round"
+                          strokeDasharray="18 170"
+                          mask="url(#vaultPrestigeRingFillMask)"
+                          className="ring-comet-arc"
+                        />
+                      )}
+                      {readinessPercent > 0 && readinessPercent < 100 && (
+                        <g>
+                          <circle
+                            cx={ringTipX}
+                            cy={ringTipY}
+                            r="5"
+                            fill="rgba(245,158,11,0.34)"
+                            className="ring-tip-pulse"
+                          />
+                          <circle
+                            cx={ringTipX}
+                            cy={ringTipY}
+                            r="2.6"
+                            fill="#FFFFFF"
+                            stroke="#F59E0B"
+                            strokeWidth="1.2"
+                          />
+                        </g>
+                      )}
+                    </svg>
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center leading-none pointer-events-none">
+                      <span className="font-heading font-extrabold text-[15px] tabular-nums ring-percent-flow">
+                        {readinessPercent}%
+                      </span>
+                      <span className="text-[7.5px] font-extrabold uppercase tracking-wide text-muted mt-0.5">
+                        {completedChecklistCount} of {checklistWithState.length}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Living Segmented Requirement Conduit */}
+                <div
+                  className="grid gap-1.5"
+                  style={{
+                    gridTemplateColumns: `repeat(${Math.max(1, checklistWithState.length)}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {checklistWithState.map((item, idx) => (
+                    <span
+                      key={item.id}
+                      style={
+                        item.state === 'approved'
+                          ? ({ '--stage-wave-delay': `${idx * 165}ms` } as React.CSSProperties)
+                          : undefined
+                      }
+                      className={`h-[6.5px] rounded-full transition-all ${item.state === 'rejected'
+                          ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                          : item.state === 'approved'
+                            ? 'stage-bar-completed'
+                            : item.state === 'pending' || item.state === 'submitted'
+                              ? 'stage-bar-active'
+                              : 'bg-blue-950/10 dark:bg-white/12'
+                        }`}
+                    />
+                  ))}
+                </div>
+
+                {/* Primary Actions: Scan to PDF & Upload */}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-compact-touch="true"
+                    onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
+                    className="h-10 px-3 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-[0_10px_22px_-8px_rgba(29,78,216,0.6)] active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <ScanLine className="h-4 w-4" /> Scan to PDF
+                  </button>
+                  <button
+                    type="button"
+                    data-compact-touch="true"
+                    onClick={() => openFileUploadFor(CATEGORIES[0])}
+                    className="h-10 px-3 rounded-xl bg-amber-400/16 dark:bg-amber-400/15 border border-amber-400/45 text-amber-900 dark:text-amber-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <UploadCloud className="h-4 w-4" /> Upload
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.section>
+
+          {/* Confirmed Upload Feedback Banner */}
+          {uploadConfirmedName && (
+            <div className="p-3.5 rounded-2xl glass-surface border border-blue-400/45 flex items-center gap-2.5 text-xs font-bold text-[#1D4ED8] dark:text-sky-200">
+              <span className="h-7 w-7 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+                <AnimatedCheckmark size={15} className="text-white" strokeWidth={2.8} />
+              </span>
+              <span className="min-w-0 truncate">
+                {uploadConfirmedName} uploaded &amp; ready to view
+              </span>
+            </div>
+          )}
+
+          {/* Rejected Document Reviewer Feedback Callout */}
+          {activeRejectedDocs.length > 0 && (
+            <ShakeOnError triggerKey={activeRejectedDocs.length}>
+              <MobileCard className="p-4 border-rose-300/90 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 space-y-3">
+                <div className="flex items-start gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
+                    <MessageSquareWarning className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-xs font-extrabold text-rose-900 dark:text-rose-200">
+                      {activeRejectedDocs.length === 1
+                        ? '1 Document Needs Correction'
+                        : `${activeRejectedDocs.length} Documents Need Correction`}
+                    </p>
+                    <p className="text-[11.5px] font-bold text-foreground truncate">
+                      {activeRejectedDocs[0].name}
+                    </p>
+                    <p className="text-[11px] text-rose-800 dark:text-rose-300 leading-relaxed">
+                      <strong>Reviewer Feedback:</strong>{' '}
+                      {activeRejectedDocs[0].reviewer_feedback ||
+                        'This document could not be verified. Please scan a clearer copy with all corners visible.'}
+                    </p>
+                  </div>
+                </div>
+                <MobileButton
+                  variant="danger"
+                  size="sm"
+                  className="w-full"
+                  onClick={() =>
+                    launchScanner(
+                      activeRejectedDocs[0].category,
+                      `${activeRejectedDocs[0].name.replace(/\.[^.]+$/, '')}_Corrected`,
+                      activeRejectedDocs[0]
+                    )
+                  }
+                >
+                  <Camera className="h-4 w-4" /> Scan &amp; Resubmit Replacement
+                </MobileButton>
+              </MobileCard>
+            </ShakeOnError>
+          )}
+
+          {/* 2. SMART PROGRAM-BASED DOCUMENT CHECKLIST (Collapsible & Directly Viewable) */}
+          <LiquidGlassCard className="p-4 space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                tapHaptic();
+                setChecklistOpen((v) => !v);
+              }}
+              className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-sky-300">
+                  <Sparkles className="h-3 w-3" /> Smart Document Checklist
+                </div>
+                <p className="text-xs font-extrabold text-foreground mt-0.5 truncate">
+                  {completedChecklistCount}/{checklistWithState.length} Core Requirements Submitted
+                </p>
+              </div>
+              <span className="h-8 w-8 rounded-xl bg-blue-500/10 text-primary inline-flex items-center justify-center shrink-0">
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${checklistOpen ? 'rotate-180' : ''
+                    }`}
+                />
+              </span>
+            </button>
+
+            <AnimatePresence initial={false}>
+              {checklistOpen && (
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                  transition={{ duration: prefersReduced ? 0 : 0.22, ease: EASE_SMOOTH }}
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-2 pt-1">
+                    {checklistWithState.map((item) => (
                       <div
-                        className={`p-2.5 rounded-xl text-[11px] leading-relaxed ${doc.status === 'rejected'
-                          ? 'bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200 border border-rose-200/70 dark:border-rose-900/50'
-                          : 'bg-surface-2 text-muted'
+                        key={item.id}
+                        className={`p-3 rounded-2xl border space-y-2 ${item.state === 'rejected'
+                            ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/60'
+                            : item.state === 'approved'
+                              ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50'
+                              : 'bg-background/85 border-border/80'
                           }`}
                       >
-                        <strong>
-                          {doc.reviewer_name ? `${doc.reviewer_name}: ` : 'Reviewer Feedback: '}
-                        </strong>
-                        {doc.reviewer_feedback}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 min-w-0">
+                            {item.state === 'approved' ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                            ) : item.state === 'rejected' ? (
+                              <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
+                            ) : item.state === 'pending' || item.state === 'submitted' ? (
+                              <Clock className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                            ) : (
+                              <Info className="h-4 w-4 text-muted shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-xs font-extrabold text-foreground leading-snug">
+                                {item.label}
+                              </p>
+                              <p className="text-[11px] text-muted leading-snug mt-0.5">
+                                {item.instruction}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="shrink-0">{stateBadge(item.state)}</div>
+                        </div>
+
+                        {item.state === 'rejected' && item.doc?.reviewer_feedback && (
+                          <div className="p-2.5 rounded-xl bg-white/80 dark:bg-black/25 border border-rose-200/80 dark:border-rose-900/60 text-[11px] text-rose-800 dark:text-rose-200 leading-relaxed">
+                            <strong>Reviewer Note:</strong> {item.doc.reviewer_feedback}
+                          </div>
+                        )}
+
+                        {item.doc && (item.state === 'approved' || item.state === 'pending' || item.state === 'submitted') && (
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-[10.5px] font-semibold text-muted truncate">
+                              {item.doc.name}
+                            </span>
+                            <button
+                              type="button"
+                              data-compact-touch="true"
+                              onClick={() => {
+                                tapHaptic();
+                                setPreview(item.doc);
+                              }}
+                              className="h-7 px-2.5 rounded-lg bg-primary/10 text-[#1D4ED8] dark:text-sky-300 text-[10.5px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer active:scale-95"
+                            >
+                              <Eye className="h-3 w-3" /> View File
+                            </button>
+                          </div>
+                        )}
+
+                        {(item.state === 'missing' || item.state === 'rejected') && (
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              data-compact-touch="true"
+                              onClick={() =>
+                                launchScanner(
+                                  item.category,
+                                  item.label.replace(/[^A-Za-z0-9]+/g, '_'),
+                                  item.state === 'rejected' ? item.doc : null
+                                )
+                              }
+                              className="flex-1 h-9 px-3 rounded-xl bg-primary text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Camera className="h-3.5 w-3.5" />
+                              {item.state === 'rejected' ? 'Rescan & Resubmit' : 'Scan to PDF'}
+                            </button>
+                            <button
+                              type="button"
+                              data-compact-touch="true"
+                              onClick={() => openFileUploadFor(item.category)}
+                              className="h-9 px-3 rounded-xl glass-tile text-[11px] font-bold text-foreground inline-flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <UploadCloud className="h-3.5 w-3.5 text-primary" /> File
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </MobileCard>
-                </StaggerItem>
-              );
-            })}
-          </StaggerList>
-        )}
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </LiquidGlassCard>
+
+          {/* 3. UPLOADED FILES SECTION HEADER + FILTER CHIPS */}
+          <div className="space-y-2.5">
+            <div className="flex items-end justify-between gap-2 px-0.5">
+              <div>
+                <p className="text-[9.5px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300">
+                  Uploaded Records
+                </p>
+                <h2 className="font-heading font-extrabold text-[15.5px] text-foreground tracking-tight leading-snug mt-0.5">
+                  Your Vault Files
+                </h2>
+              </div>
+              <span className="text-[11px] font-bold text-muted">Tap any file to preview</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {([
+                { id: 'all', label: `All Files (${docs.length})` },
+                ...(activeRejectedDocs.length > 0
+                  ? [{ id: 'action' as const, label: `Needs Fix (${activeRejectedDocs.length})` }]
+                  : []),
+                { id: 'approved', label: `Approved (${approvedCount})` },
+                { id: 'pending', label: `Pending (${pendingCount})` },
+              ] as const).map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  data-compact-touch="true"
+                  onClick={() => {
+                    hapticSelection();
+                    setFilterTab(chip.id);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition-all cursor-pointer ${filterTab === chip.id
+                      ? 'bg-gradient-to-r from-[#0B1B38] via-[#1D4ED8] to-[#2563EB] text-white shadow-[0_8px_18px_-6px_rgba(29,78,216,0.55)]'
+                      : 'glass-tile text-muted hover:text-foreground'
+                    }`}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. UPLOADED DOCUMENTS LIST WITH LIVE THUMBNAILS & VIEW PILL */}
+          {loading ? (
+            <MobileLoading label="Loading your documents..." cards={3} />
+          ) : error ? (
+            <MobileError message={error} onRetry={load} />
+          ) : filteredDocs.length === 0 ? (
+            <MobileEmpty
+              icon={<FolderOpen className="h-7 w-7" />}
+              title="No Documents in This View"
+              description="Tap Scan to PDF or Upload above to submit your scholarship requirements."
+              action={
+                <MobileButton
+                  size="sm"
+                  onClick={() => launchScanner(CATEGORIES[0], 'EduScholar_Scan')}
+                >
+                  <ScanLine className="h-4 w-4" /> Scan First Document
+                </MobileButton>
+              }
+            />
+          ) : (
+            <StaggerList className="space-y-2.5">
+              {filteredDocs.map((doc) => {
+                const kind = resolveDocumentPreviewKind(doc);
+                const thumbSrc = getDocumentImageThumb(doc);
+                const isSuperseded = supersededIds.has(doc.id);
+
+                return (
+                  <StaggerItem key={`${doc.source}-${doc.id}`}>
+                    <LiquidGlassCard
+                      onClick={() => {
+                        tapHaptic();
+                        setPreview(doc);
+                      }}
+                      className="p-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-center gap-3">
+                        {/* Live Image Thumbnail / Award Seal / Crisp PDF Icon */}
+                        {thumbSrc ? (
+                          <div className="h-12 w-12 rounded-2xl overflow-hidden shrink-0 border border-blue-200/80 dark:border-blue-400/25 bg-slate-900/5 relative shadow-xs">
+                            <img
+                              src={thumbSrc}
+                              alt={doc.name}
+                              className="h-full w-full object-cover"
+                            />
+                            <span className="absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full bg-slate-950/75 text-white flex items-center justify-center">
+                              <Eye className="h-2.5 w-2.5" />
+                            </span>
+                          </div>
+                        ) : kind === 'award_certificate' ? (
+                          <div className="h-12 w-12 rounded-2xl hero-navy-mesh border border-amber-300/60 text-amber-300 flex items-center justify-center shrink-0 shadow-xs">
+                            <Award className="h-5.5 w-5.5" />
+                          </div>
+                        ) : (
+                          <div
+                            className={`h-12 w-12 rounded-2xl flex flex-col items-center justify-center shrink-0 border ${doc.status === 'rejected'
+                                ? 'bg-rose-50 border-rose-200/70 dark:bg-rose-950/60 dark:border-rose-800/50 text-rose-600 dark:text-rose-300'
+                                : doc.status === 'pending'
+                                  ? 'bg-amber-50 border-amber-200/70 dark:bg-amber-950/55 dark:border-amber-800/50 text-amber-700 dark:text-amber-300'
+                                  : kind === 'pdf'
+                                    ? 'bg-[#EBF3FF] border-blue-200/70 dark:bg-blue-950/60 dark:border-blue-800/50 text-primary'
+                                    : 'bg-emerald-50 border-emerald-200/70 dark:bg-emerald-950/60 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300'
+                              }`}
+                          >
+                            {kind === 'pdf' ? (
+                              <>
+                                <FileText className="h-4.5 w-4.5" />
+                                <span className="text-[8px] font-black uppercase tracking-wider mt-0.5">
+                                  PDF
+                                </span>
+                              </>
+                            ) : (
+                              <ImageIcon className="h-5 w-5" />
+                            )}
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[12.5px] font-extrabold text-foreground truncate">
+                            {doc.name}
+                          </p>
+                          <p className="text-[11px] text-muted truncate mt-0.5">
+                            {doc.category === 'award_certificate'
+                              ? 'Official Award Certificate'
+                              : doc.category}{' '}
+                            • {doc.size}
+                          </p>
+                          <p className="text-[10px] text-muted mt-0.5">
+                            Uploaded {formatShortDate(doc.uploadDate)}
+                            {doc.resubmission_of_id ? ' • Resubmitted' : ''}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
+                          <StatusPill
+                            label={
+                              isSuperseded
+                                ? 'Replaced'
+                                : doc.status === 'verified'
+                                  ? 'Approved'
+                                  : doc.status === 'rejected'
+                                    ? 'Rejected'
+                                    : 'Pending'
+                            }
+                            tone={
+                              isSuperseded
+                                ? 'neutral'
+                                : doc.status === 'verified'
+                                  ? 'success'
+                                  : doc.status === 'rejected'
+                                    ? 'danger'
+                                    : 'warning'
+                            }
+                          />
+                          <span
+                            data-testid="vault-file-view-pill"
+                            className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-sky-300"
+                          >
+                            <Eye className="h-3 w-3" /> View
+                          </span>
+                        </div>
+                      </div>
+
+                      {doc.reviewer_feedback && (
+                        <div
+                          className={`p-2.5 rounded-xl text-[11px] leading-relaxed ${doc.status === 'rejected'
+                              ? 'bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200 border border-rose-200/70 dark:border-rose-900/50'
+                              : 'bg-surface-2 text-muted'
+                            }`}
+                        >
+                          <strong>
+                            {doc.reviewer_name ? `${doc.reviewer_name}: ` : 'Reviewer Feedback: '}
+                          </strong>
+                          {doc.reviewer_feedback}
+                        </div>
+                      )}
+                    </LiquidGlassCard>
+                  </StaggerItem>
+                );
+              })}
+            </StaggerList>
+          )}
+        </div>
 
         {/* Built-In Camera Document Scanner & PDF Exporter (Lazy-loaded chunk) */}
         {scannerOpen && (
@@ -899,7 +1313,9 @@ export const VaultScreen: React.FC = () => {
               initialCategory={scannerCategory}
               initialName={scannerName}
               categories={CATEGORIES}
-              modeLabel={resubmitTarget ? 'Scan Replacement Document' : 'Built-in Document Scanner'}
+              modeLabel={
+                resubmitTarget ? 'Scan Replacement Document' : 'Built-in Document Scanner'
+              }
               submitting={scannerUploading}
               onClose={() => {
                 setScannerOpen(false);
@@ -910,7 +1326,7 @@ export const VaultScreen: React.FC = () => {
           </Suspense>
         )}
 
-        {/* Direct File Upload Sheet (PDF / Existing Image) */}
+        {/* Direct File Upload Sheet (PDF / Existing Image — Zero-Scroll Compact Fit) */}
         <BottomSheet
           open={uploadOpen}
           onClose={() => setUploadOpen(false)}
@@ -998,7 +1414,9 @@ export const VaultScreen: React.FC = () => {
             {uploading && uploadProgress > 0 && (
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] font-bold text-primary">
-                  <span>{uploadProgress < 65 ? 'Optimizing file...' : 'Uploading to Vault...'}</span>
+                  <span>
+                    {uploadProgress < 65 ? 'Optimizing file...' : 'Uploading to Vault...'}
+                  </span>
                   <span className="tabular-nums">{uploadProgress}%</span>
                 </div>
                 <AnimatedProgressBar percent={uploadProgress} colorClass="bg-primary" />
@@ -1011,85 +1429,24 @@ export const VaultScreen: React.FC = () => {
           </form>
         </BottomSheet>
 
-        {/* Document Preview & Feedback Sheet */}
-        <BottomSheet
-          open={Boolean(preview)}
+        {/* Full-Featured In-App Document Viewer (Images with Zoom/Rotate, Live PDFs & Official Certificates) */}
+        <DocumentViewerModal
+          doc={preview}
+          user={user}
+          programLabel={programLabel}
+          grantAmount={grantAmount}
+          deleting={deleting}
           onClose={() => setPreview(null)}
-          title={preview?.name || 'Document'}
-          subtitle={preview ? `${preview.category} • ${preview.size}` : undefined}
-        >
-          {preview && (
-            <div className="space-y-4">
-              {preview.file_data && preview.mime_type?.startsWith('image/') ? (
-                <div className="rounded-2xl overflow-hidden border border-border bg-black/5">
-                  <img
-                    src={preview.file_data}
-                    alt={preview.name}
-                    className="w-full max-h-[clamp(140px,26cqh,240px)] object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="p-6 rounded-2xl bg-surface-2 text-center space-y-2">
-                  <Eye className="h-7 w-7 text-primary mx-auto" />
-                  <p className="text-xs font-bold text-foreground">
-                    {preview.mime_type?.includes('pdf') ? 'PDF Document Ready' : 'Document Stored'}
-                  </p>
-                  <p className="text-[11px] text-muted">
-                    Status:{' '}
-                    <strong className="capitalize">
-                      {preview.status === 'verified' ? 'Approved' : preview.status}
-                    </strong>
-                  </p>
-                </div>
-              )}
-
-              {preview.reviewer_feedback && (
-                <div
-                  className={`p-3.5 rounded-2xl text-xs leading-relaxed space-y-1 ${preview.status === 'rejected'
-                    ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
-                    : 'bg-surface-2 text-foreground'
-                    }`}
-                >
-                  <p className="font-extrabold">
-                    Authorized Reviewer Feedback
-                    {preview.reviewer_name ? ` (${preview.reviewer_name})` : ''}
-                  </p>
-                  <p>{preview.reviewer_feedback}</p>
-                </div>
-              )}
-
-              {preview.status !== 'verified' && preview.source === 'vault' && (
-                <MobileButton
-                  size="md"
-                  className="w-full"
-                  onClick={() =>
-                    launchScanner(
-                      preview.category,
-                      `${preview.name.replace(/\.[^.]+$/, '')}_Corrected`,
-                      preview
-                    )
-                  }
-                >
-                  <ScanLine className="h-4 w-4" /> Scan &amp; Resubmit Replacement
-                </MobileButton>
-              )}
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <MobileButton variant="outline" onClick={() => handleDownload(preview)}>
-                  <Download className="h-4 w-4" /> Download
-                </MobileButton>
-                <MobileButton
-                  variant="danger"
-                  loading={deleting}
-                  disabled={preview.source !== 'vault'}
-                  onClick={() => void handleDelete(preview)}
-                >
-                  <Trash2 className="h-4 w-4" /> Delete
-                </MobileButton>
-              </div>
-            </div>
-          )}
-        </BottomSheet>
+          onResubmit={(target) => {
+            setPreview(null);
+            launchScanner(
+              target.category,
+              `${target.name.replace(/\.[^.]+$/, '')}_Corrected`,
+              target
+            );
+          }}
+          onDelete={(target) => void handleDelete(target)}
+        />
       </div>
     </PullToRefresh>
   );
