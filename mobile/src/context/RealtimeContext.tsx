@@ -53,14 +53,33 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!isAuthenticated) return;
     let active = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let failedAttempts = 0;
+
+    const wsUrl = resolveWebSocketUrl();
+    if (!wsUrl) {
+      // Serverless cloud backend (e.g. Vercel): avoid futile /ws retries that can trigger DDoS challenges;
+      // gently refresh unread notifications on visibility return or every 60s instead.
+      const pollId = setInterval(() => {
+        if (active && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+          void refreshUnreadCount();
+        }
+      }, 60_000);
+      return () => {
+        active = false;
+        clearInterval(pollId);
+      };
+    }
 
     const connect = () => {
-      if (!active) return;
+      if (!active || failedAttempts >= 3) return;
+      let opened = false;
       try {
-        const ws = new WebSocket(resolveWebSocketUrl());
+        const ws = new WebSocket(wsUrl);
         wsRef.current = ws;
 
         ws.onopen = () => {
+          opened = true;
+          failedAttempts = 0;
           if (active) setIsConnected(true);
         };
 
@@ -79,14 +98,21 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ws.onclose = () => {
           if (!active) return;
           setIsConnected(false);
-          reconnectTimer = setTimeout(connect, 5000);
+          if (!opened) failedAttempts += 1;
+          if (failedAttempts < 3) {
+            const delay = Math.min(30_000, 5000 * Math.pow(2, failedAttempts));
+            reconnectTimer = setTimeout(connect, delay);
+          }
         };
 
         ws.onerror = () => {
           ws.close();
         };
       } catch {
-        reconnectTimer = setTimeout(connect, 6000);
+        failedAttempts += 1;
+        if (failedAttempts < 3) {
+          reconnectTimer = setTimeout(connect, 10_000);
+        }
       }
     };
 

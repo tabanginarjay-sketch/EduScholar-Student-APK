@@ -59,9 +59,10 @@ export function resolveWebSocketUrl(): string {
   if (saved) {
     try {
       const u = new URL(saved);
+      if (u.hostname.endsWith('.vercel.app')) return '';
       return `${u.protocol === 'https:' ? 'wss:' : 'ws:'}//${u.host}/ws`;
     } catch {
-      return 'ws://10.0.2.2:5000/ws';
+      return '';
     }
   }
 
@@ -69,6 +70,7 @@ export function resolveWebSocketUrl(): string {
   if (envUrl && /^https?:\/\//i.test(envUrl)) {
     try {
       const u = new URL(envUrl);
+      if (u.hostname.endsWith('.vercel.app')) return '';
       return `${u.protocol === 'https:' ? 'wss:' : 'ws:'}//${u.host}/ws`;
     } catch {
       // fall through
@@ -76,7 +78,12 @@ export function resolveWebSocketUrl(): string {
   }
 
   if (isNativeAndroid()) {
-    return 'ws://10.0.2.2:5000/ws';
+    // Default native origin is Vercel serverless (no persistent WebSockets)
+    return '';
+  }
+
+  if (window.location.hostname.endsWith('.vercel.app')) {
+    return '';
   }
 
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
