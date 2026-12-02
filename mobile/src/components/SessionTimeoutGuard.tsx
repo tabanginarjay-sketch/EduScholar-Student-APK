@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ShieldAlert, Clock, Lock } from 'lucide-react';
 import { toast } from 'sonner';
@@ -46,12 +45,10 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
   timeoutMsOverride,
   warningWindowMsOverride,
 }) => {
-  const { isAuthenticated, lockSessionNow } = useAuth();
+  const { isAuthenticated, isSessionLocked, lockSessionNow } = useAuth();
   const { reducedMotion } = useTheme();
   const osReduced = useReducedMotion();
   const prefersReduced = Boolean(osReduced || reducedMotion);
-  const location = useLocation();
-  const navigate = useNavigate();
 
   const [timeoutMs, setTimeoutMs] = useState<number>(
     () => timeoutMsOverride ?? getSavedSessionTimeoutMs()
@@ -69,11 +66,6 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
   const warningOpenRef = useRef(false);
   const lastActivityWriteRef = useRef(0);
   const hasExpiredRef = useRef(false);
-  const locationRef = useRef(`${location.pathname}${location.search}`);
-
-  useEffect(() => {
-    locationRef.current = `${location.pathname}${location.search}`;
-  }, [location.pathname, location.search]);
 
   useEffect(() => {
     if (timeoutMsOverride !== undefined) {
@@ -120,21 +112,20 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
       setWarningOpen(false);
 
       hapticWarning();
-      playSound(reason === 'timeout' ? 'error' : 'modalOpen', {
+      playSound('modalOpen', {
         fromUserGesture: reason === 'manual',
       });
 
-      lockSessionNow(reason, locationRef.current);
+      // GCash-style lock: keeps account signed in & shows 4-digit MPIN / Biometrics Lock Screen
+      lockSessionNow(reason);
 
       if (reason === 'timeout') {
-        toast.warning('Session timed out due to inactivity. Unlock with Biometrics, MPIN, or Password.');
+        toast.info('Session locked due to inactivity. Enter your 4-digit MPIN to continue.');
       } else {
-        toast.info('Session locked. Unlock with Biometrics, MPIN, or Password.');
+        toast.info('Session locked. Enter your 4-digit MPIN to continue.');
       }
-
-      navigate('/login', { replace: true });
     },
-    [lockSessionNow, navigate]
+    [lockSessionNow]
   );
 
   const handleStaySignedIn = useCallback(() => {
@@ -149,7 +140,7 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || isSessionLocked) {
       hasExpiredRef.current = false;
       warningOpenRef.current = false;
       setWarningOpen(false);
@@ -226,7 +217,7 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
       window.removeEventListener('focus', handleResumeCheck);
       window.removeEventListener('pageshow', handleResumeCheck);
     };
-  }, [isAuthenticated, timeoutMs, warningWindowMs, expireSession]);
+  }, [isAuthenticated, isSessionLocked, timeoutMs, warningWindowMs, expireSession]);
 
   const progressPct = Math.max(
     0,
@@ -235,7 +226,7 @@ export const SessionTimeoutGuard: React.FC<SessionTimeoutGuardProps> = ({
 
   return (
     <AnimatePresence>
-      {isAuthenticated && warningOpen && (
+      {isAuthenticated && !isSessionLocked && warningOpen && (
         <motion.div
           key="session-timeout-backdrop"
           initial={{ opacity: 0 }}

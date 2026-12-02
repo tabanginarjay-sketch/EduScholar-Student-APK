@@ -732,16 +732,15 @@ export const SettingsScreen: React.FC = () => {
 
           <div className="flex items-center justify-between gap-3 pt-2 border-t border-border/70">
             <p className="text-[11px] text-muted leading-snug">
-              Re-open quickly anytime using Biometrics, MPIN, or Password.
+              Your account stays signed in — just enter your 4-digit MPIN or Biometrics to resume.
             </p>
             <button
               type="button"
               onClick={() => {
                 tapHaptic();
                 playSound('modalOpen', { fromUserGesture: true });
-                lockSessionNow('manual', '/home');
-                toast.info('Session locked. Unlock with Biometrics, MPIN, or Password.');
-                navigate('/login', { replace: true });
+                lockSessionNow('manual');
+                toast.info('Session locked. Enter your 4-digit MPIN to resume.');
               }}
               className="min-h-[36px] px-3 rounded-xl bg-blue-500/12 border border-blue-500/25 text-[#1D4ED8] dark:text-sky-300 text-[11.5px] font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:bg-blue-500/20 transition-colors"
             >

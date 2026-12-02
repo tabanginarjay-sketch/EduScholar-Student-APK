@@ -281,3 +281,29 @@ export async function unenrollCurrentDevice(): Promise<void> {
     localStorage.removeItem(DEVICE_ENROLLED_META_KEY);
   } catch {}
 }
+
+/**
+ * Prompts native Android/iOS Fingerprint, Face Unlock, or Device Screen Lock PIN
+ * to unlock a locally locked student session without logging out the account.
+ */
+export async function verifyNativeBiometricUnlock(studentName?: string): Promise<void> {
+  if (!isNativeAndroid()) {
+    throw new Error('Native device biometrics is available on the installed mobile app.');
+  }
+  try {
+    await NativeBiometric.verifyIdentity({
+      reason: studentName
+        ? `Confirm your identity to resume ${studentName}'s EduScholar session`
+        : 'Confirm your identity to unlock EduScholar',
+      title: 'Unlock EduScholar',
+      subtitle: 'GovServe Mobile Security',
+      description: 'Use your Fingerprint, Face Unlock, or Device PIN to continue.',
+      useFallback: true,
+      maxAttempts: 3,
+    });
+  } catch (err: any) {
+    throw new BiometricAuthCancelledError(
+      err?.message || 'Biometric verification was cancelled or did not match.'
+    );
+  }
+}

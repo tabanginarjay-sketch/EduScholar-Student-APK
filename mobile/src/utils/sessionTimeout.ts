@@ -12,6 +12,8 @@
 export const SESSION_TIMEOUT_MS_KEY = 'eduscholar_mobile_session_timeout_ms';
 export const SESSION_LAST_ACTIVE_KEY = 'eduscholar_mobile_last_active';
 export const SESSION_TIMEOUT_NOTICE_KEY = 'eduscholar_mobile_timeout_notice';
+export const SESSION_LOCKED_KEY = 'eduscholar_mobile_session_locked';
+export const SESSION_LOCK_REASON_KEY = 'eduscholar_mobile_lock_reason';
 export const SESSION_TIMEOUT_CONFIG_EVENT = 'eduscholar:session-timeout-config';
 
 export interface SessionTimeoutOption {
@@ -138,6 +140,37 @@ export function readSessionTimeoutNotice(): SessionTimeoutNotice | null {
 export function clearSessionTimeoutNotice(): void {
   try {
     sessionStorage.removeItem(SESSION_TIMEOUT_NOTICE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isSessionLockedStored(): boolean {
+  try {
+    return localStorage.getItem(SESSION_LOCKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function getSessionLockReason(): 'timeout' | 'manual' {
+  try {
+    const raw = localStorage.getItem(SESSION_LOCK_REASON_KEY);
+    return raw === 'manual' ? 'manual' : 'timeout';
+  } catch {
+    return 'timeout';
+  }
+}
+
+export function setSessionLockedStored(locked: boolean, reason: 'timeout' | 'manual' = 'timeout'): void {
+  try {
+    if (locked) {
+      localStorage.setItem(SESSION_LOCKED_KEY, '1');
+      localStorage.setItem(SESSION_LOCK_REASON_KEY, reason);
+    } else {
+      localStorage.removeItem(SESSION_LOCKED_KEY);
+      localStorage.removeItem(SESSION_LOCK_REASON_KEY);
+    }
   } catch {
     // ignore storage errors
   }

@@ -9,6 +9,7 @@ import { MobileShell } from './components/MobileShell';
 import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
 import { MobileLoading } from './components/MobilePrimitives';
 import { SessionTimeoutGuard } from './components/SessionTimeoutGuard';
+import { SessionLockScreen } from './components/SessionLockScreen';
 
 // Eagerly loaded core startup screens for instant first paint
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
@@ -104,10 +105,13 @@ function hasSeenOnboarding(): boolean {
 }
 
 const ProtectedMobileRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, isSessionLocked } = useAuth();
   if (isLoading) return <BootSplash />;
   if (!isAuthenticated) {
     return <Navigate to={hasSeenOnboarding() ? '/login' : '/welcome'} replace />;
+  }
+  if (isSessionLocked) {
+    return <SessionLockScreen />;
   }
   return <>{children}</>;
 };

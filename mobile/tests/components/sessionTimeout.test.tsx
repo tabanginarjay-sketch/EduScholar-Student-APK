@@ -5,14 +5,14 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../../src/context/AuthContext';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { SessionTimeoutGuard } from '../../src/components/SessionTimeoutGuard';
-import { LoginScreen } from '../../src/screens/LoginScreen';
+import { SessionLockScreen } from '../../src/components/SessionLockScreen';
 import { SettingsScreen } from '../../src/screens/SettingsScreen';
 import { TOKEN_KEY } from '../../src/api/client';
 import { saveQuickProfile, getQuickProfile } from '../../src/utils/quickUnlock';
 import {
   touchSessionActivity,
   getSavedSessionTimeoutMs,
-  readSessionTimeoutNotice,
+  isSessionLockedStored,
 } from '../../src/utils/sessionTimeout';
 
 const mockEndpoints = vi.hoisted(() => ({
@@ -64,12 +64,19 @@ const SYNTHETIC_STUDENT = {
   mpinEnabled: true,
 };
 
-const ProtectedProbe: React.FC = () => {
-  const { isAuthenticated } = useAuth();
-  return <div data-testid="protected-state">{isAuthenticated ? 'signed-in' : 'signed-out'}</div>;
+const ProtectedGateProbe: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, isSessionLocked } = useAuth();
+  if (!isAuthenticated) return <div data-testid="logged-out-view">Signed Out</div>;
+  if (isSessionLocked) return <SessionLockScreen />;
+  return (
+    <div>
+      <div data-testid="protected-state">unlocked-and-signed-in</div>
+      {children}
+    </div>
+  );
 };
 
-describe('Mobile Components: Session Inactivity Timeout Guard, Quick Unlock Preservation & Settings', () => {
+describe('Mobile Components: GCash-Style Session Lock Screen, MPIN Unlock & Timeout Guard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -78,6 +85,17 @@ describe('Mobile Components: Session Inactivity Timeout Guard, Quick Unlock Pres
     mockEndpoints.checkServerHealth.mockResolvedValue({ status: 200, data: { status: 'online' } });
     mockEndpoints.getTrustedDevices.mockResolvedValue({ data: { devices: [] } });
     mockEndpoints.getMyPasskeys.mockResolvedValue({ data: { passkeys: [] } });
+    mockEndpoints.loginWithMpin.mockResolvedValue({
+      data: { success: true, token: 'refreshed-mpin-jwt', user: SYNTHETIC_STUDENT },
+    });
+    mockEndpoints.setupMpin.mockResolvedValue({
+      data: {
+        success: true,
+        mpinEnabled: true,
+        deviceToken: 'newly-paired-device-token',
+        email: SYNTHETIC_STUDENT.email,
+      },
+    });
     mockPasskeyUtils.getLocalPasskeyHint.mockReturnValue(null);
     mockPasskeyUtils.checkPasskeyCapability.mockResolvedValue({
       supported: true,
@@ -96,7 +114,7 @@ describe('Mobile Components: Session Inactivity Timeout Guard, Quick Unlock Pres
     sessionStorage.clear();
   });
 
-  it('shows warning countdown before timeout, lets user Stay Signed In, and locks cleanly on full idle while keeping Quick Unlock ready', async () => {
+  it('locks into GCash-style 4-digit MPIN screen on inactivity without logging out the account, and unlocks right back in with MPIN', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-02T10:00:00Z'));
 
@@ -111,23 +129,21 @@ describe('Mobile Components: Session Inactivity Timeout Guard, Quick Unlock Pres
           <MemoryRouter initialEntries={['/tracker']}>
             <SessionTimeoutGuard timeoutMsOverride={120_000} warningWindowMsOverride={30_000} />
             <Routes>
-              <Route path="/tracker" element={<ProtectedProbe />} />
-              <Route path="/login" element={<LoginScreen />} />
+              <Route path="/tracker" element={<ProtectedGateProbe />} />
             </Routes>
           </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>
     );
 
-    expect(screen.getByTestId('protected-state')).toHaveTextContent('signed-in');
+    expect(screen.getByTestId('protected-state')).toHaveTextContent('unlocked-and-signed-in');
 
-    // Advance into the 30-second warning window (91s elapsed -> 29s remaining)
+    // Advance into 30-second warning window (91s elapsed -> 29s remaining)
     act(() => {
       vi.advanceTimersByTime(91_000);
     });
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(screen.getByText('Session Expiring Soon')).toBeInTheDocument();
     expect(screen.getByTestId('session-timeout-countdown')).toHaveTextContent('29s');
 
     // Tap "Stay Signed In" -> dismisses modal and resets idle timer
@@ -136,76 +152,116 @@ describe('Mobile Components: Session Inactivity Timeout Guard, Quick Unlock Pres
       await vi.advanceTimersByTimeAsync(400);
     });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem(TOKEN_KEY)).toBe('active-jwt');
 
-    // Now remain idle for the full 120 seconds -> auto-locks & redirects to /login with notice
+    // Now remain idle for the full 120 seconds -> locks to PIN screen WITHOUT logging out account!
     await act(async () => {
       await vi.advanceTimersByTimeAsync(121_000);
     });
 
-    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
-    expect(getQuickProfile()?.mpinEnabled).toBe(true);
-    expect(screen.getByTestId('session-timeout-notice')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'MPIN Login' })).toBeInTheDocument();
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('active-jwt');
+    expect(isSessionLockedStored()).toBe(true);
+    expect(screen.getByTestId('session-lock-screen')).toBeInTheDocument();
+    expect(screen.getByText('Enter your 4-digit MPIN')).toBeInTheDocument();
+    expect(screen.queryByTestId('protected-state')).not.toBeInTheDocument();
+
+    // Enter 4-digit MPIN (2-4-6-8) -> verifies on backend and resumes straight to protected screen
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    fireEvent.click(screen.getByRole('button', { name: '4' }));
+    fireEvent.click(screen.getByRole('button', { name: '6' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '8' }));
+      await Promise.resolve();
+    });
+
+    expect(mockEndpoints.loginWithMpin).toHaveBeenCalledWith({
+      email: SYNTHETIC_STUDENT.email,
+      mpin: '2468',
+      deviceToken: 'device-tok-9010',
+    });
+    expect(screen.getByTestId('protected-state')).toHaveTextContent('unlocked-and-signed-in');
+    expect(isSessionLockedStored()).toBe(false);
   });
 
-  it('immediately expires stale sessions on app startup before mounting protected screens', () => {
-    const staleAt = Date.now() - 3 * 60 * 1000; // 3 min ago (> default 2 min timeout)
-    localStorage.setItem(TOKEN_KEY, 'stale-jwt');
-    localStorage.setItem('eduscholar_mobile_user', JSON.stringify(SYNTHETIC_STUDENT));
-    saveQuickProfile(SYNTHETIC_STUDENT, { mpinEnabled: true, deviceToken: 'device-tok-9010' });
-    touchSessionActivity(staleAt);
+  it('lets a student without an MPIN create a 4-digit PIN right on the lock screen and unlock without full logout', async () => {
+    const noMpinStudent = { ...SYNTHETIC_STUDENT, mpinEnabled: false };
+    mockEndpoints.getCurrentUser.mockResolvedValue({ data: { user: noMpinStudent } });
+
+    localStorage.setItem(TOKEN_KEY, 'active-jwt');
+    localStorage.setItem('eduscholar_mobile_user', JSON.stringify(noMpinStudent));
+    touchSessionActivity(Date.now() - 3 * 60 * 1000); // > 2 min idle on startup -> locked!
 
     render(
       <ThemeProvider>
         <AuthProvider>
-          <ProtectedProbe />
+          <MemoryRouter initialEntries={['/home']}>
+            <ProtectedGateProbe />
+          </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>
     );
 
-    expect(screen.getByTestId('protected-state')).toHaveTextContent('signed-out');
-    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
-    expect(readSessionTimeoutNotice()?.reason).toBe('timeout');
-    expect(getQuickProfile()?.email).toBe(SYNTHETIC_STUDENT.email);
+    // Account stayed signed in, locked on startup into first-time PIN setup
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('active-jwt');
+    expect(screen.getByTestId('session-lock-screen')).toBeInTheDocument();
+    expect(screen.getByText('Create Your 4-Digit MPIN')).toBeInTheDocument();
+
+    // Step 1: Enter 4-digit PIN (2-5-7-9)
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
+    fireEvent.click(screen.getByRole('button', { name: '9' }));
+
+    expect(screen.getByText('Confirm Your 4-Digit MPIN')).toBeInTheDocument();
+
+    // Step 2: Confirm 4-digit PIN (2-5-7-9) -> calls setupMpin and unlocks!
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
+    fireEvent.click(screen.getByRole('button', { name: '9' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('protected-state')).toHaveTextContent('unlocked-and-signed-in');
+    });
+    expect(mockEndpoints.setupMpin).toHaveBeenCalledWith('2579');
+    expect(getQuickProfile()?.mpinEnabled).toBe(true);
+    expect(isSessionLockedStored()).toBe(false);
   });
 
-  it('enforces timeout immediately when returning from mobile background / screen-off', () => {
+  it('locks immediately when returning from mobile background / screen-off without wiping the account', () => {
     vi.useFakeTimers();
     const start = new Date('2026-12-02T11:00:00Z').getTime();
     vi.setSystemTime(start);
 
     localStorage.setItem(TOKEN_KEY, 'bg-jwt');
     localStorage.setItem('eduscholar_mobile_user', JSON.stringify(SYNTHETIC_STUDENT));
+    saveQuickProfile(SYNTHETIC_STUDENT, { mpinEnabled: true, deviceToken: 'device-tok-9010' });
     touchSessionActivity(start);
 
     render(
       <ThemeProvider>
         <AuthProvider>
           <MemoryRouter initialEntries={['/home']}>
-            <SessionTimeoutGuard timeoutMsOverride={300_000} warningWindowMsOverride={60_000} />
-            <Routes>
-              <Route path="/home" element={<ProtectedProbe />} />
-              <Route path="/login" element={<div data-testid="login-landed">Login Page</div>} />
-            </Routes>
+            <SessionTimeoutGuard timeoutMsOverride={120_000} warningWindowMsOverride={30_000} />
+            <ProtectedGateProbe />
           </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>
     );
 
-    // Simulate OS sleeping for 6 minutes without firing interval callbacks, then waking up
-    vi.setSystemTime(start + 6 * 60 * 1000);
+    // Simulate phone screen off for 3 minutes, then waking up
+    vi.setSystemTime(start + 3 * 60 * 1000);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
-    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
-    expect(screen.getByTestId('login-landed')).toBeInTheDocument();
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('bg-jwt');
+    expect(screen.getByTestId('session-lock-screen')).toBeInTheDocument();
   });
 
-  it('persists Session Auto-Lock preset in Settings and supports manual Lock Now', async () => {
+  it('persists Session Auto-Lock preset in Settings, locks to PIN screen on Lock Now, and only logs out when Switch Account is explicitly clicked', async () => {
     localStorage.setItem(TOKEN_KEY, 'settings-jwt');
     localStorage.setItem('eduscholar_mobile_user', JSON.stringify(SYNTHETIC_STUDENT));
+    saveQuickProfile(SYNTHETIC_STUDENT, { mpinEnabled: true, deviceToken: 'device-tok-9010' });
     touchSessionActivity(Date.now());
 
     render(
@@ -213,23 +269,35 @@ describe('Mobile Components: Session Inactivity Timeout Guard, Quick Unlock Pres
         <AuthProvider>
           <MemoryRouter initialEntries={['/settings']}>
             <Routes>
-              <Route path="/settings" element={<SettingsScreen />} />
-              <Route path="/login" element={<div data-testid="locked-login">Locked Login</div>} />
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedGateProbe>
+                    <SettingsScreen />
+                  </ProtectedGateProbe>
+                }
+              />
             </Routes>
           </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>
     );
 
-    const radio15m = screen.getByRole('radio', { name: '15m' });
-    fireEvent.click(radio15m);
+    fireEvent.click(screen.getByRole('radio', { name: '15m' }));
     expect(getSavedSessionTimeoutMs()).toBe(15 * 60 * 1000);
 
     fireEvent.click(screen.getByRole('button', { name: /Lock Now/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('locked-login')).toBeInTheDocument();
+      expect(screen.getByTestId('session-lock-screen')).toBeInTheDocument();
+    });
+    // Account is STILL signed in!
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('settings-jwt');
+
+    // Only explicit "Log Out / Switch Account" signs out
+    fireEvent.click(screen.getByRole('button', { name: /Log Out \/ Switch Account/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('logged-out-view')).toBeInTheDocument();
     });
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
-    expect(readSessionTimeoutNotice()?.reason).toBe('manual');
   });
 });
