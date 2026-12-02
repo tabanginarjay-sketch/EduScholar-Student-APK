@@ -5,7 +5,6 @@ import {
   Clock,
   AlertTriangle,
   XCircle,
-  RefreshCw,
   Compass,
   FolderLock,
   IdCard,
@@ -44,11 +43,10 @@ export const TrackerScreen: React.FC = () => {
   const [applications, setApplications] = useState<StudentApplication[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (isRefresh = false): Promise<boolean> => {
-    if (isRefresh) setRefreshing(true);
+    if (!isRefresh) setLoading(true);
     setError(null);
     try {
       const res = await getMyApplications();
@@ -61,7 +59,6 @@ export const TrackerScreen: React.FC = () => {
       return false;
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
@@ -93,15 +90,6 @@ export const TrackerScreen: React.FC = () => {
               Official 6-stage QCYDO verification workflow
             </p>
           </div>
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            type="button"
-            onClick={() => load(true)}
-            aria-label="Refresh tracker"
-            className="h-10 w-10 rounded-2xl glass-tile inline-flex items-center justify-center text-[#1D4ED8] dark:text-sky-200 cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-primary' : ''}`} />
-          </motion.button>
         </div>
 
         {applications.length > 1 && (

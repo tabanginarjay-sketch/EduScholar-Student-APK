@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Megaphone, Search, RefreshCw, AlertTriangle, Info, Clock } from 'lucide-react';
+import { Megaphone, Search, AlertTriangle, Info, Clock } from 'lucide-react';
 import { getAnnouncements } from '../api/endpoints';
 import type { AnnouncementItem } from '../types';
 import { formatShortDate } from '../utils/sixStage';
@@ -75,16 +75,6 @@ export const AnnouncementsScreen: React.FC = () => {
           subtitle="Verified QCYDO & GovServe advisories"
           variant="navy"
           onBack={() => navigate(-1)}
-          rightSlot={
-            <button
-              type="button"
-              aria-label="Refresh announcements"
-              onClick={() => void load()}
-              className="h-10 w-10 rounded-xl bg-white/10 text-white inline-flex items-center justify-center cursor-pointer"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          }
         />
 
         <div className="px-4 py-4 space-y-4">

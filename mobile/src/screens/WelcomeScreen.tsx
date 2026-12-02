@@ -76,7 +76,7 @@ export const WelcomeScreen: React.FC = () => {
   const isLast = step === SLIDES.length - 1;
 
   return (
-    <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col justify-between px-5 pt-4 pb-6 safe-top safe-bottom overflow-hidden">
+    <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col justify-between px-5 safe-pt-4 safe-pb-6 overflow-hidden">
       {/* Top Bar */}
       <div className="flex items-center justify-between z-10">
         <div className="flex items-center gap-2">

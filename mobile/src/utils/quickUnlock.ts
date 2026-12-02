@@ -18,18 +18,33 @@ export function getQuickProfile(): QuickUnlockProfile | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<QuickUnlockProfile>;
     if (!parsed?.email || !parsed?.name) return null;
+    const token =
+      typeof parsed.deviceToken === 'string' && parsed.deviceToken.trim().length >= 8
+        ? parsed.deviceToken.trim()
+        : undefined;
     return {
       email: String(parsed.email).toLowerCase().trim(),
       name: String(parsed.name),
       avatar: parsed.avatar || undefined,
-      studentId: parsed.studentId || undefined,
-      mpinEnabled: Boolean(parsed.mpinEnabled && parsed.deviceToken),
-      deviceToken: parsed.deviceToken || undefined,
+      studentId: parsed.studentId ? String(parsed.studentId).trim() : undefined,
+      mpinEnabled: Boolean(parsed.mpinEnabled && token),
+      deviceToken: token,
       updatedAt: Number(parsed.updatedAt || Date.now()),
     };
   } catch {
     return null;
   }
+}
+
+export function hasValidMpinEnrollment(
+  profile: QuickUnlockProfile | null,
+  typedEmail?: string
+): boolean {
+  if (!profile || !profile.mpinEnabled || !profile.deviceToken) return false;
+  if (typedEmail && typedEmail.trim()) {
+    return typedEmail.trim().toLowerCase() === profile.email.toLowerCase();
+  }
+  return true;
 }
 
 export function saveQuickProfile(

@@ -376,9 +376,37 @@ async function run() {
       await new Promise((r) => setTimeout(r, 600));
     }
 
-    // Screenshot 0: Login screen (Light & Dark Liquid Glass)
+    // Screenshot 0: Fresh Login screen (Light Mode — verify NO Quick Login / Biometrics / MPIN, NO header theme/refresh controls & responsive widths 360/390/430)
+    const loginFreshAudit = await cdp.evalExpr(`({
+      hasHeaderThemeToggle: Boolean(document.querySelector('header button[aria-label*="dark mode" i], header button[aria-label*="light mode" i]')),
+      hasHeaderRefresh: Boolean(document.querySelector('header button[aria-label*="refresh" i]')),
+      hasQuickLoginHeading: /Quick Login/i.test(document.body.innerText),
+      hasBiometricsBtn: Boolean(Array.from(document.querySelectorAll('button')).find((b) => /Biometrics Login|Sign in with (Fingerprint|Face ID|Touch ID|Passkey)/i.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') || '')))),
+      hasMpinBtn: Boolean(document.querySelector('button[aria-label="MPIN Login"]')),
+      hasQrBtn: Boolean(Array.from(document.querySelectorAll('button')).find((b) => /Scan Scholar ID QR/i.test(b.innerText))),
+      hasRegisterLink: Boolean(Array.from(document.querySelectorAll('a')).find((a) => /Create Student Account/i.test(a.innerText))),
+      themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '',
+    })`);
+    if (
+      loginFreshAudit.hasHeaderThemeToggle ||
+      loginFreshAudit.hasHeaderRefresh ||
+      loginFreshAudit.hasQuickLoginHeading ||
+      loginFreshAudit.hasBiometricsBtn ||
+      loginFreshAudit.hasMpinBtn ||
+      !loginFreshAudit.hasQrBtn ||
+      !loginFreshAudit.hasRegisterLink
+    ) {
+      throw new Error('Fresh Login screen failed clean-state audit: ' + JSON.stringify(loginFreshAudit));
+    }
+    for (const width of [360, 390, 430]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true });
+      await new Promise((r) => setTimeout(r, 250));
+      const ovLogin = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+      if (ovLogin > 2) throw new Error(`Horizontal overflow on /login at ${width}px: ${ovLogin}px`);
+    }
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await new Promise((r) => setTimeout(r, 350));
     if (screenshotDir) {
-      await new Promise((r) => setTimeout(r, 400));
       const sLogin = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'login_light_mobile.png'), Buffer.from(sLogin.data, 'base64'));
     }
@@ -517,9 +545,71 @@ async function run() {
     await cdp.evalExpr(`document.querySelector('button[aria-label="Close Ask GovServe"]').click()`);
     await new Promise((r) => setTimeout(r, 350));
 
-    // Toggle Dark Mode & capture Dark Mode Home screenshot
-    await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]').click()`);
-    await new Promise((r) => setTimeout(r, 500));
+    // Assert Home header has NO refresh button and NO dark mode toggle
+    const homeHeaderAudit = await cdp.evalExpr(`({
+      hasHeaderThemeToggle: Boolean(document.querySelector('header button[aria-label*="dark mode" i], header button[aria-label*="light mode" i]')),
+      hasHeaderRefresh: Boolean(document.querySelector('header button[aria-label*="refresh" i]')),
+    })`);
+    if (homeHeaderAudit.hasHeaderThemeToggle || homeHeaderAudit.hasHeaderRefresh) {
+      throw new Error('Home header must not contain refresh or theme toggle buttons: ' + JSON.stringify(homeHeaderAudit));
+    }
+
+    // Helper to switch theme via Settings -> Appearance (System Default / Light Mode / Dark Mode)
+    const setThemeViaSettings = async (labelPattern, captureSettingsAs) => {
+      await cdp.send('Page.navigate', { url: `${origin}/settings` });
+      await cdp.evalExpr(`
+        new Promise((resolve, reject) => {
+          const t0 = Date.now();
+          const check = () => {
+            const r = Array.from(document.querySelectorAll('button[role="radio"]')).find((b) => /${labelPattern}/i.test(b.innerText));
+            if (r) {
+              r.click();
+              return resolve(true);
+            }
+            if (Date.now() - t0 > 8000) return reject(new Error('Theme option ${labelPattern} not found in Settings'));
+            setTimeout(check, 80);
+          };
+          check();
+        })
+      `);
+      await new Promise((r) => setTimeout(r, 400));
+      if (screenshotDir && captureSettingsAs) {
+        await cdp.evalExpr(`(() => {
+          const h = Array.from(document.querySelectorAll('h2')).find((el) => /Appearance/i.test(el.textContent || ''));
+          h?.scrollIntoView({ behavior: 'instant', block: 'center' });
+        })()`);
+        await new Promise((r) => setTimeout(r, 300));
+        const sSet = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(screenshotDir, captureSettingsAs), Buffer.from(sSet.data, 'base64'));
+      }
+    };
+
+    // Capture Light Settings -> Appearance, then switch to Dark Mode via Settings
+    await setThemeViaSettings('Light Mode', 'settings_light_390.png');
+    await setThemeViaSettings('Dark Mode', 'settings_dark_390.png');
+    const darkMeta = await cdp.evalExpr(`({
+      isDark: document.documentElement.classList.contains('dark'),
+      saved: localStorage.getItem('eduscholar_mobile_theme'),
+      themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '',
+    })`);
+    if (!darkMeta.isDark || darkMeta.saved !== 'dark' || darkMeta.themeColor.toUpperCase() !== '#060D1C') {
+      throw new Error('Dark Mode selection in Settings did not apply/persist cleanly: ' + JSON.stringify(darkMeta));
+    }
+
+    // Navigate back to Home in Dark Mode & capture Dark Mode Home screenshot
+    await cdp.send('Page.navigate', { url: `${origin}/home` });
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (window.location.pathname === '/home' && document.body.innerText.includes('Elena')) return resolve(true);
+          if (Date.now() - t0 > 8000) return reject(new Error('Home did not render in Dark Mode'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    await new Promise((r) => setTimeout(r, 450));
     if (screenshotDir) {
       const sDark = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'summary_390_dark.png'), Buffer.from(sDark.data, 'base64'));
@@ -545,9 +635,27 @@ async function run() {
       throw new Error(`Expected floating nav to expand on scroll up (data-nav-hidden=false), got ${navExpanded}`);
     }
 
-    // Desktop Showcase (1440x900) Screenshot check in Light Mode
+    // Verify Dark Mode persists across reload, then switch back to Light Mode via Settings for Desktop Showcase
+    await cdp.send('Page.reload');
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (document.body.innerText.includes('Elena')) return resolve(true);
+          if (Date.now() - t0 > 8000) return reject(new Error('Dark reload check timed out'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    const persistedDark = await cdp.evalExpr(`document.documentElement.classList.contains('dark')`);
+    if (!persistedDark) throw new Error('Dark Mode did not survive page reload');
+
+    // Switch back to Light Mode via Settings & verify Desktop Showcase
+    await setThemeViaSettings('Light Mode', null);
+    await cdp.send('Page.navigate', { url: `${origin}/home` });
+    await new Promise((r) => setTimeout(r, 450));
     if (screenshotDir) {
-      await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]').click()`);
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: 1440,
         height: 900,
@@ -555,8 +663,35 @@ async function run() {
         mobile: false,
       });
       await new Promise((r) => setTimeout(r, 500));
+      const phoneRectDesktop = await cdp.evalExpr(`(() => {
+        const el = document.getElementById('mobile-viewport-root');
+        const r = el ? el.getBoundingClientRect() : null;
+        return r ? { w: Math.round(r.width), h: Math.round(r.height), ratio: Number((r.height / r.width).toFixed(2)) } : null;
+      })()`);
+      if (!phoneRectDesktop || phoneRectDesktop.ratio < 2.0) {
+        throw new Error('Desktop phone mockup ratio is too chubby: ' + JSON.stringify(phoneRectDesktop));
+      }
       const sDesk = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'home_light_desktop.png'), Buffer.from(sDesk.data, 'base64'));
+
+      // Also verify standard Windows laptop viewport (1366x640) keeps true slim smartphone proportions
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1366,
+        height: 640,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await new Promise((r) => setTimeout(r, 450));
+      const phoneRectLaptop = await cdp.evalExpr(`(() => {
+        const el = document.getElementById('mobile-viewport-root');
+        const r = el ? el.getBoundingClientRect() : null;
+        return r ? { w: Math.round(r.width), h: Math.round(r.height), ratio: Number((r.height / r.width).toFixed(2)) } : null;
+      })()`);
+      if (!phoneRectLaptop || phoneRectLaptop.ratio < 2.0) {
+        throw new Error('Laptop 1366x640 phone mockup ratio is too chubby: ' + JSON.stringify(phoneRectLaptop));
+      }
+      const sLaptop = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'home_light_laptop_1366.png'), Buffer.from(sLaptop.data, 'base64'));
 
       // Restore mobile viewport
       await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -699,11 +834,12 @@ async function run() {
         }
 
         if (item.route === '/applications') {
-          // Verify animated wave tracks exist and capture Dark Mode + 360px views
+          // Verify animated wave tracks exist and capture Dark Mode + 360px views via Settings theme
           const waveCount = await cdp.evalExpr(`document.querySelectorAll('.govserve-wave-track').length`);
           if (waveCount < 2) throw new Error(`Expected animated GovServeLiquidWave tracks on /applications, found ${waveCount}`);
-          await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]')?.click()`);
-          await new Promise((r) => setTimeout(r, 400));
+          await setThemeViaSettings('Dark Mode', null);
+          await cdp.send('Page.navigate', { url: `${origin}/applications` });
+          await new Promise((r) => setTimeout(r, 450));
           const sAppDark = await cdp.send('Page.captureScreenshot', { format: 'png' });
           fs.writeFileSync(path.join(screenshotDir, 'applications_390_dark.png'), Buffer.from(sAppDark.data, 'base64'));
 
@@ -715,7 +851,7 @@ async function run() {
           fs.writeFileSync(path.join(screenshotDir, 'applications_360_dark.png'), Buffer.from(sApp360Dark.data, 'base64'));
 
           await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-          await cdp.evalExpr(`document.querySelector('button[aria-label="Toggle dark mode"]')?.click()`);
+          await setThemeViaSettings('Light Mode', null);
           await new Promise((r) => setTimeout(r, 350));
         }
       }
@@ -883,13 +1019,31 @@ async function run() {
       fs.writeFileSync(path.join(screenshotDir, 'login_quick_unlock.png'), Buffer.from(sQuick.data, 'base64'));
     }
 
-    // Unlock cleanly via MPIN Login split tile
+    // Unlock cleanly via MPIN Login split tile (first test wrong MPIN validation, then correct MPIN)
     await cdp.evalExpr(`document.querySelector('button[aria-label="MPIN Login"]')?.click()`);
     await new Promise((r) => setTimeout(r, 350));
     if (screenshotDir) {
       const sPad = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'login_mpin_pad.png'), Buffer.from(sPad.data, 'base64'));
     }
+    // Wrong MPIN -> clear server validation message & stay on /login
+    for (const d of ['9', '1', '7', '3']) {
+      await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => b.innerText.trim() === ${JSON.stringify(d)})?.click()`);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const alertText = document.querySelector('[role="alert"]')?.textContent || '';
+          if (/incorrect|invalid|attempt/i.test(alertText)) return resolve(true);
+          if (Date.now() - t0 > 6000) return reject(new Error('Expected wrong MPIN validation alert, got: ' + alertText));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    // Correct MPIN -> verified server-side unlock to /home
     for (const d of ['4', '8', '2', '9']) {
       await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => b.innerText.trim() === ${JSON.stringify(d)})?.click()`);
       await new Promise((r) => setTimeout(r, 60));
@@ -905,6 +1059,9 @@ async function run() {
         check();
       })
     `);
+
+    // Capture Dark Mode Login screen as well before Passkey 1-tap sign-in test
+    await setThemeViaSettings('Dark Mode', null);
 
     // Also verify Biometrics Login (1-tap Passkey) on the Quick Unlock split card
     await cdp.send('Page.navigate', { url: `${origin}/more` });
@@ -939,6 +1096,15 @@ async function run() {
       })
     `);
     await new Promise((r) => setTimeout(r, 700));
+    if (screenshotDir) {
+      const sDarkQuick = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'login_dark_quick_unlock.png'), Buffer.from(sDarkQuick.data, 'base64'));
+      // Switch briefly to email/password view in Dark Mode to capture full Dark Login form
+      await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /Password & OTP/i.test(b.innerText))?.click()`);
+      await new Promise((r) => setTimeout(r, 350));
+      const sDarkLogin = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'login_dark_mobile.png'), Buffer.from(sDarkLogin.data, 'base64'));
+    }
     await cdp.evalExpr(
       `Array.from(document.querySelectorAll('button')).find((b) => /Biometrics Login|Sign in with/i.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') || ''))).click()`,
       { userGesture: true }
@@ -954,6 +1120,51 @@ async function run() {
         check();
       })
     `);
+
+    // Verify Account Switching clears all local quick-unlock credentials & hides Biometrics/MPIN cleanly
+    await cdp.send('Page.navigate', { url: `${origin}/more` });
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const btn = Array.from(document.querySelectorAll('button')).find((b) => /^\\s*Log Out\\s*$/i.test(b.innerText));
+          if (btn) { btn.click(); return resolve(true); }
+          if (Date.now() - t0 > 8000) return reject(new Error('Log Out button not found on /more (3rd pass)'));
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          const btns = Array.from(document.querySelectorAll('button')).filter((b) => /^\\s*Log Out\\s*$/i.test(b.innerText));
+          if (btns.length >= 2 || document.querySelector('[role="dialog"], [data-bottom-sheet-open="true"]')) {
+            btns[btns.length - 1]?.click();
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 5000) return reject(new Error('Confirm Log Out button not found (3rd pass)'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    await new Promise((r) => setTimeout(r, 600));
+    await cdp.evalExpr(`Array.from(document.querySelectorAll('button')).find((b) => /Switch or forget account/i.test(b.innerText))?.click()`);
+    await new Promise((r) => setTimeout(r, 400));
+    const afterSwitchAudit = await cdp.evalExpr(`({
+      hasQuickLogin: /Quick Login/i.test(document.body.innerText),
+      hasBiometrics: Boolean(Array.from(document.querySelectorAll('button')).find((b) => /Biometrics Login|Sign in with (Fingerprint|Face ID|Touch ID|Passkey)/i.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') || '')))),
+      hasMpin: Boolean(document.querySelector('button[aria-label="MPIN Login"]')),
+    })`);
+    if (afterSwitchAudit.hasQuickLogin || afterSwitchAudit.hasBiometrics || afterSwitchAudit.hasMpin) {
+      throw new Error('Account switch did not clear Biometrics/MPIN quick-login methods: ' + JSON.stringify(afterSwitchAudit));
+    }
+    if (screenshotDir) {
+      const sDarkFresh = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'login_dark_fresh.png'), Buffer.from(sDarkFresh.data, 'base64'));
+    }
 
     if (pageErrors.length > 0) {
       throw new Error(`Uncaught browser exceptions occurred: ${pageErrors.join(' | ')}`);

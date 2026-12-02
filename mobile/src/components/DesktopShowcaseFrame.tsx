@@ -1,14 +1,40 @@
-import React, { useState } from 'react';
-import { Smartphone, Copy, Check, QrCode, Sun, Moon, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Smartphone, Copy, Check, QrCode, Sun, Moon, X, Wifi } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { isNativeAndroid } from '../utils/serverConfig';
 import { useTheme } from '../context/ThemeContext';
 
+const PHONE_SCREEN_WIDTH = 390;
+const PHONE_SCREEN_HEIGHT = 844;
+const PHONE_BEZEL_PX = 10;
+const PHONE_OUTER_WIDTH = PHONE_SCREEN_WIDTH + PHONE_BEZEL_PX * 2; // 410px
+const PHONE_OUTER_HEIGHT = PHONE_SCREEN_HEIGHT + PHONE_BEZEL_PX * 2; // 864px
+
+function formatDemoClock(date: Date): string {
+  const hours = date.getHours() % 12 || 12;
+  const mins = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${mins}`;
+}
+
+function computeDesktopPhoneScale(): { isDesktop: boolean; scale: number } {
+  if (typeof window === 'undefined') return { isDesktop: false, scale: 1 };
+  const isDesktop = window.innerWidth >= 1024;
+  if (!isDesktop) return { isDesktop: false, scale: 1 };
+
+  // Keep true flagship 9:19.5 smartphone proportions (410x864) cleanly fitted inside any laptop/desktop height
+  const maxAvailHeight = Math.max(460, window.innerHeight - 40);
+  const maxAvailWidth = Math.max(260, window.innerWidth * 0.42);
+  const scaleByH = maxAvailHeight / PHONE_OUTER_HEIGHT;
+  const scaleByW = maxAvailWidth / PHONE_OUTER_WIDTH;
+  const scale = Math.min(1, Math.max(0.56, Math.min(scaleByH, scaleByW)));
+  return { isDesktop: true, scale };
+}
+
 /**
- * On wide desktop monitors (>= 1024px) in a web browser, frames the mobile app
- * inside a realistic smartphone bezel paired with the GovServe EduScholar
- * mobile showcase & phone install panel.
+ * On wide desktop/laptop monitors (>= 1024px) in a web browser, renders the mobile app
+ * inside a true-to-scale 9:19.5 flagship smartphone mockup (390x844 OLED screen) that scales
+ * proportionally to fit laptop heights without ever looking stretched or chubby.
  *
  * On actual smartphones (< 1024px) or inside the native Capacitor Android APK,
  * renders the app 100% edge-to-edge full screen with zero bezel or side panel.
@@ -17,6 +43,24 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
   const { theme, toggleTheme } = useTheme();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [layout, setLayout] = useState(() => computeDesktopPhoneScale());
+  const [clockText, setClockText] = useState(() => formatDemoClock(new Date()));
+
+  useEffect(() => {
+    if (isNativeAndroid()) return;
+    const onResize = () => setLayout(computeDesktopPhoneScale());
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!layout.isDesktop) return;
+    const tick = () => setClockText(formatDemoClock(new Date()));
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, [layout.isDesktop]);
 
   if (isNativeAndroid()) {
     return <>{children}</>;
@@ -36,53 +80,179 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
     }
   };
 
+  const isDark = theme === 'dark';
+  const scaledWidth = Math.round(PHONE_OUTER_WIDTH * layout.scale);
+  const scaledHeight = Math.round(PHONE_OUTER_HEIGHT * layout.scale);
+
   return (
     <div className="desktop-showcase-root min-h-[100dvh] w-full">
       {/* Desktop Showcase Wrapper (>= 1024px only) */}
-      <div className="lg:min-h-[100dvh] lg:w-full lg:flex lg:items-center lg:justify-center lg:gap-12 lg:px-8 lg:py-6">
-        {/* LEFT: Realistic Smartphone Bezel (Desktop Only) / Full-Screen (Mobile) */}
-        <div className="lg:relative lg:w-[404px] lg:h-[min(820px,92dvh)] lg:rounded-[52px] lg:p-[11px] lg:bg-gradient-to-b lg:from-[#1B2D4B] lg:via-[#0F1E37] lg:to-[#0A1426] lg:ring-1 lg:ring-white/15 lg:shadow-[0_36px_95px_-20px_rgba(0,0,0,0.85)] lg:shrink-0">
-          {/* Subtle Top Speaker Bar inside Bezel (Desktop Only) */}
-          <div className="hidden lg:flex items-center justify-center pt-1.5 pb-2">
-            <div className="h-[5px] w-24 rounded-full bg-[#243756] shadow-inner" />
-          </div>
-
-          {/* Contained Phone Screen Viewport (transform creates fixed containing block on desktop) */}
+      <div className="lg:min-h-[100dvh] lg:w-full lg:flex lg:items-center lg:justify-center lg:gap-12 xl:gap-16 lg:px-8 lg:py-4">
+        {/* LEFT: True-Proportion 9:19.5 Flagship Smartphone Demo (Desktop Only) / Full-Screen (Mobile) */}
+        <div
+          className="w-full lg:shrink-0 lg:relative"
+          style={
+            layout.isDesktop
+              ? { width: `${scaledWidth}px`, height: `${scaledHeight}px` }
+              : undefined
+          }
+        >
           <div
-            id="mobile-viewport-root"
-            className="w-full min-h-[100dvh] lg:min-h-0 lg:h-[calc(100%-22px)] lg:rounded-[40px] lg:overflow-hidden lg:relative lg:[transform:translateZ(0)] bg-background"
+            className="w-full lg:relative lg:origin-top-left"
+            style={
+              layout.isDesktop
+                ? {
+                    width: `${PHONE_OUTER_WIDTH}px`,
+                    height: `${PHONE_OUTER_HEIGHT}px`,
+                    transform: `scale(${layout.scale})`,
+                  }
+                : undefined
+            }
           >
-            <div className="w-full min-h-[100dvh] lg:min-h-0 lg:h-full lg:overflow-y-auto no-scrollbar">
-              {children}
+            {/* Realistic Metallic Hardware Side Buttons (Desktop Only) */}
+            {layout.isDesktop && (
+              <>
+                {/* Left: Action button + Volume Up + Volume Down */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-[3px] top-[118px] w-[3px] h-[28px] rounded-l-sm bg-gradient-to-b from-[#4B5D7A] via-[#27344B] to-[#1A2438] shadow-sm"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-[3px] top-[168px] w-[3px] h-[52px] rounded-l-sm bg-gradient-to-b from-[#4B5D7A] via-[#27344B] to-[#1A2438] shadow-sm"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-[3px] top-[232px] w-[3px] h-[52px] rounded-l-sm bg-gradient-to-b from-[#4B5D7A] via-[#27344B] to-[#1A2438] shadow-sm"
+                />
+                {/* Right: Power / Side button */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-[3px] top-[196px] w-[3px] h-[78px] rounded-r-sm bg-gradient-to-b from-[#4B5D7A] via-[#27344B] to-[#1A2438] shadow-sm"
+                />
+              </>
+            )}
+
+            {/* Outer Titanium Phone Chassis + Slim Obsidian Glass Bezel (Desktop Only) */}
+            <div
+              className={
+                layout.isDesktop
+                  ? 'w-full h-full rounded-[54px] p-[2px] bg-gradient-to-br from-[#526585] via-[#1C273B] to-[#3B4C69] shadow-[0_38px_90px_-18px_rgba(0,0,0,0.88),0_0_0_1px_rgba(255,255,255,0.12)]'
+                  : 'w-full min-h-[100dvh]'
+              }
+            >
+              <div
+                className={
+                  layout.isDesktop
+                    ? 'w-full h-full rounded-[52px] p-[8px] bg-[#060911] ring-1 ring-inset ring-white/10'
+                    : 'w-full min-h-[100dvh]'
+                }
+              >
+                {/* Contained Phone OLED Viewport (390x844 true mobile screen on desktop) */}
+                <div
+                  id="mobile-viewport-root"
+                  className={
+                    layout.isDesktop
+                      ? 'w-full h-full rounded-[44px] overflow-hidden relative [transform:translateZ(0)] bg-background'
+                      : 'w-full min-h-[100dvh] bg-background'
+                  }
+                  style={
+                    layout.isDesktop
+                      ? ({
+                          '--app-safe-top': '42px',
+                          '--app-safe-bottom': '18px',
+                        } as React.CSSProperties)
+                      : undefined
+                  }
+                >
+                  {/* Realistic Theme-Adaptive Phone Status Bar & Dynamic Island (Desktop Demo Only) */}
+                  {layout.isDesktop && (
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-0 inset-x-0 z-50 h-[42px] px-6 flex items-center justify-between select-none transition-colors duration-300 ${
+                        isDark ? 'text-white' : 'text-[#0B1B38]'
+                      }`}
+                    >
+                      <span className="text-[12.5px] font-bold tracking-tight tabular-nums leading-none">
+                        {clockText}
+                      </span>
+
+                      {/* Dynamic Island / Front Camera Cutout Pill */}
+                      <div className="absolute left-1/2 -translate-x-1/2 top-[9px] h-[24px] w-[96px] rounded-full bg-[#05070D] ring-1 ring-white/10 flex items-center justify-end pr-2.5 shadow-sm">
+                        <span className="h-[10px] w-[10px] rounded-full bg-[#111A30] ring-1 ring-[#2B4375]/70 flex items-center justify-center">
+                          <span className="h-[4px] w-[4px] rounded-full bg-[#3B82F6]/65" />
+                        </span>
+                      </div>
+
+                      {/* Signal Bars + Wi-Fi + Battery Indicator */}
+                      <div className="flex items-center gap-1.5">
+                        <div className="flex items-end gap-[1.5px] h-[10px]">
+                          <span className="w-[2.5px] h-[4px] rounded-[1px] bg-current opacity-90" />
+                          <span className="w-[2.5px] h-[6px] rounded-[1px] bg-current opacity-90" />
+                          <span className="w-[2.5px] h-[8px] rounded-[1px] bg-current opacity-90" />
+                          <span className="w-[2.5px] h-[10px] rounded-[1px] bg-current opacity-90" />
+                        </div>
+                        <Wifi className="h-[12px] w-[12px] stroke-[2.4]" />
+                        <div className="flex items-center gap-[1.5px]">
+                          <div className="w-[21px] h-[10.5px] rounded-[3px] border border-current/70 p-[1.5px] flex items-center">
+                            <span className="h-full w-[82%] rounded-[1.5px] bg-current" />
+                          </div>
+                          <span className="w-[1.5px] h-[4.5px] rounded-r-sm bg-current/60" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Interactive Scrollable App Viewport */}
+                  <div className="w-full min-h-[100dvh] lg:min-h-0 lg:h-full lg:overflow-y-auto no-scrollbar">
+                    {children}
+                  </div>
+
+                  {/* Realistic Bottom Gesture Home Indicator Bar (Desktop Demo Only) */}
+                  {layout.isDesktop && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-[7px] inset-x-0 z-50 flex justify-center"
+                    >
+                      <span
+                        className={`h-[4.5px] w-[124px] rounded-full transition-colors duration-300 ${
+                          isDark ? 'bg-white/40' : 'bg-[#0B1B38]/30'
+                        }`}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
         {/* RIGHT: GovServe · EduScholar Desktop Showcase & Phone Install Panel (Desktop >= 1024px Only) */}
-        <aside className="hidden lg:flex flex-col max-w-[390px] text-white space-y-6 select-none">
-          {/* Top Seal + Phone-Only Pill + Preview Theme Switch */}
+        <aside className="hidden lg:flex flex-col max-w-[390px] text-white space-y-5 select-none">
+          {/* Top Seal + Live Interactive Demo Pill + Preview Theme Switch */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-full bg-white p-1 shadow-lg ring-2 ring-white/15 flex items-center justify-center shrink-0">
+              <div className="h-11 w-11 rounded-full bg-white p-1 shadow-lg ring-2 ring-white/15 flex items-center justify-center shrink-0">
                 <img
                   src="/logo-system.webp"
                   alt="GovServe Seal"
                   className="h-full w-full object-contain rounded-full"
                 />
               </div>
-              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0F203D] border border-blue-400/25 text-xs font-bold text-blue-200 shadow-xs">
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0F203D] border border-blue-400/25 text-xs font-bold text-blue-200 shadow-xs">
                 <Smartphone className="h-3.5 w-3.5 text-sky-400" />
-                <span>Phone-Only Student App</span>
+                <span>Interactive Mobile Demo</span>
               </span>
             </div>
 
             <button
               type="button"
               onClick={toggleTheme}
-              title={theme === 'dark' ? 'Switch phone preview to Light Mode' : 'Switch phone preview to Dark Mode'}
+              title={isDark ? 'Switch phone preview to Light Mode' : 'Switch phone preview to Dark Mode'}
+              aria-label={isDark ? 'Switch phone preview to Light Mode' : 'Switch phone preview to Dark Mode'}
               className="h-9.5 w-9.5 rounded-full bg-[#0F203D] border border-white/15 text-blue-200 hover:bg-[#17305A] inline-flex items-center justify-center transition-colors cursor-pointer"
             >
-              {theme === 'dark' ? (
+              {isDark ? (
                 <Sun className="h-4 w-4 text-amber-300" />
               ) : (
                 <Moon className="h-4 w-4 text-sky-300" />
@@ -91,13 +261,13 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
           </div>
 
           {/* Headline & Architecture Summary */}
-          <div className="space-y-3">
-            <h1 className="font-heading font-extrabold text-[30px] leading-[1.15] tracking-tight text-white">
+          <div className="space-y-2.5">
+            <h1 className="font-heading font-extrabold text-[28px] xl:text-[30px] leading-[1.15] tracking-tight text-white">
               GovServe · EduScholar
               <br />
               Mobile for QC Students
             </h1>
-            <p className="text-[13.5px] leading-relaxed text-slate-300/90">
+            <p className="text-[13px] leading-relaxed text-slate-300/90">
               Built directly on the{' '}
               <span className="font-bold text-white">EduScholar Quezon City</span> scholarship
               architecture—official QCSP tracks, 6 QC districts &amp; barangays, 6-stage QCYDO
@@ -107,7 +277,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
           </div>
 
           {/* Install on Your Phone Card */}
-          <div className="rounded-[22px] bg-[#0B172C]/90 border border-white/10 p-5 space-y-4 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.65)] backdrop-blur-md">
+          <div className="rounded-[22px] bg-[#0B172C]/90 border border-white/10 p-5 space-y-3.5 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.65)] backdrop-blur-md">
             <div className="flex items-center justify-between gap-2">
               <p className="font-heading font-extrabold text-sm text-white">
                 Install on Your Phone:
@@ -125,7 +295,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
             {showQr ? (
               <div className="flex flex-col items-center text-center gap-3 py-1">
                 <div className="p-3 bg-white rounded-2xl shadow-md">
-                  <QRCodeSVG value={appUrl} size={148} level="M" />
+                  <QRCodeSVG value={appUrl} size={142} level="M" />
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
                   Point your phone camera here to open EduScholar on mobile, or install the
@@ -133,7 +303,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
                 </p>
               </div>
             ) : (
-              <ol className="space-y-2 text-[13px] text-slate-300 leading-relaxed list-decimal list-inside marker:text-sky-400 marker:font-bold">
+              <ol className="space-y-2 text-[12.5px] text-slate-300 leading-relaxed list-decimal list-inside marker:text-sky-400 marker:font-bold">
                 <li>
                   Open this link on <span className="font-semibold text-white">Android Chrome</span>{' '}
                   or <span className="font-semibold text-white">iPhone Safari</span> (or install the Android APK).
@@ -150,7 +320,7 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
             <button
               type="button"
               onClick={handleCopyLink}
-              className="w-full min-h-[46px] px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#3B82F6] hover:to-[#2563EB] active:scale-[0.98] text-white font-bold text-sm shadow-[0_10px_24px_-6px_rgba(37,99,235,0.55)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="w-full min-h-[44px] px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#3B82F6] hover:to-[#2563EB] active:scale-[0.98] text-white font-bold text-sm shadow-[0_10px_24px_-6px_rgba(37,99,235,0.55)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               {copied ? (
                 <>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Lock, Fingerprint, ScanFace, ShieldCheck, LogOut, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,7 +22,7 @@ import {
 } from '../utils/biometricDeviceAuth';
 import {
   checkPasskeyCapability,
-  getLocalPasskeyHint,
+  getValidPasskeyHintForAccount,
   signInWithPasskey,
   PasskeyCancelledError,
   type PasskeyCapability,
@@ -57,7 +57,7 @@ export const SessionLockScreen: React.FC = () => {
     unlockLockedSession,
     completeSession,
     refreshUser,
-    logout,
+    forgetDeviceProfile,
   } = useAuth();
   const { reducedMotion } = useTheme();
   const osReduced = useReducedMotion();
@@ -76,13 +76,13 @@ export const SessionLockScreen: React.FC = () => {
   const [confirmPin, setConfirmPin] = useState('');
 
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [bioBusy, setBioBusy] = useState(false);
   const [error, setError] = useState('');
   const [shakeTrigger, setShakeTrigger] = useState(0);
 
   const [bioCap, setBioCap] = useState<BiometricCapability | null>(null);
   const [passkeyCap, setPasskeyCap] = useState<PasskeyCapability | null>(null);
-  const hasPasskeyHint = Boolean(getLocalPasskeyHint());
 
   useEffect(() => {
     let active = true;
@@ -104,6 +104,7 @@ export const SessionLockScreen: React.FC = () => {
   const studentName = user?.name || quickProfile?.name || 'Scholar';
   const firstName = studentName.split(' ')[0];
   const studentEmail = user?.email || quickProfile?.email || '';
+  const hasPasskeyHint = Boolean(getValidPasskeyHintForAccount(studentEmail));
   const avatarUrl = user?.avatar || quickProfile?.avatar;
   const timeoutLabel = formatTimeoutLabel(getSavedSessionTimeoutMs());
 
@@ -119,11 +120,13 @@ export const SessionLockScreen: React.FC = () => {
     setMpin(val);
     if (error) setError('');
     if (val.length !== 4) return;
+    if (submittingRef.current) return;
     if (!quickProfile?.email || !quickProfile.deviceToken) {
       setQuickProfile(getQuickProfile());
       return;
     }
 
+    submittingRef.current = true;
     setBusy(true);
     try {
       const ok = await unlockWithMpin(quickProfile.email, val, quickProfile.deviceToken);
@@ -140,6 +143,7 @@ export const SessionLockScreen: React.FC = () => {
         showError(toFriendlyErrorMessage(err, 'Incorrect 4-digit MPIN. Please try again.'));
       }
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -164,6 +168,7 @@ export const SessionLockScreen: React.FC = () => {
     setConfirmPin(val);
     if (error) setError('');
     if (val.length !== 4) return;
+    if (submittingRef.current) return;
 
     if (val !== firstPin) {
       setConfirmPin('');
@@ -171,6 +176,7 @@ export const SessionLockScreen: React.FC = () => {
       return;
     }
 
+    submittingRef.current = true;
     setBusy(true);
     try {
       const res = await setupMpin(val);
@@ -191,13 +197,16 @@ export const SessionLockScreen: React.FC = () => {
       setSetupStep('create');
       showError(toFriendlyErrorMessage(err, 'Could not save your 4-digit MPIN. Try again.'));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
 
-  // 1-Tap Biometrics Unlock (Native Android Fingerprint/Face OR Web FIDO2 Passkey)
-  const canUseNativeBiometric = Boolean(bioCap?.isNative && bioCap?.available);
-  const canUseWebPasskey = Boolean(!bioCap?.isNative && passkeyCap?.supported && hasPasskeyHint);
+  // 1-Tap Biometrics Unlock (Native Android Hardware Fingerprint/Face OR Web FIDO2 Passkey)
+  const canUseNativeBiometric = Boolean(bioCap?.isNative && bioCap?.hardwareBiometricAvailable);
+  const canUseWebPasskey = Boolean(
+    !bioCap?.isNative && passkeyCap?.supported && passkeyCap?.platformAuthenticator && hasPasskeyHint
+  );
   const showBiometricOption = canUseNativeBiometric || canUseWebPasskey;
 
   const handleBiometricUnlock = async () => {
@@ -233,7 +242,7 @@ export const SessionLockScreen: React.FC = () => {
   const handleSwitchAccount = () => {
     tapHaptic();
     playSound('buttonPress', { fromUserGesture: true });
-    logout();
+    forgetDeviceProfile();
   };
 
   return (
@@ -241,25 +250,25 @@ export const SessionLockScreen: React.FC = () => {
       data-testid="session-lock-screen"
       className="mobile-shell-frame min-h-[100dvh] flex flex-col bg-[#EEF4FF] dark:bg-[#050C1D] text-foreground overflow-x-hidden"
     >
-      {/* Compact GovServe Sapphire Header */}
-      <header className="relative overflow-hidden hero-navy-mesh text-white px-5 pt-6 pb-11 safe-top shrink-0">
-        <div className="relative z-10 flex items-center justify-between gap-2 mb-5">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/12 border border-white/20 text-[11px] font-bold">
-            <Lock className="h-3.5 w-3.5 text-sky-300" />
+      {/* Compact Theme-Matched GovServe Header */}
+      <header className="relative overflow-hidden bg-gradient-to-b from-[#EEF4FD] via-[#E5EFFD] to-[#DCE9FC] dark:from-[#060D1C] dark:via-[#0B1C3D] dark:to-[#112B66] text-[#0B1B38] dark:text-white px-5 safe-pt-4 pb-10 shrink-0 border-b border-blue-200/70 dark:border-blue-400/20">
+        <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/80 dark:bg-white/12 border border-blue-200/80 dark:border-white/20 text-[11px] font-bold text-[#1D4ED8] dark:text-sky-200 shadow-xs">
+            <Lock className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-sky-300" />
             <span>
               {lockReason === 'timeout'
                 ? `Auto-Locked • ${timeoutLabel} idle`
                 : 'Session Locked'}
             </span>
           </div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-100/90">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#334E7B] dark:text-blue-100/90">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-300" />
             <span>GovServe Secured</span>
           </div>
         </div>
 
         <div className="relative z-10 flex items-center gap-3.5">
-          <div className="h-14 w-14 rounded-full bg-white/15 border-2 border-white/35 text-white font-heading font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden shadow-lg">
+          <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] dark:bg-white/15 border-2 border-white dark:border-white/35 text-white font-heading font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden shadow-md">
             {avatarUrl ? (
               <img src={avatarUrl} alt={studentName} className="h-full w-full object-cover" />
             ) : (
@@ -267,25 +276,25 @@ export const SessionLockScreen: React.FC = () => {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-sky-200/90">
+            <p className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-200/90">
               Account Stays Signed In
             </p>
-            <h1 className="font-heading font-extrabold text-[20px] leading-tight text-white truncate">
+            <h1 className="font-heading font-extrabold text-[20px] leading-tight text-[#0B1B38] dark:text-white truncate">
               Hi, {firstName}
             </h1>
             {studentEmail && (
-              <p className="text-[12px] text-blue-100/80 truncate mt-0.5">
+              <p className="text-[12px] text-[#475569] dark:text-blue-100/80 truncate mt-0.5">
                 {maskEmailHint(studentEmail)}
               </p>
             )}
           </div>
         </div>
 
-        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-8 opacity-85" />
+        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-8 opacity-45 dark:opacity-85" />
       </header>
 
       {/* Main Frosted Glass PIN / Biometrics Unlock Card */}
-      <main className="relative z-10 flex-1 flex flex-col justify-between px-4 -mt-6 pb-7 safe-bottom gap-4">
+      <main className="relative z-10 flex-1 flex flex-col justify-between px-4 -mt-5 safe-pb-8 gap-4">
         <motion.section
           initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -330,6 +339,9 @@ export const SessionLockScreen: React.FC = () => {
                 value={mpin}
                 onChange={(val) => void handleUnlockPinInput(val)}
                 disabled={busy || bioBusy}
+                loading={busy}
+                loadingLabel="Verifying MPIN..."
+                enableKeyboard
               />
             ) : (
               <div className="space-y-2.5">
@@ -341,6 +353,9 @@ export const SessionLockScreen: React.FC = () => {
                       : void handleConfirmNewPin(val)
                   }
                   disabled={busy || bioBusy}
+                  loading={busy}
+                  loadingLabel="Saving 4-digit MPIN..."
+                  enableKeyboard
                 />
                 {setupStep === 'confirm' && (
                   <button

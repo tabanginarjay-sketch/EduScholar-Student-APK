@@ -81,17 +81,6 @@ export const ScholarshipHistoryScreen: React.FC = () => {
           subtitle="Past applications, renewals & status trail"
           variant="navy"
           onBack={() => navigate(-1)}
-          rightSlot={
-            <button
-              type="button"
-              aria-label="Refresh history"
-              data-compact-touch="true"
-              onClick={() => void load()}
-              className="h-10 w-10 rounded-xl bg-white/10 text-white inline-flex items-center justify-center cursor-pointer"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          }
         />
 
         <div className="px-4 py-4 space-y-4">

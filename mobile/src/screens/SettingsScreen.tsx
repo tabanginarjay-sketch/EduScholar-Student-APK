@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Sun,
@@ -15,6 +15,7 @@ import {
   KeyRound,
   QrCode,
   ShieldCheck,
+  AlertTriangle,
   Trash2,
   RefreshCw,
   Accessibility,
@@ -26,11 +27,13 @@ import {
   Sliders,
   Clock,
   Lock,
+  Smartphone,
+  Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useTheme, type FontScale } from '../context/ThemeContext';
+import { useTheme, type FontScale, type ThemePreference } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { tapHaptic, hapticSuccess, hapticSelection } from '../utils/serverConfig';
+import { tapHaptic, hapticSuccess, hapticSelection, isNativeAndroid } from '../utils/serverConfig';
 import { playSound, isSoundSupported } from '../utils/soundManager';
 import {
   toFriendlyErrorMessage,
@@ -64,8 +67,10 @@ import {
   checkBiometricCapability,
   enrollCurrentDeviceForQrLogin,
   getLocalEnrollmentMeta,
+  clearLocalEnrollmentMeta,
   getOrCreateDeviceId,
   unenrollCurrentDevice,
+  BiometricAuthCancelledError,
   type BiometricCapability,
   type LocalEnrollmentMeta,
 } from '../utils/biometricDeviceAuth';
@@ -87,6 +92,8 @@ export const SettingsScreen: React.FC = () => {
   const navigate = useNavigate();
   const {
     theme,
+    themePreference,
+    systemTheme,
     setTheme,
     fontScale,
     setFontScale,
@@ -115,16 +122,33 @@ export const SettingsScreen: React.FC = () => {
   const [enrollingPasskey, setEnrollingPasskey] = useState(false);
   const [revokingPasskeyId, setRevokingPasskeyId] = useState<number | null>(null);
 
-  // 4-Digit Quick Unlock MPIN state
-  const [mpinEnabled, setMpinEnabled] = useState<boolean>(
-    () => Boolean(user?.mpinEnabled || getQuickProfile()?.mpinEnabled)
+  // 4-Digit Quick Unlock MPIN state (distinguish paired on THIS device vs set on another device)
+  const nativeAndroid = isNativeAndroid();
+  const isLocallyPairedForUser = useCallback(() => {
+    const qp = getQuickProfile();
+    if (!qp?.mpinEnabled || !qp?.deviceToken) return false;
+    if (user?.email && qp.email !== user.email.toLowerCase().trim()) return false;
+    return true;
+  }, [user?.email]);
+
+  const [mpinPairedHere, setMpinPairedHere] = useState<boolean>(() => isLocallyPairedForUser());
+  const [mpinEnabledOnServer, setMpinEnabledOnServer] = useState<boolean>(() =>
+    Boolean(user?.mpinEnabled || isLocallyPairedForUser())
   );
+  const mpinEnabled = mpinPairedHere;
   const [mpinSheetOpen, setMpinSheetOpen] = useState(false);
   const [mpinStep, setMpinStep] = useState<'enter' | 'confirm'>('enter');
   const [firstMpin, setFirstMpin] = useState('');
   const [confirmMpin, setConfirmMpin] = useState('');
   const [savingMpin, setSavingMpin] = useState(false);
+  const savingMpinRef = useRef(false);
   const [mpinError, setMpinError] = useState('');
+
+  useEffect(() => {
+    const paired = isLocallyPairedForUser();
+    setMpinPairedHere(paired);
+    setMpinEnabledOnServer(Boolean(user?.mpinEnabled || paired));
+  }, [isLocallyPairedForUser, user?.mpinEnabled]);
 
   // Scholar ID QR & Biometric trusted device state
   const currentDeviceId = getOrCreateDeviceId();
@@ -140,21 +164,33 @@ export const SettingsScreen: React.FC = () => {
   const loadSecurityState = useCallback(async () => {
     setLoadingDevices(true);
     try {
-      const [pkCap, pkRes, cap, res] = await Promise.all([
+      const [pkCap, pkRes, cap, devRes] = await Promise.all([
         checkPasskeyCapability(),
-        getMyPasskeys().catch(() => ({ data: { passkeys: [] as PasskeyRecord[] } })),
+        getMyPasskeys()
+          .then((r) => ({ ok: true, passkeys: r.data?.passkeys || ([] as PasskeyRecord[]) }))
+          .catch(() => ({ ok: false, passkeys: [] as PasskeyRecord[] })),
         checkBiometricCapability(),
-        getTrustedDevices().catch(() => ({ data: { devices: [] as TrustedDeviceRecord[] } })),
+        getTrustedDevices()
+          .then((r) => ({ ok: true, devices: r.data?.devices || ([] as TrustedDeviceRecord[]) }))
+          .catch(() => ({ ok: false, devices: [] as TrustedDeviceRecord[] })),
       ]);
       setPasskeyCap(pkCap);
-      setPasskeys(pkRes.data?.passkeys || []);
+      setPasskeys(pkRes.passkeys);
+      // Sync local hint with authoritative server state so revoked/removed passkeys are never shown
+      if (pkRes.ok && pkRes.passkeys.length === 0) {
+        clearLocalPasskeyHint();
+      }
       setBioCap(cap);
-      setTrustedDevices(res.data?.devices || []);
+      setTrustedDevices(devRes.devices);
+      // Sync local device enrollment with authoritative server state
+      if (devRes.ok && !devRes.devices.some((d) => d.device_id === currentDeviceId)) {
+        clearLocalEnrollmentMeta();
+      }
       setLocalMeta(getLocalEnrollmentMeta());
     } finally {
       setLoadingDevices(false);
     }
-  }, []);
+  }, [currentDeviceId]);
 
   const handleEnrollPasskey = async () => {
     tapHaptic();
@@ -220,12 +256,14 @@ export const SettingsScreen: React.FC = () => {
     setConfirmMpin(val);
     setMpinError('');
     if (val.length === 4) {
+      if (savingMpinRef.current) return;
       if (val !== firstMpin) {
         playSound('error', { fromUserGesture: true });
         setMpinError('MPINs do not match. Please enter again.');
         setConfirmMpin('');
         return;
       }
+      savingMpinRef.current = true;
       setSavingMpin(true);
       try {
         const res = await setupMpin(val);
@@ -235,7 +273,8 @@ export const SettingsScreen: React.FC = () => {
             mpinEnabled: true,
           });
         }
-        setMpinEnabled(true);
+        setMpinPairedHere(true);
+        setMpinEnabledOnServer(true);
         hapticSuccess();
         playSound('submitSuccess');
         toast.success('4-digit MPIN Quick Unlock activated for this device!');
@@ -249,6 +288,7 @@ export const SettingsScreen: React.FC = () => {
         setFirstMpin('');
         setConfirmMpin('');
       } finally {
+        savingMpinRef.current = false;
         setSavingMpin(false);
       }
     }
@@ -256,15 +296,19 @@ export const SettingsScreen: React.FC = () => {
 
   const handleRemoveMpin = async () => {
     tapHaptic();
+    if (savingMpinRef.current) return;
+    savingMpinRef.current = true;
     setSavingMpin(true);
     try {
       await disableMpin();
       clearMpinPairing();
-      setMpinEnabled(false);
+      setMpinPairedHere(false);
+      setMpinEnabledOnServer(false);
       toast.success('Quick Unlock MPIN removed from this device.');
     } catch (err: any) {
       toast.error(toFriendlyErrorMessage(err, 'Could not remove MPIN right now.'));
     } finally {
+      savingMpinRef.current = false;
       setSavingMpin(false);
     }
   };
@@ -281,14 +325,28 @@ export const SettingsScreen: React.FC = () => {
     tapHaptic();
     setEnrollingDevice(true);
     try {
-      const meta = await enrollCurrentDeviceForQrLogin(user?.email);
+      const meta = await enrollCurrentDeviceForQrLogin(
+        user?.email,
+        user?.student_id || user?.studentId
+      );
       setLocalMeta(meta);
-      toast.success('This device is now enrolled for Scholar ID QR + Biometric Quick Login!');
+      hapticSuccess();
+      playSound('submitSuccess');
+      toast.success(
+        nativeAndroid
+          ? 'Biometrics & Scholar ID QR Login enabled on this phone!'
+          : 'This device is now enrolled for Scholar ID QR Quick Login!'
+      );
       await loadSecurityState();
     } catch (err: any) {
-      toast.error(
-        toFriendlyErrorMessage(err, 'Could not enroll biometric login on this device right now.')
-      );
+      if (err instanceof BiometricAuthCancelledError) {
+        toast.info(err.message);
+      } else {
+        playSound('error');
+        toast.error(
+          toFriendlyErrorMessage(err, 'Could not enroll biometric login on this device right now.')
+        );
+      }
     } finally {
       setEnrollingDevice(false);
     }
@@ -362,7 +420,7 @@ export const SettingsScreen: React.FC = () => {
       <SubScreenHeader
         title="Settings"
         subtitle="Appearance, security & account"
-        variant="navy"
+        variant="surface"
         onBack={() => navigate(-1)}
       />
 
@@ -383,9 +441,13 @@ export const SettingsScreen: React.FC = () => {
                 </p>
               </div>
             </div>
-            {mpinEnabled ? (
+            {mpinPairedHere ? (
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-extrabold text-[10.5px] shrink-0">
                 Active
+              </span>
+            ) : mpinEnabledOnServer ? (
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10.5px] shrink-0">
+                Not Paired Here
               </span>
             ) : (
               <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10.5px] shrink-0">
@@ -395,10 +457,14 @@ export const SettingsScreen: React.FC = () => {
           </div>
 
           <p className="text-[11px] text-muted leading-relaxed">
-            Paired strictly to this device with server-side bcrypt verification and auto-lock after 5 wrong attempts.
+            {mpinPairedHere
+              ? 'Paired strictly to this device with server-side bcrypt verification and auto-lock after 5 wrong attempts.'
+              : mpinEnabledOnServer
+              ? 'Your account has an MPIN configured on another device. Set a 4-digit MPIN below to pair this phone for quick unlock.'
+              : 'Paired strictly to this device with server-side bcrypt verification and auto-lock after 5 wrong attempts.'}
           </p>
 
-          {mpinEnabled ? (
+          {mpinPairedHere ? (
             <div className="grid grid-cols-2 gap-2">
               <MobileButton variant="outline" size="sm" onClick={openMpinSetup}>
                 Change MPIN
@@ -414,144 +480,152 @@ export const SettingsScreen: React.FC = () => {
             </div>
           ) : (
             <MobileButton variant="primary" size="md" className="w-full" onClick={openMpinSetup}>
-              <KeyRound className="h-4 w-4" /> Set Up 4-Digit MPIN
+              <KeyRound className="h-4 w-4" />{' '}
+              {mpinEnabledOnServer ? 'Pair 4-Digit MPIN on This Device' : 'Set Up 4-Digit MPIN'}
             </MobileButton>
           )}
         </MobileCard>
 
-        {/* 1-Tap Biometric Passkey Sign-In (Android Fingerprint / Face Unlock & iOS Face ID / Touch ID) */}
-        <MobileCard className="p-4 space-y-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
-                {passkeyCap?.platform === 'ios' ? (
-                  <ScanFace className="h-5 w-5" />
-                ) : passkeyCap?.platform === 'android' ? (
-                  <Fingerprint className="h-5 w-5" />
+        {/* WebAuthn Passkey Sign-In (Shown on Web/Mobile Browser/PWA; Native Android uses OS BiometricPrompt card below) */}
+        {!nativeAndroid && (
+          <MobileCard className="p-4 space-y-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  {passkeyCap?.platform === 'ios' ? (
+                    <ScanFace className="h-5 w-5" />
+                  ) : passkeyCap?.platform === 'android' ? (
+                    <Fingerprint className="h-5 w-5" />
+                  ) : (
+                    <KeyRound className="h-5 w-5" />
+                  )}
+                </div>
+                <div>
+                  <h2 className="font-heading font-extrabold text-sm text-foreground">
+                    Passkey Biometric Sign-In
+                  </h2>
+                  <p className="text-[11px] text-muted leading-snug">
+                    Browser WebAuthn passkey with Face ID, Touch ID, Fingerprint, or Windows Hello
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadSecurityState()}
+                aria-label="Refresh passkeys"
+                className="h-8 w-8 rounded-lg border border-border bg-background inline-flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingDevices ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-background border border-border/80 space-y-1.5 text-[11.5px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted">Detected Hardware</span>
+                <span className="font-bold text-foreground inline-flex items-center gap-1">
+                  {passkeyCap && (!passkeyCap.supported || !passkeyCap.platformAuthenticator) ? (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                  ) : (
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                  )}
+                  {passkeyCap?.biometricLabel || 'Checking...'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted">Passkey Status</span>
+                {passkeys.length > 0 ? (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-extrabold text-[10.5px]">
+                    Active ({passkeys.length} {passkeys.length === 1 ? 'Passkey' : 'Passkeys'})
+                  </span>
                 ) : (
-                  <KeyRound className="h-5 w-5" />
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
+                    Not Set Up Yet
+                  </span>
                 )}
               </div>
-              <div>
-                <h2 className="font-heading font-extrabold text-sm text-foreground">
-                  Passkey Biometric Sign-In
-                </h2>
-                <p className="text-[11px] text-muted leading-snug">
-                  1-tap sign-in with Android Fingerprint, iOS Face ID / Touch ID, or device passkey
-                </p>
-              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadSecurityState()}
-              aria-label="Refresh passkeys"
-              className="h-8 w-8 rounded-lg border border-border bg-background inline-flex items-center justify-center text-muted hover:text-foreground shrink-0 cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingDevices ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
 
-          <div className="p-3 rounded-xl bg-background border border-border/80 space-y-1.5 text-[11.5px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted">Detected Hardware</span>
-              <span className="font-bold text-foreground inline-flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                {passkeyCap?.biometricLabel || 'Checking...'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted">Passkey Status</span>
-              {passkeys.length > 0 ? (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-extrabold text-[10.5px]">
-                  Active ({passkeys.length} {passkeys.length === 1 ? 'Passkey' : 'Passkeys'})
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
-                  Not Set Up Yet
-                </span>
-              )}
-            </div>
-          </div>
-
-          {passkeyCap && !passkeyCap.supported ? (
-            <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5 leading-relaxed">
-              {passkeyCap.reasonIfUnsupported}
-            </p>
-          ) : (
-            <p className="text-[11px] text-muted leading-relaxed">
-              Your biometric data never leaves your phone. Enabling a passkey lets you sign in instantly with{' '}
-              <span className="font-semibold text-foreground">
-                {passkeyCap?.biometricLabel || 'Face ID or Fingerprint'}
-              </span>{' '}
-              without typing your password or waiting for an email OTP.
-            </p>
-          )}
-
-          <MobileButton
-            variant="primary"
-            size="md"
-            className="w-full"
-            loading={enrollingPasskey}
-            disabled={Boolean(passkeyCap && !passkeyCap.supported)}
-            onClick={handleEnrollPasskey}
-          >
-            {passkeyCap?.platform === 'ios' ? (
-              <ScanFace className="h-4 w-4" />
-            ) : (
-              <Fingerprint className="h-4 w-4" />
-            )}
-            <span>
-              {passkeys.length > 0
-                ? `Add Another ${passkeyCap?.shortLabel || 'Passkey'}`
-                : `Enable ${passkeyCap?.shortLabel || 'Passkey'} Sign-In`}
-            </span>
-          </MobileButton>
-
-          {/* Registered Passkeys List */}
-          {passkeys.length > 0 && (
-            <div className="pt-2.5 border-t border-border/70 space-y-2">
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted">
-                Saved Passkeys ({passkeys.length})
+            {passkeyCap && (!passkeyCap.supported || !passkeyCap.platformAuthenticator) ? (
+              <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5 leading-relaxed">
+                {passkeyCap.reasonIfUnsupported ||
+                  'No built-in platform authenticator was detected in this browser. You can still use 4-digit MPIN or Email & Password.'}
               </p>
-              <div className="space-y-1.5">
-                {passkeys.map((pk) => (
-                  <div
-                    key={pk.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-background border border-border/70"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-bold text-foreground truncate">
-                          {pk.device_name}
-                        </p>
-                        {pk.backed_up && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-blue-500/12 text-primary text-[9.5px] font-bold inline-flex items-center gap-0.5 shrink-0">
-                            <Cloud className="h-2.5 w-2.5" /> Synced
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[10.5px] text-muted truncate">
-                        {pk.last_used_at
-                          ? `Last used ${new Date(pk.last_used_at).toLocaleDateString()}`
-                          : `Added ${new Date(pk.created_at).toLocaleDateString()}`}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={revokingPasskeyId === pk.id}
-                      onClick={() => void handleRevokePasskey(pk.id)}
-                      className="h-8 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3 w-3" /> Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </MobileCard>
+            ) : (
+              <p className="text-[11px] text-muted leading-relaxed">
+                Your biometric data never leaves your phone. Enabling a passkey lets you sign in instantly with{' '}
+                <span className="font-semibold text-foreground">
+                  {passkeyCap?.biometricLabel || 'Face ID or Fingerprint'}
+                </span>{' '}
+                without typing your password or waiting for an email OTP.
+              </p>
+            )}
 
-        {/* Scholar ID QR & Biometric Quick Login */}
+            <MobileButton
+              variant="primary"
+              size="md"
+              className="w-full"
+              loading={enrollingPasskey}
+              disabled={Boolean(passkeyCap && !passkeyCap.supported)}
+              onClick={handleEnrollPasskey}
+            >
+              {passkeyCap?.platform === 'ios' ? (
+                <ScanFace className="h-4 w-4" />
+              ) : (
+                <Fingerprint className="h-4 w-4" />
+              )}
+              <span>
+                {passkeys.length > 0
+                  ? `Add Another ${passkeyCap?.shortLabel || 'Passkey'}`
+                  : `Enable ${passkeyCap?.shortLabel || 'Passkey'} Sign-In`}
+              </span>
+            </MobileButton>
+
+            {/* Registered Passkeys List */}
+            {passkeys.length > 0 && (
+              <div className="pt-2.5 border-t border-border/70 space-y-2">
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                  Saved Passkeys ({passkeys.length})
+                </p>
+                <div className="space-y-1.5">
+                  {passkeys.map((pk) => (
+                    <div
+                      key={pk.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-background border border-border/70"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-xs font-bold text-foreground truncate">
+                            {pk.device_name}
+                          </p>
+                          {pk.backed_up && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-blue-500/12 text-primary text-[9.5px] font-bold inline-flex items-center gap-0.5 shrink-0">
+                              <Cloud className="h-2.5 w-2.5" /> Synced
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] text-muted truncate">
+                          {pk.last_used_at
+                            ? `Last used ${new Date(pk.last_used_at).toLocaleDateString()}`
+                            : `Added ${new Date(pk.created_at).toLocaleDateString()}`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={revokingPasskeyId === pk.id}
+                        onClick={() => void handleRevokePasskey(pk.id)}
+                        className="h-8 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3 w-3" /> Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </MobileCard>
+        )}
+
+        {/* Native Android Biometrics & Scholar ID QR Trusted Device */}
         <MobileCard className="p-4 space-y-3.5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -560,10 +634,14 @@ export const SettingsScreen: React.FC = () => {
               </div>
               <div>
                 <h2 className="font-heading font-extrabold text-sm text-foreground">
-                  Scholar ID QR &amp; Biometric Login
+                  {nativeAndroid
+                    ? 'Native Biometrics & QR Login'
+                    : 'Scholar ID QR Trusted Device'}
                 </h2>
                 <p className="text-[11px] text-muted leading-snug">
-                  Scan your Scholar ID QR and unlock with Fingerprint, Face, or Device PIN
+                  {nativeAndroid
+                    ? '1-tap Fingerprint or Face Unlock via Android Keystore & Scholar ID QR'
+                    : 'Enroll this device for passwordless Scholar ID QR Quick Login'}
                 </p>
               </div>
             </div>
@@ -579,9 +657,17 @@ export const SettingsScreen: React.FC = () => {
 
           <div className="p-3 rounded-xl bg-background border border-border/80 space-y-1.5 text-[11.5px]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-muted">Device Security</span>
+              <span className="text-muted">Biometric Hardware</span>
               <span className="font-bold text-foreground inline-flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                {nativeAndroid ? (
+                  bioCap?.hardwareBiometricAvailable ? (
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                  )
+                ) : (
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                )}
                 {bioCap?.label || 'Checking...'}
               </span>
             </div>
@@ -593,15 +679,23 @@ export const SettingsScreen: React.FC = () => {
                 </span>
               ) : (
                 <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10.5px]">
-                  Not Enrolled (Uses OTP)
+                  Not Enrolled
                 </span>
               )}
             </div>
           </div>
 
-          <p className="text-[11px] text-muted leading-relaxed">
-            Your Scholar ID QR code only identifies your student record. Your device&apos;s encrypted security key stays protected on this phone and never leaves your device.
-          </p>
+          {nativeAndroid && bioCap && !bioCap.hardwareBiometricAvailable ? (
+            <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5 leading-relaxed">
+              {bioCap.reasonIfUnavailable}
+            </p>
+          ) : (
+            <p className="text-[11px] text-muted leading-relaxed">
+              {nativeAndroid
+                ? 'Your private Ed25519 signing key is hardware-protected inside Android Keystore and unlocked only by your OS Fingerprint or Face sensor.'
+                : 'Your Scholar ID QR code only identifies your student record. Enrolling this browser lets you verify QR scans without an email OTP.'}
+            </p>
+          )}
 
           {currentDeviceEnrolledOnServer && localMeta ? (
             <div className="grid grid-cols-2 gap-2">
@@ -609,6 +703,7 @@ export const SettingsScreen: React.FC = () => {
                 variant="outline"
                 size="sm"
                 loading={enrollingDevice}
+                disabled={Boolean(nativeAndroid && bioCap && !bioCap.hardwareBiometricAvailable)}
                 onClick={handleEnrollThisDevice}
               >
                 <QrCode className="h-3.5 w-3.5" /> Re-Key Device
@@ -628,9 +723,13 @@ export const SettingsScreen: React.FC = () => {
               size="md"
               className="w-full"
               loading={enrollingDevice}
+              disabled={Boolean(nativeAndroid && bioCap && !bioCap.hardwareBiometricAvailable)}
               onClick={handleEnrollThisDevice}
             >
-              <Fingerprint className="h-4 w-4" /> Enroll This Device for QR Login
+              <Fingerprint className="h-4 w-4" />{' '}
+              {nativeAndroid
+                ? 'Enable Biometrics on This Device'
+                : 'Enroll This Device for QR Login'}
             </MobileButton>
           )}
 
@@ -751,39 +850,114 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Theme & Readability */}
         <MobileCard className="p-4 space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              {theme === 'dark' ? (
-                <Moon className="h-4 w-4 text-primary" />
-              ) : (
-                <Sun className="h-4 w-4 text-primary" />
-              )}
-              <h2 className="font-heading font-extrabold text-sm text-foreground">Appearance</h2>
+          <div className="space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-blue-500/12 border border-blue-500/25 text-[#1D4ED8] dark:text-sky-300 flex items-center justify-center shrink-0">
+                  {themePreference === 'system' ? (
+                    <Smartphone className="h-4.5 w-4.5" />
+                  ) : theme === 'dark' ? (
+                    <Moon className="h-4.5 w-4.5" />
+                  ) : (
+                    <Sun className="h-4.5 w-4.5" />
+                  )}
+                </div>
+                <div>
+                  <h2 className="font-heading font-extrabold text-sm text-foreground">Appearance</h2>
+                  <p className="text-[11px] text-muted leading-snug">
+                    {themePreference === 'system'
+                      ? `Following device (${systemTheme === 'dark' ? 'Dark' : 'Light'})`
+                      : themePreference === 'dark'
+                      ? 'Always using Dark Mode'
+                      : 'Always using Light Mode'}
+                  </p>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-blue-500/12 text-[#1D4ED8] dark:text-sky-300 font-extrabold text-[10.5px] shrink-0">
+                {themePreference === 'system'
+                  ? 'System'
+                  : themePreference === 'dark'
+                  ? 'Dark'
+                  : 'Light'}
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                className={`min-h-[44px] rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer ${
-                  theme === 'light'
-                    ? 'bg-blue-50 border-primary text-primary'
-                    : 'bg-background border-border text-muted'
-                }`}
-              >
-                <Sun className="h-4 w-4" /> Light Mode
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                className={`min-h-[44px] rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer ${
-                  theme === 'dark'
-                    ? 'bg-blue-950/60 border-primary text-blue-300'
-                    : 'bg-background border-border text-muted'
-                }`}
-              >
-                <Moon className="h-4 w-4" /> Dark Mode
-              </button>
+            <div role="radiogroup" aria-label="App Theme" className="grid grid-cols-1 gap-2">
+              {([
+                {
+                  id: 'system' as ThemePreference,
+                  label: 'System Default',
+                  desc: `Automatically matches your device (${systemTheme === 'dark' ? 'Dark' : 'Light'} right now)`,
+                  icon: Smartphone,
+                },
+                {
+                  id: 'light' as ThemePreference,
+                  label: 'Light Mode',
+                  desc: 'Bright GovServe Blue Liquid Glass interface',
+                  icon: Sun,
+                },
+                {
+                  id: 'dark' as ThemePreference,
+                  label: 'Dark Mode',
+                  desc: 'Deep midnight sapphire theme for low-light comfort',
+                  icon: Moon,
+                },
+              ]).map((opt) => {
+                const Icon = opt.icon;
+                const active = themePreference === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      hapticSelection();
+                      playSound('buttonPress', { fromUserGesture: true });
+                      setTheme(opt.id);
+                    }}
+                    className={`w-full min-h-[52px] px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-blue-50/90 dark:bg-blue-950/60 border-[#1D4ED8] dark:border-sky-400/70 shadow-xs'
+                        : 'bg-background/80 border-border hover:border-blue-300/60 dark:hover:border-blue-400/35'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 ${
+                          active
+                            ? 'bg-[#1D4ED8] text-white shadow-xs'
+                            : 'bg-surface-2 text-muted'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-extrabold leading-tight ${
+                            active ? 'text-[#1D4ED8] dark:text-sky-200' : 'text-foreground'
+                          }`}
+                        >
+                          {opt.label}
+                        </p>
+                        <p className="text-[11px] text-muted leading-snug mt-0.5">
+                          {opt.desc}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                        active
+                          ? 'bg-[#1D4ED8] text-white'
+                          : 'border-2 border-border bg-transparent'
+                      }`}
+                    >
+                      {active && <Check className="h-3 w-3 stroke-[3]" />}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1151,6 +1325,9 @@ export const SettingsScreen: React.FC = () => {
             value={mpinStep === 'enter' ? firstMpin : confirmMpin}
             onChange={mpinStep === 'enter' ? handleFirstMpinInput : handleConfirmMpinInput}
             disabled={savingMpin}
+            loading={savingMpin}
+            loadingLabel="Saving 4-digit MPIN..."
+            enableKeyboard={mpinSheetOpen}
           />
 
           {mpinStep === 'confirm' && (

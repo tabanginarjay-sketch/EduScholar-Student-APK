@@ -222,7 +222,7 @@ export const AskGovServeAssistant: React.FC<{
             }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.88, y: 8 }}
             transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
-            className="fixed left-0 right-0 z-35 pointer-events-none safe-bottom bottom-[calc(82px+env(safe-area-inset-bottom,0px))]"
+            className="fixed left-0 right-0 z-35 pointer-events-none bottom-[calc(82px+var(--app-safe-bottom))]"
           >
             <div className="w-full max-w-[430px] mx-auto px-4 flex justify-end">
               <motion.button

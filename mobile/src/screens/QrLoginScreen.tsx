@@ -80,6 +80,7 @@ export const QrLoginScreen: React.FC = () => {
   const [offerEnroll, setOfferEnroll] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [signedInUserEmail, setSignedInUserEmail] = useState<string | undefined>(undefined);
+  const [signedInStudentId, setSignedInStudentId] = useState<string | undefined>(undefined);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -415,6 +416,7 @@ export const QrLoginScreen: React.FC = () => {
         completedInThisFlowRef.current = true;
         completeSession(res.data.token, res.data.user);
         setSignedInUserEmail(res.data.user.email);
+        setSignedInStudentId(res.data.user.student_id || res.data.user.studentId);
         setOfferEnroll(Boolean(res.data.canEnrollDevice));
         setUiState('success');
         setStatusMessage(`Welcome back, ${res.data.user.name}!`);
@@ -447,7 +449,7 @@ export const QrLoginScreen: React.FC = () => {
   const handleEnrollAfterLogin = async () => {
     setEnrolling(true);
     try {
-      await enrollCurrentDeviceForQrLogin(signedInUserEmail);
+      await enrollCurrentDeviceForQrLogin(signedInUserEmail, signedInStudentId);
       toast.success('Biometric QR Quick Login enabled on this device!');
       navigate(resolveDestination(), { replace: true });
     } catch (err: any) {
@@ -500,7 +502,7 @@ export const QrLoginScreen: React.FC = () => {
       />
       <canvas ref={canvasRef} className="hidden" />
 
-      <div className="flex-1 flex flex-col justify-between p-4 pb-6 safe-bottom gap-4">
+      <div className="flex-1 flex flex-col justify-between p-4 safe-pb-6 gap-4">
           {/* 1. REQUESTING CAMERA PERMISSION */}
           {uiState === 'requesting_permission' && (
             <motion.div

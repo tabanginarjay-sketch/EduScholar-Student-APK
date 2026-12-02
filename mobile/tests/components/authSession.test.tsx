@@ -168,7 +168,7 @@ describe('Mobile Components: Auth Session Persistence, Expired JWT, Logout & Log
     expect(screen.getByTestId('authed')).toHaveTextContent('false');
   });
 
-  it('shows friendly error feedback on invalid LoginScreen credentials and adaptive biometric Passkey button', async () => {
+  it('keeps fresh LoginScreen clean without Quick Login buttons and shows friendly error on invalid credentials', async () => {
     mockEndpoints.loginRequest.mockRejectedValue({
       response: {
         status: 401,
@@ -187,10 +187,11 @@ describe('Mobile Components: Auth Session Persistence, Expired JWT, Logout & Log
       </ThemeProvider>
     );
 
-    // Wait for adaptive Fingerprint passkey button to appear
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Sign in with Fingerprint/i })).toBeInTheDocument();
-    });
+    // Fresh install must NOT display Quick Login, Biometrics, or MPIN
+    expect(screen.queryByText(/Quick Login/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Biometrics Login|Sign in with Fingerprint/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'MPIN Login' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Scan Scholar ID QR/i })).toBeInTheDocument();
 
     await user.type(screen.getByPlaceholderText(/you@example\.com|email/i), 'synthetic@qcu.edu.ph');
     await user.type(screen.getByPlaceholderText(/password/i), 'WrongPassword!123');
@@ -201,7 +202,7 @@ describe('Mobile Components: Auth Session Persistence, Expired JWT, Logout & Log
     });
   });
 
-  it('shows Quick Unlock split card for remembered student and unlocks via 4-digit MPIN keypad', async () => {
+  it('shows MPIN-only Quick Unlock for remembered student with MPIN enrolled and unlocks via 4-digit keypad', async () => {
     localStorage.setItem(
       'eduscholar_quick_profile_v1',
       JSON.stringify({
@@ -233,6 +234,7 @@ describe('Mobile Components: Auth Session Persistence, Expired JWT, Logout & Log
 
     expect(screen.getByText(/Welcome back, Synthetic/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'MPIN Login' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Biometrics Login|Sign in with Fingerprint/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'MPIN Login' }));
     await waitFor(() => {

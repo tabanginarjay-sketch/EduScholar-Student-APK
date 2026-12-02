@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Home, FileText, FolderLock, IdCard, LayoutGrid, Sun, Moon } from 'lucide-react';
+import { Home, FileText, FolderLock, IdCard, LayoutGrid } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '../context/AuthContext';
@@ -41,7 +41,7 @@ const TAB_ROUTES = new Set<string>(BOTTOM_TABS.map((t) => t.path));
 export const MobileShell: React.FC = () => {
   const { user } = useAuth();
   const { unreadCount } = useRealtime();
-  const { theme, toggleTheme, reducedMotion } = useTheme();
+  const { reducedMotion } = useTheme();
   const osReduced = useReducedMotion();
   const prefersReduced = Boolean(osReduced || reducedMotion);
   const location = useLocation();
@@ -201,7 +201,7 @@ export const MobileShell: React.FC = () => {
 
       {/* Main Tab Top Bar (GovServe logo ONLY; cohesive Blue Liquid Glass across primary tabs) */}
       {isTabRoute && !isHomeRoute && (
-        <header className="sticky top-0 z-30 safe-top px-3 pt-2.5 pb-1.5 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
+        <header className="sticky top-0 z-30 safe-pt-2.5 px-3 pb-1.5 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
           <div className="glass-surface rounded-[22px] h-14 px-3.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
               <div className="h-9 w-9 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 shadow-[0_6px_14px_-4px_rgba(29,78,216,0.38)] ring-2 ring-[#1D4ED8]/20 dark:ring-sky-400/30">
@@ -221,30 +221,12 @@ export const MobileShell: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <motion.button
-                whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-                type="button"
-                data-compact-touch="true"
-                aria-label="Toggle dark mode"
-                onClick={() => {
-                  tapHaptic();
-                  toggleTheme();
-                }}
-                className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full glass-tile inline-flex items-center justify-center transition-colors cursor-pointer"
-              >
-                {theme === 'dark' ? (
-                  <Sun className="h-4 w-4 text-amber-300" />
-                ) : (
-                  <Moon className="h-4 w-4 text-[#1D4ED8]" />
-                )}
-              </motion.button>
-
+            <div className="flex items-center gap-2 shrink-0">
               <NotificationBellButton
                 variant="adaptive"
                 unreadCount={unreadCount}
                 onClick={() => navigate('/notifications')}
-                className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9"
+                className="h-9 w-9"
               />
 
               <motion.button
@@ -256,7 +238,7 @@ export const MobileShell: React.FC = () => {
                   tapHaptic();
                   navigate('/profile');
                 }}
-                className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] ring-2 ring-white dark:ring-sky-300/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
+                className="h-9 w-9 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] ring-2 ring-white dark:ring-sky-300/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
               >
                 {user?.avatar ? (
                   <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
@@ -273,10 +255,10 @@ export const MobileShell: React.FC = () => {
       <main
         className={`flex-1 flex flex-col overflow-x-clip ${
           isHomeRoute
-            ? 'pb-[calc(134px+env(safe-area-inset-bottom,0px))]'
+            ? 'pb-[calc(134px+var(--app-safe-bottom))]'
             : isTabRoute
-            ? 'pb-[calc(96px+env(safe-area-inset-bottom,0px))]'
-            : 'pb-6'
+            ? 'pb-[calc(96px+var(--app-safe-bottom))]'
+            : 'safe-pb-6'
         }`}
       >
         <motion.div

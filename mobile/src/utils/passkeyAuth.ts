@@ -114,15 +114,35 @@ export function detectPasskeyPlatform(): {
 export function getLocalPasskeyHint(): PasskeyLocalHint | null {
   try {
     const raw = localStorage.getItem(PASSKEY_HINT_KEY);
-    return raw ? (JSON.parse(raw) as PasskeyLocalHint) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PasskeyLocalHint>;
+    if (!parsed?.enrolledAt || !parsed?.deviceName) return null;
+    return {
+      enrolledAt: String(parsed.enrolledAt),
+      deviceName: String(parsed.deviceName),
+      email: parsed.email ? String(parsed.email).toLowerCase().trim() : undefined,
+    };
   } catch {
     return null;
   }
 }
 
+export function getValidPasskeyHintForAccount(email?: string | null): PasskeyLocalHint | null {
+  const hint = getLocalPasskeyHint();
+  const normalized = email?.toLowerCase().trim();
+  if (!hint || !hint.email || !normalized) return null;
+  return hint.email === normalized ? hint : null;
+}
+
 export function saveLocalPasskeyHint(hint: PasskeyLocalHint): void {
   try {
-    localStorage.setItem(PASSKEY_HINT_KEY, JSON.stringify(hint));
+    localStorage.setItem(
+      PASSKEY_HINT_KEY,
+      JSON.stringify({
+        ...hint,
+        email: hint.email ? hint.email.toLowerCase().trim() : undefined,
+      })
+    );
   } catch {
     // Ignore storage errors
   }
@@ -138,6 +158,19 @@ export function clearLocalPasskeyHint(): void {
 
 export async function checkPasskeyCapability(): Promise<PasskeyCapability> {
   const info = detectPasskeyPlatform();
+
+  // Inside the native Android Capacitor WebView (http://localhost), WebAuthn browser passkeys
+  // cannot match the remote HTTPS Relying Party ID; native Android uses BiometricPrompt + Keystore instead.
+  if (isNativeAndroid()) {
+    return {
+      ...info,
+      supported: false,
+      platformAuthenticator: false,
+      reasonIfUnsupported:
+        'Browser WebAuthn passkeys are not used inside the Android app. Use Native Android Biometric Login instead.',
+    };
+  }
+
   const isSecure = typeof window !== 'undefined' && Boolean(window.isSecureContext);
 
   if (!isSecure) {
@@ -224,6 +257,11 @@ function mapWebAuthnError(err: any, mode: 'register' | 'login', label: string): 
 export async function enrollDevicePasskey(studentEmail?: string): Promise<PasskeyRecord> {
   // Keep synchronous checks only before WebAuthn to preserve iOS Safari user-gesture token
   const info = detectPasskeyPlatform();
+  if (isNativeAndroid()) {
+    throw new Error(
+      'Use Native Android Biometric Login inside the Android app instead of browser passkeys.'
+    );
+  }
   if (typeof window === 'undefined' || !window.isSecureContext) {
     throw new Error('Passkeys require a secure HTTPS connection.');
   }
@@ -268,6 +306,11 @@ export async function signInWithPasskey(
 ): Promise<{ token: string; user: StudentUser; message?: string }> {
   // Keep synchronous checks only before WebAuthn to preserve iOS Safari user-gesture token
   const info = detectPasskeyPlatform();
+  if (isNativeAndroid()) {
+    throw new Error(
+      'Use Native Android Biometric Login inside the Android app instead of browser passkeys.'
+    );
+  }
   if (typeof window === 'undefined' || !window.isSecureContext) {
     throw new Error('Passkeys require a secure HTTPS connection.');
   }

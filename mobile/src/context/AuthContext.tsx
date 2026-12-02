@@ -13,7 +13,14 @@ import {
   updateLegacyPassword as apiUpdateLegacyPassword,
   loginWithMpin as apiLoginWithMpin,
 } from '../api/endpoints';
-import { saveQuickProfile, clearMpinPairing, clearQuickProfile } from '../utils/quickUnlock';
+import {
+  getQuickProfile,
+  saveQuickProfile,
+  clearMpinPairing,
+  clearQuickProfile,
+} from '../utils/quickUnlock';
+import { getLocalPasskeyHint, clearLocalPasskeyHint } from '../utils/passkeyAuth';
+import { getLocalEnrollmentMeta, clearLocalEnrollmentMeta } from '../utils/biometricDeviceAuth';
 import {
   touchSessionActivity,
   clearSessionActivity,
@@ -118,6 +125,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         'This Android app is for EduScholar Student accounts only. Please use the GovServe Web Portal for Staff/Admin roles.'
       );
     }
+    const normalizedEmail = nextUser.email?.toLowerCase().trim();
+    const prevProfile = getQuickProfile();
+    // Account switching safety: never retain a previous student's local passkey or biometric hints
+    if (prevProfile && normalizedEmail && prevProfile.email !== normalizedEmail) {
+      clearLocalPasskeyHint();
+      clearLocalEnrollmentMeta();
+    } else if (normalizedEmail) {
+      const pkHint = getLocalPasskeyHint();
+      if (pkHint && pkHint.email && pkHint.email !== normalizedEmail) {
+        clearLocalPasskeyHint();
+      }
+      const bioMeta = getLocalEnrollmentMeta();
+      if (bioMeta && bioMeta.studentEmail && bioMeta.studentEmail !== normalizedEmail) {
+        clearLocalEnrollmentMeta();
+      }
+    }
+
     localStorage.setItem(TOKEN_KEY, nextToken);
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     localStorage.setItem('eduscholar_mobile_onboarded', '1');
@@ -167,6 +191,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const forgetDeviceProfile = useCallback(() => {
     clearQuickProfile();
+    clearLocalPasskeyHint();
+    clearLocalEnrollmentMeta();
     logout();
   }, [logout]);
 

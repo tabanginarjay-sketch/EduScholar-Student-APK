@@ -11,7 +11,6 @@ import {
   Camera,
   FolderOpen,
   Image as ImageIcon,
-  RefreshCw,
   ScanLine,
   MessageSquareWarning,
   Info,
@@ -574,25 +573,14 @@ export const VaultScreen: React.FC = () => {
             title="Documents"
             subtitle="Smart checklist, PDF scanner & reviewer feedback"
             rightSlot={
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  aria-label="Refresh documents"
-                  data-compact-touch="true"
-                  onClick={() => void load()}
-                  className="h-9 w-9 rounded-full glass-tile inline-flex items-center justify-center text-[#1D4ED8] dark:text-sky-200 cursor-pointer shrink-0 active:scale-95 transition-transform"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  data-compact-touch="true"
-                  onClick={() => openFileUploadFor(CATEGORIES[0])}
-                  className="h-9 px-3.5 rounded-full glass-pill-blue glass-sheen text-white text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer shrink-0"
-                >
-                  <UploadCloud className="h-3.5 w-3.5" /> Upload
-                </button>
-              </div>
+              <button
+                type="button"
+                data-compact-touch="true"
+                onClick={() => openFileUploadFor(CATEGORIES[0])}
+                className="h-9 px-3.5 rounded-full glass-pill-blue glass-sheen text-white text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer shrink-0"
+              >
+                <UploadCloud className="h-3.5 w-3.5" /> Upload
+              </button>
             }
           />
 

@@ -7,7 +7,6 @@ import {
   QrCode,
   Copy,
   ShieldCheck,
-  RefreshCw,
   CheckCircle2,
   AlertCircle,
   Camera,
@@ -41,14 +40,12 @@ export const ScholarIdScreen: React.FC = () => {
   const navigate = useNavigate();
   const [record, setRecord] = useState<ScholarRegistryRecord | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showQrSheet, setShowQrSheet] = useState(false);
   const [showWalletSheet, setShowWalletSheet] = useState(false);
 
   const loadRecord = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    if (!isRefresh) setLoading(true);
     try {
       const res = await getMyScholarRecord();
       setRecord(res.data || null);
@@ -56,7 +53,6 @@ export const ScholarIdScreen: React.FC = () => {
       setRecord(null);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
@@ -194,16 +190,6 @@ export const ScholarIdScreen: React.FC = () => {
                         className="h-9 w-9 rounded-full bg-white/12 border border-white/18 text-white inline-flex items-center justify-center cursor-pointer active:bg-white/25"
                       >
                         <RotateCw className="h-4 w-4" />
-                      </motion.button>
-                      <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        type="button"
-                        data-compact-touch="true"
-                        aria-label="Refresh scholar record"
-                        onClick={() => void loadRecord(true)}
-                        className="h-9 w-9 rounded-full bg-white/12 border border-white/18 text-white inline-flex items-center justify-center cursor-pointer active:bg-white/25"
-                      >
-                        <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-amber-300' : ''}`} />
                       </motion.button>
                     </div>
                   </div>

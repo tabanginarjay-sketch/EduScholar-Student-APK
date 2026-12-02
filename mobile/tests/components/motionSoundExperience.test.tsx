@@ -71,8 +71,10 @@ vi.mock('../../src/utils/biometricDeviceAuth', () => ({
   checkBiometricCapability: vi.fn().mockResolvedValue({ supported: false, available: false }),
   enrollCurrentDeviceForQrLogin: vi.fn(),
   getLocalEnrollmentMeta: vi.fn(() => null),
+  clearLocalEnrollmentMeta: vi.fn(),
   getOrCreateDeviceId: vi.fn(() => 'test-device-1'),
   unenrollCurrentDevice: vi.fn(),
+  BiometricAuthCancelledError: class BiometricAuthCancelledError extends Error {},
 }));
 
 describe('Mobile Components: Motion, Sound Settings, Tracker, Scanner & Pull-to-Refresh', () => {

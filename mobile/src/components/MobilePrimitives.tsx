@@ -174,7 +174,7 @@ export const SubScreenHeader: React.FC<{
 }> = ({ title, subtitle, onBack, rightSlot, variant = 'surface' }) => {
   const isNavy = variant === 'navy';
   return (
-    <header className="sticky top-0 z-30 safe-top px-3 pt-2 pb-1 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
+    <header className="sticky top-0 z-30 safe-pt-2 px-3 pb-1 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
       <div
         className={`h-14 px-2.5 rounded-[22px] flex items-center justify-between gap-2 ${
           isNavy

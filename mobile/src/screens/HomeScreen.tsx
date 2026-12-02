@@ -10,11 +10,8 @@ import {
   FolderLock,
   Bell,
   GraduationCap,
-  RefreshCw,
   ArrowUpRight,
   CheckCircle2,
-  Sun,
-  Moon,
   QrCode,
   UserCheck,
   FileWarning,
@@ -29,7 +26,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
-import { useTheme } from '../context/ThemeContext';
 import {
   getMyApplications,
   getAnnouncements,
@@ -118,12 +114,10 @@ interface RecentActivityRow {
 export const HomeScreen: React.FC = () => {
   const { user } = useAuth();
   const { subscribe, isConnected, unreadCount } = useRealtime();
-  const { theme, toggleTheme } = useTheme();
   const prefersReduced = useReducedMotion();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [applications, setApplications] = useState<StudentApplication[]>([]);
   const [scholarRecord, setScholarRecord] = useState<ScholarRegistryRecord | null>(null);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
@@ -136,8 +130,7 @@ export const HomeScreen: React.FC = () => {
   const [showAllActions, setShowAllActions] = useState(false);
 
   const loadData = useCallback(async (isRefresh = false): Promise<boolean> => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    if (!isRefresh) setLoading(true);
     try {
       const [appsRes, annRes, docsRes, calRes, regRes] = await Promise.allSettled([
         getMyApplications(),
@@ -174,7 +167,6 @@ export const HomeScreen: React.FC = () => {
       return false;
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
@@ -399,8 +391,8 @@ export const HomeScreen: React.FC = () => {
   return (
     <PullToRefresh onRefresh={() => loadData(true)}>
       <div className="flex flex-col flex-1 relative">
-        {/* Compact Frosted GovServe Header (Atmospheric Blue Liquid Glass — zero bulky banner) */}
-        <header className="sticky top-0 z-30 safe-top px-3 pt-2.5 pb-1.5 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
+        {/* Compact Frosted GovServe Header (Atmospheric Blue Liquid Glass — clean & uncluttered) */}
+        <header className="sticky top-0 z-30 safe-pt-2.5 px-3 pb-1.5 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
           <div className="glass-surface rounded-[24px] px-3.5 py-2.5 space-y-2">
             {/* Top Brand + Glass Utility Pills */}
             <div className="flex items-center justify-between gap-2">
@@ -422,48 +414,12 @@ export const HomeScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <motion.button
-                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-                  type="button"
-                  data-compact-touch="true"
-                  aria-label="Toggle dark mode"
-                  onClick={() => {
-                    tapHaptic();
-                    toggleTheme();
-                  }}
-                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full glass-tile inline-flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  {theme === 'dark' ? (
-                    <Sun className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-amber-300" />
-                  ) : (
-                    <Moon className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-[#1D4ED8]" />
-                  )}
-                </motion.button>
-
-                <motion.button
-                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-                  type="button"
-                  data-compact-touch="true"
-                  aria-label="Refresh home"
-                  onClick={() => {
-                    tapHaptic();
-                    void loadData(true);
-                  }}
-                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full glass-tile inline-flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-[#1D4ED8] dark:text-sky-200 ${
-                      refreshing ? 'animate-spin' : ''
-                    }`}
-                  />
-                </motion.button>
-
+              <div className="flex items-center gap-2 shrink-0">
                 <NotificationBellButton
                   variant="adaptive"
                   unreadCount={unreadCount}
                   onClick={() => navigate('/notifications')}
-                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9"
+                  className="h-9 w-9"
                 />
 
                 <motion.button
@@ -475,7 +431,7 @@ export const HomeScreen: React.FC = () => {
                     tapHaptic();
                     navigate('/profile');
                   }}
-                  className="h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] ring-2 ring-white dark:ring-sky-300/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
+                  className="h-9 w-9 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] ring-2 ring-white dark:ring-sky-300/35 text-white text-xs font-extrabold inline-flex items-center justify-center overflow-hidden cursor-pointer shadow-xs"
                 >
                   {user?.avatar ? (
                     <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />

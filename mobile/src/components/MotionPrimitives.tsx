@@ -526,8 +526,16 @@ export const PullToRefresh: React.FC<{
     };
   }, []);
 
+  const getScrollTop = () => {
+    const inner = document.querySelector('#mobile-viewport-root > div') as HTMLElement | null;
+    if (inner && inner.scrollHeight > inner.clientHeight + 2) {
+      return inner.scrollTop;
+    }
+    return window.scrollY || document.documentElement.scrollTop || 0;
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (window.scrollY <= 2 && !inFlightRef.current) {
+    if (getScrollTop() <= 2 && !inFlightRef.current) {
       startY.current = e.touches[0].clientY;
       thresholdTriggeredRef.current = false;
     } else {
@@ -538,7 +546,7 @@ export const PullToRefresh: React.FC<{
   const handleTouchMove = (e: React.TouchEvent) => {
     if (startY.current === null || inFlightRef.current) return;
     const dy = e.touches[0].clientY - startY.current;
-    if (dy > 0 && window.scrollY <= 2) {
+    if (dy > 0 && getScrollTop() <= 2) {
       const damped = prefersReduced
         ? Math.min(THRESHOLD + 6, dy * 0.45)
         : elasticPullDistance(dy, 102);
@@ -627,7 +635,8 @@ export const PullToRefresh: React.FC<{
             }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -20, scale: 0.94 }}
             transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
-            className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none"
+            className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none"
+            style={{ top: 'calc(var(--app-safe-top, 0px) + 4.25rem)' }}
           >
             <div
               className={`px-3.5 py-1.5 rounded-full backdrop-blur-xl border flex items-center gap-2 text-[11px] font-extrabold shadow-[0_12px_28px_-10px_rgba(29,78,216,0.45)] ${

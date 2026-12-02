@@ -10,24 +10,22 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: true,
-    backgroundColor: '#0D1F3F',
   },
   plugins: {
+    SystemBars: {
+      insetsHandling: 'css',
+      style: 'DEFAULT',
+      hidden: false,
+    },
     SplashScreen: {
       launchShowDuration: 1200,
       launchAutoHide: true,
-      backgroundColor: '#0D1F3F',
+      backgroundColor: '#EEF4FD',
       androidScaleType: 'CENTER_INSIDE',
       showSpinner: false,
     },
-    StatusBar: {
-      style: 'DARK',
-      backgroundColor: '#0D1F3F',
-      overlaysWebView: false,
-    },
     Keyboard: {
       resize: 'body',
-      resizeOnFullScreen: true,
     },
   },
 };

@@ -306,7 +306,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
       />
 
       {/* Top Scanner Bar */}
-      <div className="px-4 py-3 safe-top flex items-center justify-between gap-2 bg-[#08152E] border-b border-white/10">
+      <div className="px-4 safe-pt-2.5 pb-3 flex items-center justify-between gap-2 bg-[#08152E] border-b border-white/10">
         <button
           type="button"
           data-compact-touch="true"
@@ -356,7 +356,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
 
       {/* STEP 1: LIVE CAMERA CAPTURE */}
       {step === 'capture' && (
-        <div className="flex-1 flex flex-col justify-between p-4 pb-6 safe-bottom gap-4 overflow-y-auto">
+        <div className="flex-1 flex flex-col justify-between p-4 safe-pb-6 gap-4 overflow-y-auto">
           {cameraReady ? (
             <div className="relative flex-1 min-h-[340px] rounded-[24px] overflow-hidden bg-black border border-white/15">
               <video
@@ -453,7 +453,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
 
       {/* STEP 2: EDGE CROP & IMAGE ENHANCEMENT */}
       {step === 'edit' && (
-        <div className="flex-1 flex flex-col justify-between p-4 pb-6 safe-bottom gap-3 overflow-y-auto">
+        <div className="flex-1 flex flex-col justify-between p-4 safe-pb-6 gap-3 overflow-y-auto">
           <div className="flex-1 min-h-[250px] rounded-[20px] bg-[#0B1528] border border-white/12 p-3 flex items-center justify-center overflow-hidden">
             {renderedJpeg ? (
               <img
@@ -568,7 +568,7 @@ export const DocumentScannerModal: React.FC<DocumentScannerModalProps> = ({
 
       {/* STEP 3: PREVIEW BEFORE SUBMISSION + PDF EXPORT */}
       {step === 'preview' && (
-        <div className="flex-1 flex flex-col justify-between p-4 pb-6 safe-bottom gap-4 overflow-y-auto">
+        <div className="flex-1 flex flex-col justify-between p-4 safe-pb-6 gap-4 overflow-y-auto">
           <div className="space-y-3">
             <div className="rounded-[20px] bg-[#0B1528] border border-white/12 p-3 flex flex-col items-center gap-2">
               {renderedJpeg && (

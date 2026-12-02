@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
   Clock,
-  RefreshCw,
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
@@ -135,16 +134,6 @@ export const ScheduleScreen: React.FC = () => {
           subtitle="Official QCYDO cutoffs, events & milestones"
           variant="navy"
           onBack={() => navigate(-1)}
-          rightSlot={
-            <button
-              type="button"
-              aria-label="Refresh calendar"
-              onClick={() => void load()}
-              className="h-10 w-10 rounded-xl bg-white/10 text-white inline-flex items-center justify-center cursor-pointer"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          }
         />
 
         <div className="px-4 py-4 space-y-4">

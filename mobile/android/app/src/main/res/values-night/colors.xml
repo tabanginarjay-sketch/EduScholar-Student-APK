@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#1D4ED8</color>
+    <color name="colorPrimaryDark">#060D1C</color>
+    <color name="colorAccent">#F59E0B</color>
+    <color name="eduscholar_window_bg">#060D1C</color>
+</resources>
