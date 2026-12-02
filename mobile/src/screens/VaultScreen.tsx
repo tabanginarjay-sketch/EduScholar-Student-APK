@@ -404,6 +404,11 @@ export const VaultScreen: React.FC = () => {
   const completedChecklistCount = checklistWithState.filter(
     (c) => c.state === 'approved' || c.state === 'pending' || c.state === 'submitted'
   ).length;
+  const approvedChecklistCount = checklistWithState.filter((c) => c.state === 'approved').length;
+  const allChecklistApproved =
+    checklistWithState.length > 0 && approvedChecklistCount >= checklistWithState.length;
+  const allChecklistSubmitted =
+    checklistWithState.length > 0 && completedChecklistCount >= checklistWithState.length;
   const approvedCount = docs.filter((d) => d.status === 'verified').length;
   const pendingCount = docs.filter((d) => d.status === 'pending').length;
   const activeRejectedDocs = docs.filter(
@@ -740,25 +745,31 @@ export const VaultScreen: React.FC = () => {
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold tracking-tight border ${activeRejectedDocs.length > 0
                         ? 'bg-rose-500/12 border-rose-300/60 text-rose-700 dark:text-rose-300 dark:border-rose-500/35'
-                        : readinessPercent >= 100
+                        : allChecklistApproved
                           ? 'bg-emerald-500/12 border-emerald-300/70 text-emerald-700 dark:bg-emerald-500/16 dark:text-emerald-300 dark:border-emerald-400/35'
-                          : 'bg-amber-500/14 border-amber-300/60 text-amber-800 dark:text-amber-300 dark:border-amber-500/35'
+                          : allChecklistSubmitted
+                            ? 'bg-blue-600/10 border-blue-300/75 text-[#1D4ED8] dark:bg-sky-500/16 dark:text-sky-300 dark:border-sky-400/35'
+                            : 'bg-amber-500/14 border-amber-300/60 text-amber-800 dark:text-amber-300 dark:border-amber-500/35'
                       }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${activeRejectedDocs.length > 0
                           ? 'bg-rose-500'
-                          : readinessPercent >= 100
+                          : allChecklistApproved
                             ? 'bg-emerald-500'
-                            : 'bg-amber-500'
+                            : allChecklistSubmitted
+                              ? 'bg-[#2563EB] dark:bg-sky-400'
+                              : 'bg-amber-500'
                         }`}
                     />
                     <span>
                       {activeRejectedDocs.length > 0
                         ? 'Needs Fix'
-                        : readinessPercent >= 100
-                          ? 'All Submitted'
-                          : 'In Progress'}
+                        : allChecklistApproved
+                          ? 'All Verified'
+                          : allChecklistSubmitted
+                            ? 'All Submitted'
+                            : 'In Progress'}
                     </span>
                   </span>
                 </div>
@@ -786,15 +797,29 @@ export const VaultScreen: React.FC = () => {
                   >
                     <span
                       aria-hidden="true"
-                      className="ring-halo-breathe pointer-events-none absolute inset-1 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.22)_0%,rgba(245,158,11,0.12)_55%,transparent_76%)]"
+                      className={`ring-halo-breathe pointer-events-none absolute inset-1 rounded-full ${allChecklistApproved
+                          ? 'bg-[radial-gradient(circle,rgba(16,185,129,0.28)_0%,rgba(52,211,153,0.14)_55%,transparent_76%)]'
+                          : allChecklistSubmitted
+                            ? 'bg-[radial-gradient(circle,rgba(37,99,235,0.24)_0%,rgba(56,189,248,0.14)_55%,transparent_76%)]'
+                            : 'bg-[radial-gradient(circle,rgba(56,189,248,0.22)_0%,rgba(245,158,11,0.12)_55%,transparent_76%)]'
+                        }`}
                     />
                     <svg className="relative z-10 h-[74px] w-[74px] -rotate-90 overflow-visible" viewBox="0 0 64 64">
                       <defs>
                         <linearGradient id="vaultPrestigeRing" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-                          <stop offset="0%" stopColor="#1D4ED8" />
-                          <stop offset="48%" stopColor="#38BDF8" />
-                          <stop offset="82%" stopColor="#F59E0B" />
-                          <stop offset="100%" stopColor="#1D4ED8" />
+                          <stop offset="0%" stopColor={allChecklistApproved ? '#059669' : '#1D4ED8'} />
+                          <stop offset="48%" stopColor={allChecklistApproved ? '#10B981' : '#38BDF8'} />
+                          <stop
+                            offset="82%"
+                            stopColor={
+                              allChecklistApproved
+                                ? '#34D399'
+                                : allChecklistSubmitted
+                                  ? '#60A5FA'
+                                  : '#F59E0B'
+                            }
+                          />
+                          <stop offset="100%" stopColor={allChecklistApproved ? '#059669' : '#1D4ED8'} />
                           {!prefersReduced && (
                             <animateTransform
                               attributeName="gradientTransform"
@@ -877,7 +902,10 @@ export const VaultScreen: React.FC = () => {
                       )}
                     </svg>
                     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center leading-none pointer-events-none">
-                      <span className="font-heading font-extrabold text-[15px] tabular-nums ring-percent-flow">
+                      <span
+                        className={`font-heading font-extrabold text-[15px] tabular-nums ${allChecklistApproved ? 'ring-percent-emerald' : 'ring-percent-flow'
+                          }`}
+                      >
                         {readinessPercent}%
                       </span>
                       <span className="text-[7.5px] font-extrabold uppercase tracking-wide text-muted mt-0.5">
@@ -887,31 +915,60 @@ export const VaultScreen: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Living Segmented Requirement Conduit */}
-                <div
-                  className="grid gap-1.5"
-                  style={{
-                    gridTemplateColumns: `repeat(${Math.max(1, checklistWithState.length)}, minmax(0, 1fr))`,
-                  }}
-                >
-                  {checklistWithState.map((item, idx) => (
+                {/* Living Segmented Requirement Conduit + Status Caption */}
+                <div className="space-y-1.5">
+                  <div
+                    className="grid gap-1.5"
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.max(1, checklistWithState.length)}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {checklistWithState.map((item, idx) => (
+                      <span
+                        key={item.id}
+                        style={
+                          item.state === 'approved' || item.state === 'pending' || item.state === 'submitted'
+                            ? ({ '--stage-wave-delay': `${idx * 175}ms` } as React.CSSProperties)
+                            : undefined
+                        }
+                        className={`h-[6.5px] rounded-full transition-all ${item.state === 'rejected'
+                            ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                            : item.state === 'approved'
+                              ? 'stage-bar-verified'
+                              : item.state === 'pending' || item.state === 'submitted'
+                                ? 'stage-bar-submitted'
+                                : 'bg-blue-950/10 dark:bg-white/12'
+                          }`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight">
                     <span
-                      key={item.id}
-                      style={
-                        item.state === 'approved'
-                          ? ({ '--stage-wave-delay': `${idx * 165}ms` } as React.CSSProperties)
-                          : undefined
-                      }
-                      className={`h-[6.5px] rounded-full transition-all ${item.state === 'rejected'
-                          ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
-                          : item.state === 'approved'
-                            ? 'stage-bar-completed'
-                            : item.state === 'pending' || item.state === 'submitted'
-                              ? 'stage-bar-active'
-                              : 'bg-blue-950/10 dark:bg-white/12'
+                      className={`font-extrabold truncate ${activeRejectedDocs.length > 0
+                          ? 'text-rose-600 dark:text-rose-300'
+                          : allChecklistApproved
+                            ? 'text-emerald-700 dark:text-emerald-300'
+                            : allChecklistSubmitted
+                              ? 'text-[#1D4ED8] dark:text-sky-300'
+                              : 'text-ink-2'
                         }`}
-                    />
-                  ))}
+                    >
+                      {activeRejectedDocs.length > 0
+                        ? 'Action required'
+                        : allChecklistApproved
+                          ? `All ${checklistWithState.length} Requirements Verified`
+                          : `${completedChecklistCount} of ${checklistWithState.length} Submitted`}
+                    </span>
+                    <span className="font-semibold text-muted shrink-0">
+                      {activeRejectedDocs.length > 0
+                        ? 'Re-upload rejected file'
+                        : allChecklistApproved
+                          ? 'QCYDO cleared'
+                          : allChecklistSubmitted
+                            ? 'Awaiting QCYDO review'
+                            : `${Math.max(0, checklistWithState.length - completedChecklistCount)} remaining`}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Primary Actions: Scan to PDF & Upload */}
