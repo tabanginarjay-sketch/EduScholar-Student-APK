@@ -687,12 +687,20 @@ async function run() {
         throw new Error('Expected Bursaries & Work-Study showcase section on Mobile Home');
       }
       await cdp.evalExpr(`document.querySelector('section[aria-label="Bursaries and Work-Study"]')?.scrollIntoView({ behavior: 'instant', block: 'center' })`);
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 650));
+      const homeBurVids = await cdp.evalExpr(`document.querySelectorAll('section[aria-label="Bursaries and Work-Study"] video[poster*="/media/videos/bursary-"]').length`);
+      if (homeBurVids < 3) {
+        throw new Error(`Expected >= 3 Bursary motion banners on Home, found ${homeBurVids}`);
+      }
       const sBur = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'home_bursaries_bento.png'), Buffer.from(sBur.data, 'base64'));
 
       await cdp.evalExpr(`Array.from(document.querySelectorAll('section[aria-label="Bursaries and Work-Study"] button')).find((b) => /Work-Study/i.test(b.innerText))?.click()`);
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 650));
+      const homeWsVids = await cdp.evalExpr(`document.querySelectorAll('section[aria-label="Bursaries and Work-Study"] video[poster*="/media/videos/ws-"]').length`);
+      if (homeWsVids < 3) {
+        throw new Error(`Expected >= 3 Work-Study motion banners on Home, found ${homeWsVids}`);
+      }
       const sWs = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(screenshotDir, 'home_workstudy_bento.png'), Buffer.from(sWs.data, 'base64'));
 

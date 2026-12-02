@@ -25,8 +25,6 @@ import {
   Clock,
   HandCoins,
   Briefcase,
-  HeartHandshake,
-  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
@@ -76,6 +74,7 @@ import {
   LiquidGlassCard,
   LiquidServiceTile,
 } from '../components/LiquidGlassPrimitives';
+import { ProgramMotionBanner } from '../components/ProgramMotionBanner';
 
 const CORE_DOC_SLOTS = [
   {
@@ -1206,79 +1205,92 @@ export const HomeScreen: React.FC = () => {
                         animate={{ opacity: 1, y: 0 }}
                         exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
                         transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-                        className="rounded-[24px] overflow-hidden glass-surface border-amber-300/50 dark:border-amber-500/25"
+                        className="space-y-2.5"
                       >
-                        {/* Warm Navy-to-Gold Accent Header Strip */}
-                        <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#0A1A38] via-[#132C59] to-[#92400E] text-white flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="h-7 w-7 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-300 flex items-center justify-center shrink-0">
-                              <HeartHandshake className="h-3.5 w-3.5" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[11.5px] font-extrabold leading-tight truncate">
-                                Bursaries &amp; Emergency Aid
-                              </p>
-                              <p className="text-[10px] text-amber-100/85 truncate">
-                                Need-based relief for hardship &amp; special needs
-                              </p>
-                            </div>
-                          </div>
-                          <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                        </div>
-
-                        <div className="p-2.5 space-y-2">
-                          {bursaries.slice(0, 3).map((b) => {
+                        {/* Swipeable Cinematic Visual Bursary Cards (Matching Programs & Aid Motion Banners) */}
+                        <div className="-mx-3.5 px-3.5 scroll-px-3.5 flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1">
+                          {bursaries.map((b) => {
                             const dl = b.deadline ? daysUntil(b.deadline) : null;
                             const isPast = Boolean(dl && dl.days < 0);
                             return (
-                              <button
+                              <div
                                 key={b.id}
-                                type="button"
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => {
                                   tapHaptic();
                                   navigate('/opportunities?tab=bursaries');
                                 }}
-                                className="w-full p-2.5 rounded-2xl bg-white/80 dark:bg-[#0D1E3E]/85 border border-amber-200/70 dark:border-amber-400/20 hover:border-amber-400/80 flex items-center justify-between gap-2.5 text-left transition-all active:scale-[0.985] cursor-pointer shadow-xs"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    tapHaptic();
+                                    navigate('/opportunities?tab=bursaries');
+                                  }
+                                }}
+                                className="w-[266px] shrink-0 snap-start rounded-[22px] overflow-hidden glass-surface border border-amber-300/50 dark:border-amber-400/25 shadow-[0_16px_32px_-16px_rgba(9,24,62,0.32)] active:scale-[0.985] transition-transform cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                               >
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-[12px] font-extrabold text-foreground leading-snug line-clamp-1">
-                                    {b.title}
-                                  </p>
-                                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                                    <span className="px-2 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/18 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-300 tabular-nums">
+                                <ProgramMotionBanner
+                                  title={b.title}
+                                  description={`${b.description || ''} ${b.eligibility || ''}`}
+                                  category={b.type}
+                                  heightClass="h-[124px]"
+                                  topLeftSlot={
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-950/65 backdrop-blur-md border border-amber-300/50 text-[11px] font-extrabold text-amber-200 tabular-nums shadow-sm">
                                       {formatCurrency(b.amount)}
                                     </span>
-                                    <span className="text-[10px] text-muted truncate">
-                                      {b.type || 'Need-Based Aid'}
+                                  }
+                                  topRightSlot={
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full backdrop-blur-md text-[9.5px] font-extrabold border ${
+                                        isPast
+                                          ? 'bg-amber-950/70 border-amber-300/45 text-amber-200'
+                                          : 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
+                                      }`}
+                                    >
+                                      <span
+                                        className={`h-1.5 w-1.5 rounded-full ${
+                                          isPast ? 'bg-amber-300' : 'bg-emerald-400'
+                                        }`}
+                                      />
+                                      {isPast ? 'Next Cycle' : 'Open Now'}
+                                    </span>
+                                  }
+                                  bottomLeftSlot={
+                                    <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-amber-300 truncate block">
+                                      {b.type || 'Emergency Aid'}
+                                    </span>
+                                  }
+                                />
+                                <div className="p-3 space-y-2">
+                                  <h3 className="font-heading font-extrabold text-[13.5px] text-foreground leading-snug line-clamp-2 min-h-[37px]">
+                                    {b.title}
+                                  </h3>
+                                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60 text-[10.5px]">
+                                    <span className="text-muted font-medium truncate">
+                                      {b.deadline ? `Due ${formatShortDate(b.deadline)}` : 'QCYDO Need-Based Aid'}
+                                    </span>
+                                    <span className="font-extrabold text-amber-700 dark:text-amber-300 inline-flex items-center gap-0.5 shrink-0">
+                                      Details <ChevronRight className="h-3.5 w-3.5" />
                                     </span>
                                   </div>
                                 </div>
-
-                                <span
-                                  className={`px-2 py-1 rounded-full text-[9.5px] font-extrabold whitespace-nowrap shrink-0 border ${
-                                    isPast
-                                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-700/60'
-                                      : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-700/60'
-                                  }`}
-                                >
-                                  {isPast ? 'Next Cycle' : 'Open Now'}
-                                </span>
-                              </button>
+                              </div>
                             );
                           })}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              tapHaptic();
-                              navigate('/opportunities?tab=bursaries');
-                            }}
-                            className="w-full py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/16 dark:bg-amber-400/12 text-[11.5px] font-extrabold text-amber-800 dark:text-amber-200 flex items-center justify-between cursor-pointer"
-                          >
-                            <span>See all bursaries ({bursaries.length})</span>
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          </button>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            tapHaptic();
+                            navigate('/opportunities?tab=bursaries');
+                          }}
+                          className="w-full py-2.5 px-3.5 rounded-2xl glass-surface border border-amber-300/45 dark:border-amber-400/20 text-[11.5px] font-extrabold text-amber-800 dark:text-amber-200 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform"
+                        >
+                          <span>See all bursaries &amp; emergency aid ({bursaries.length})</span>
+                          <ChevronRight className="h-4 w-4 shrink-0" />
+                        </button>
                       </motion.div>
                     ) : (
                       <motion.div
@@ -1287,80 +1299,86 @@ export const HomeScreen: React.FC = () => {
                         animate={{ opacity: 1, y: 0 }}
                         exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
                         transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-                        className="rounded-[24px] overflow-hidden glass-surface border-emerald-300/50 dark:border-emerald-500/25"
+                        className="space-y-2.5"
                       >
-                        {/* Royal-Blue to Emerald Accent Header Strip */}
-                        <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#0F2557] via-[#1D4ED8] to-[#047857] text-white flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="h-7 w-7 rounded-xl bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 flex items-center justify-center shrink-0">
-                              <Briefcase className="h-3.5 w-3.5" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[11.5px] font-extrabold leading-tight truncate">
-                                Work-Study Opportunities
-                              </p>
-                              <p className="text-[10px] text-emerald-100/85 truncate">
-                                Paid campus &amp; city roles around your classes
-                              </p>
-                            </div>
-                          </div>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-[9.5px] font-extrabold text-emerald-100 shrink-0">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                            Hiring
-                          </span>
-                        </div>
-
-                        <div className="p-2.5 space-y-2">
-                          {workStudyJobs.slice(0, 3).map((job) => {
+                        {/* Swipeable Cinematic Visual Work-Study Cards (Matching Programs & Aid Motion Banners) */}
+                        <div className="-mx-3.5 px-3.5 scroll-px-3.5 flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1">
+                          {workStudyJobs.map((job) => {
                             const rate = Math.round(Number(job.hourly_rate || 120));
                             const slots = Math.max(
                               1,
                               (job.slots_available ?? 3) - (job.slots_filled ?? 0)
                             );
                             return (
-                              <button
+                              <div
                                 key={job.id}
-                                type="button"
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => {
                                   tapHaptic();
                                   navigate('/opportunities?tab=workstudy');
                                 }}
-                                className="w-full p-2.5 rounded-2xl bg-white/80 dark:bg-[#0D1E3E]/85 border border-emerald-200/70 dark:border-emerald-400/20 hover:border-emerald-400/80 flex items-center justify-between gap-2.5 text-left transition-all active:scale-[0.985] cursor-pointer shadow-xs"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    tapHaptic();
+                                    navigate('/opportunities?tab=workstudy');
+                                  }
+                                }}
+                                className="w-[266px] shrink-0 snap-start rounded-[22px] overflow-hidden glass-surface border border-emerald-300/50 dark:border-emerald-400/25 shadow-[0_16px_32px_-16px_rgba(9,24,62,0.32)] active:scale-[0.985] transition-transform cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                               >
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-[12px] font-extrabold text-foreground leading-snug line-clamp-1">
-                                    {job.title}
-                                  </p>
-                                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                                    <span className="px-2 py-0.5 rounded-md bg-blue-500/12 dark:bg-sky-400/18 text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-sky-200 tabular-nums">
+                                <ProgramMotionBanner
+                                  code={job.job_code}
+                                  title={job.title}
+                                  description={`${job.description || ''} ${job.department || ''} work-study`}
+                                  category="work-study"
+                                  heightClass="h-[124px]"
+                                  topLeftSlot={
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-950/65 backdrop-blur-md border border-sky-300/50 text-[11px] font-extrabold text-sky-200 tabular-nums shadow-sm">
                                       ₱{rate}/hr
                                     </span>
-                                    <span className="text-[10px] text-muted truncate">
+                                  }
+                                  topRightSlot={
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/75 backdrop-blur-md border border-emerald-400/50 text-[9.5px] font-extrabold text-emerald-200">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                      {slots} slots open
+                                    </span>
+                                  }
+                                  bottomLeftSlot={
+                                    <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-amber-300 truncate block">
                                       {job.department || 'Campus Office'}
+                                    </span>
+                                  }
+                                />
+                                <div className="p-3 space-y-2">
+                                  <h3 className="font-heading font-extrabold text-[13.5px] text-foreground leading-snug line-clamp-2 min-h-[37px]">
+                                    {job.title}
+                                  </h3>
+                                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60 text-[10.5px]">
+                                    <span className="text-muted font-medium truncate">
+                                      {job.max_hours_per_week || 15} hrs/wk · {job.location || 'QC Campus'}
+                                    </span>
+                                    <span className="font-extrabold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-0.5 shrink-0">
+                                      Apply <ChevronRight className="h-3.5 w-3.5" />
                                     </span>
                                   </div>
                                 </div>
-
-                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/55 border border-emerald-200/80 dark:border-emerald-700/60 text-[9.5px] font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                  {slots} slots open
-                                </span>
-                              </button>
+                              </div>
                             );
                           })}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              tapHaptic();
-                              navigate('/opportunities?tab=workstudy');
-                            }}
-                            className="w-full py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/16 dark:bg-emerald-400/12 text-[11.5px] font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center justify-between cursor-pointer"
-                          >
-                            <span>See all work-study jobs ({workStudyJobs.length})</span>
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          </button>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            tapHaptic();
+                            navigate('/opportunities?tab=workstudy');
+                          }}
+                          className="w-full py-2.5 px-3.5 rounded-2xl glass-surface border border-emerald-300/45 dark:border-emerald-400/20 text-[11.5px] font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform"
+                        >
+                          <span>See all work-study jobs ({workStudyJobs.length})</span>
+                          <ChevronRight className="h-4 w-4 shrink-0" />
+                        </button>
                       </motion.div>
                     )}
                   </AnimatePresence>
