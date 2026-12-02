@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
@@ -118,6 +118,49 @@ interface RecentActivityRow {
   tone: 'blue' | 'emerald' | 'gold';
   to: string;
 }
+
+/** Smooth count-up percentage synchronized with the circular SVG progress ring */
+const AnimatedPercent: React.FC<{
+  value: number;
+  className?: string;
+  durationMs?: number;
+}> = ({ value, className = '', durationMs = 780 }) => {
+  const prefersReduced = useReducedMotion();
+  const target = Math.max(0, Math.min(100, Math.round(value)));
+  const [display, setDisplay] = useState<number>(() => (prefersReduced ? target : 0));
+  const prevTargetRef = useRef<number>(-1);
+
+  useEffect(() => {
+    if (prefersReduced) {
+      setDisplay(target);
+      prevTargetRef.current = target;
+      return;
+    }
+    if (prevTargetRef.current === target) {
+      setDisplay(target);
+      return;
+    }
+    const startVal = prevTargetRef.current >= 0 ? prevTargetRef.current : 0;
+    prevTargetRef.current = target;
+    let rafId = 0;
+    const t0 = performance.now();
+
+    const step = (now: number) => {
+      const p = Math.min(1, (now - t0) / durationMs);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(Math.round(startVal + (target - startVal) * eased));
+      if (p < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        setDisplay(target);
+      }
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, durationMs, prefersReduced]);
+
+  return <span className={className}>{display}%</span>;
+};
 
 export const HomeScreen: React.FC = () => {
   const { user } = useAuth();
@@ -411,20 +454,35 @@ export const HomeScreen: React.FC = () => {
   const ringRadius = 27;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringDashOffset = ringCircumference - (progressPercent / 100) * ringCircumference;
+  const ringTipAngle = (progressPercent / 100) * 2 * Math.PI;
+  const ringTipX = Number((32 + ringRadius * Math.cos(ringTipAngle)).toFixed(2));
+  const ringTipY = Number((32 + ringRadius * Math.sin(ringTipAngle)).toFixed(2));
 
   return (
     <PullToRefresh onRefresh={() => loadData(true)}>
       <div className="flex flex-col flex-1 relative">
-        {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY HEADER (GCash × Apple Wallet Aesthetic) */}
-        <header className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-12 rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/20">
-          {/* Atmospheric Sapphire & Gold Ambient Canopy Glow */}
+        {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY AURORA HEADER */}
+        <header
+          data-testid="home-aurora-header"
+          className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-12 rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25"
+        >
+          {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.28)_0%,rgba(37,99,235,0.08)_55%,transparent_75%)]"
+            className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)] blur-[2px]"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-10 -left-10 h-36 w-36 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.18)_0%,transparent_72%)]"
+            className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[2px]"
+          />
+          <div
+            aria-hidden="true"
+            className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)] blur-[4px]"
+          />
+          {/* Subtle Diagonal Glass Prism Light Sweep */}
+          <div
+            aria-hidden="true"
+            className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
           />
 
           <div className="relative z-10 space-y-3">
@@ -480,7 +538,7 @@ export const HomeScreen: React.FC = () => {
             <div className="flex items-end justify-between gap-2 pt-0.5">
               <div className="min-w-0">
                 <h1 className="font-heading font-extrabold text-[19px] leading-tight tracking-tight text-white truncate">
-                  {greeting}, <span className="text-amber-300">{firstName}</span>
+                  {greeting}, <span className="gold-text-shimmer">{firstName}</span>
                 </h1>
                 <p className="text-[11px] text-blue-100/80 font-medium truncate mt-0.5">
                   {studentIdNumber ? `ID ${studentIdNumber}` : verifiedSchool}
@@ -489,7 +547,7 @@ export const HomeScreen: React.FC = () => {
               </div>
 
               {scholarRecord?.is_verified_scholar ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+                <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
                   <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                   <span>Verified Scholar</span>
                 </span>
@@ -522,8 +580,8 @@ export const HomeScreen: React.FC = () => {
               >
                 {activeApp && resolved ? (
                   <div className="rounded-[26px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_22px_46px_-14px_rgba(9,24,62,0.34),0_2px_10px_rgba(9,24,62,0.08)] dark:shadow-[0_24px_50px_-14px_rgba(0,0,0,0.78)]">
-                    {/* Signature Royal-Blue to QC-Gold Top Specular Hairline */}
-                    <div className="h-[3.5px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#38BDF8] to-[#F59E0B]" />
+                    {/* Flowing Royal-Blue to QC-Gold Top Specular Hairline */}
+                    <div className="h-[3.5px] w-full prestige-trim-flow" />
 
                     {/* Faint Embossed Official Seal Watermark */}
                     <img
@@ -540,7 +598,12 @@ export const HomeScreen: React.FC = () => {
                       {/* Header: Refined Eyebrow + Status Pill */}
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#1D4ED8] dark:text-sky-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                          <span className="relative flex h-2 w-2 items-center justify-center">
+                            {!prefersReduced && (
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-65" />
+                            )}
+                            <span className="relative h-1.5 w-1.5 rounded-full bg-amber-500" />
+                          </span>
                           <span>Active Scholarship</span>
                         </span>
                         <span
@@ -552,15 +615,24 @@ export const HomeScreen: React.FC = () => {
                               : 'bg-emerald-500/12 border-emerald-300/70 text-emerald-700 dark:bg-emerald-500/16 dark:text-emerald-300 dark:border-emerald-400/35'
                           }`}
                         >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                              resolved.isRejected
-                                ? 'bg-rose-500'
-                                : resolved.needsAction
-                                ? 'bg-amber-500'
-                                : 'bg-emerald-500'
-                            }`}
-                          />
+                          <span className="relative flex h-2 w-2 items-center justify-center shrink-0">
+                            {!prefersReduced && !resolved.isRejected && (
+                              <span
+                                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${
+                                  resolved.needsAction ? 'bg-amber-400' : 'bg-emerald-400'
+                                }`}
+                              />
+                            )}
+                            <span
+                              className={`relative h-1.5 w-1.5 rounded-full shrink-0 ${
+                                resolved.isRejected
+                                  ? 'bg-rose-500'
+                                  : resolved.needsAction
+                                  ? 'bg-amber-500'
+                                  : 'bg-emerald-500'
+                              }`}
+                            />
+                          </span>
                           <span>{resolved.label}</span>
                         </span>
                       </div>
@@ -607,24 +679,59 @@ export const HomeScreen: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Sculpted Circular SVG Progress Ring */}
+                        {/* Sculpted Living Circular SVG Progress Ring */}
                         <button
                           type="button"
+                          data-testid="home-progress-ring"
                           onClick={() => {
                             tapHaptic();
                             navigate('/tracker');
                           }}
                           aria-label={`Progress ${progressPercent} percent — open tracker`}
-                          className="relative h-[74px] w-[74px] shrink-0 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                          className="relative h-[76px] w-[76px] shrink-0 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                         >
-                          <svg className="h-[74px] w-[74px] -rotate-90" viewBox="0 0 64 64">
+                          {/* Breathing Ambient Sapphire-Gold Aura Behind Ring */}
+                          <span
+                            aria-hidden="true"
+                            className={`ring-halo-breathe pointer-events-none absolute inset-1 rounded-full ${
+                              resolved.isRejected
+                                ? 'bg-[radial-gradient(circle,rgba(244,63,94,0.22)_0%,transparent_72%)]'
+                                : 'bg-[radial-gradient(circle,rgba(56,189,248,0.24)_0%,rgba(245,158,11,0.12)_55%,transparent_76%)]'
+                            }`}
+                          />
+                          <svg className="relative z-10 h-[76px] w-[76px] -rotate-90 overflow-visible" viewBox="0 0 64 64">
                             <defs>
                               <linearGradient id="homePrestigeRing" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
                                 <stop offset="0%" stopColor="#1D4ED8" />
-                                <stop offset="55%" stopColor="#38BDF8" />
-                                <stop offset="100%" stopColor="#F59E0B" />
+                                <stop offset="48%" stopColor="#38BDF8" />
+                                <stop offset="82%" stopColor="#F59E0B" />
+                                <stop offset="100%" stopColor="#1D4ED8" />
+                                {!prefersReduced && (
+                                  <animateTransform
+                                    attributeName="gradientTransform"
+                                    type="rotate"
+                                    from="0 32 32"
+                                    to="360 32 32"
+                                    dur="5.2s"
+                                    repeatCount="indefinite"
+                                  />
+                                )}
                               </linearGradient>
+                              <mask id="homePrestigeRingFillMask">
+                                <circle
+                                  cx="32"
+                                  cy="32"
+                                  r={ringRadius}
+                                  fill="none"
+                                  stroke="white"
+                                  strokeWidth="6"
+                                  strokeLinecap="round"
+                                  strokeDasharray={ringCircumference}
+                                  strokeDashoffset={ringDashOffset}
+                                />
+                              </mask>
                             </defs>
+                            {/* Subtle Base Track */}
                             <circle
                               cx="32"
                               cy="32"
@@ -634,6 +741,7 @@ export const HomeScreen: React.FC = () => {
                               strokeWidth="5"
                               className="text-blue-200/70 dark:text-white/12"
                             />
+                            {/* Continuously Flowing Chromatic Progress Arc */}
                             <motion.circle
                               cx="32"
                               cy="32"
@@ -647,11 +755,51 @@ export const HomeScreen: React.FC = () => {
                               animate={{ strokeDashoffset: ringDashOffset }}
                               transition={{ duration: prefersReduced ? 0 : 0.85, ease: EASE_SMOOTH }}
                             />
+                            {/* Travelling Luminous Energy Comet Masked Strictly to Earned Progress */}
+                            {!prefersReduced && !resolved.isRejected && progressPercent > 0 && (
+                              <circle
+                                cx="32"
+                                cy="32"
+                                r={ringRadius}
+                                fill="none"
+                                stroke="rgba(255,255,255,0.88)"
+                                strokeWidth="3.2"
+                                strokeLinecap="round"
+                                strokeDasharray="18 170"
+                                mask="url(#homePrestigeRingFillMask)"
+                                className="ring-comet-arc"
+                              />
+                            )}
+                            {/* Glowing Living Beacon Dot at Exact Progress Arc Tip */}
+                            {!resolved.isRejected && progressPercent > 0 && progressPercent < 100 && (
+                              <g>
+                                <circle
+                                  cx={ringTipX}
+                                  cy={ringTipY}
+                                  r="5"
+                                  fill="rgba(245,158,11,0.34)"
+                                  className="ring-tip-pulse"
+                                />
+                                <circle
+                                  cx={ringTipX}
+                                  cy={ringTipY}
+                                  r="2.6"
+                                  fill="#FFFFFF"
+                                  stroke="#F59E0B"
+                                  strokeWidth="1.2"
+                                />
+                              </g>
+                            )}
                           </svg>
-                          <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-                            <span className="font-heading font-extrabold text-[15px] text-[#1D4ED8] dark:text-sky-300 tabular-nums">
-                              {progressPercent}%
-                            </span>
+                          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center leading-none pointer-events-none">
+                            <AnimatedPercent
+                              value={progressPercent}
+                              className={`font-heading font-extrabold text-[15px] tabular-nums ${
+                                resolved.isRejected
+                                  ? 'text-rose-600 dark:text-rose-300'
+                                  : 'ring-percent-flow'
+                              }`}
+                            />
                             <span className="text-[7.5px] font-extrabold uppercase tracking-wide text-muted mt-0.5">
                               {resolved.currentStage} of 6
                             </span>
@@ -659,7 +807,7 @@ export const HomeScreen: React.FC = () => {
                         </button>
                       </div>
 
-                      {/* Modern 6-Segment Fluid Progress Track + Readable Stage Context */}
+                      {/* Modern 6-Segment Living Progress Conduit + Readable Stage Context */}
                       <div
                         onClick={() => {
                           tapHaptic();
@@ -677,6 +825,7 @@ export const HomeScreen: React.FC = () => {
                         className="space-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-xl"
                       >
                         <div
+                          data-testid="home-stage-track"
                           className="grid grid-cols-6 gap-1.5"
                           role="progressbar"
                           aria-valuenow={progressPercent}
@@ -705,15 +854,22 @@ export const HomeScreen: React.FC = () => {
                                   delay: prefersReduced ? 0 : stage.stage * 0.04,
                                   ease: EASE_SMOOTH,
                                 }}
-                                className={`h-[6.5px] rounded-full origin-left transition-all duration-300 ${
+                                style={
+                                  isCompleted && !isCurrent
+                                    ? ({
+                                        '--stage-wave-delay': `${(stage.stage - 1) * 165}ms`,
+                                      } as React.CSSProperties)
+                                    : undefined
+                                }
+                                className={`h-[7px] rounded-full origin-left transition-all duration-300 ${
                                   isErr
                                     ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
                                     : isWarn
-                                    ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.45)]'
+                                    ? 'stage-bar-warn'
                                     : isCurrent
-                                    ? 'bg-gradient-to-r from-[#2563EB] via-[#38BDF8] to-[#F59E0B] shadow-[0_0_12px_rgba(37,99,235,0.55)]'
+                                    ? 'stage-bar-active'
                                     : isCompleted
-                                    ? 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]'
+                                    ? 'stage-bar-completed'
                                     : 'bg-blue-950/10 dark:bg-white/12'
                                 }`}
                               />

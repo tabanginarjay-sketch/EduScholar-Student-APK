@@ -610,6 +610,34 @@ async function run() {
     const overflowLight = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
     if (overflowLight > 2) throw new Error(`Horizontal overflow detected in Light Mode: ${overflowLight}px`);
 
+    // Verify living motion animations on Aurora Header, Circular Progress Ring, and 6-Stage Conduit
+    const motionAudit = await cdp.evalExpr(`(() => {
+      const hdr = document.querySelector('[data-testid="home-aurora-header"]');
+      const skyOrb = document.querySelector('.hero-orb-sky');
+      const ring = document.querySelector('[data-testid="home-progress-ring"]');
+      const comet = ring?.querySelector('.ring-comet-arc');
+      const stageActive = document.querySelector('[data-testid="home-stage-track"] .stage-bar-active');
+      const stageCompleted = document.querySelector('[data-testid="home-stage-track"] .stage-bar-completed');
+      return {
+        hdrAnim: hdr ? getComputedStyle(hdr).animationName : 'missing',
+        orbAnim: skyOrb ? getComputedStyle(skyOrb).animationName : 'missing',
+        cometAnim: comet ? getComputedStyle(comet).animationName : 'missing',
+        ringGradRot: Boolean(ring?.querySelector('animateTransform')),
+        stageActiveAnim: stageActive ? getComputedStyle(stageActive).animationName : 'missing',
+        hasStageCompleted: Boolean(stageCompleted),
+      };
+    })()`);
+    if (
+      !String(motionAudit.hdrAnim).includes('heroAuroraFlow') ||
+      !String(motionAudit.orbAnim).includes('heroOrbDriftA') ||
+      !String(motionAudit.cometAnim).includes('ringCometOrbit') ||
+      !motionAudit.ringGradRot ||
+      !String(motionAudit.stageActiveAnim).includes('stageActiveGradient') ||
+      !motionAudit.hasStageCompleted
+    ) {
+      throw new Error('Expected living Home motion animations to be active: ' + JSON.stringify(motionAudit));
+    }
+
     // Screenshot 1: Light Mode Home (Mobile 390x844, concise collapsed summary + Expanded state + 360px & 430px widths)
     if (screenshotDir) {
       const s1 = await cdp.send('Page.captureScreenshot', { format: 'png' });
