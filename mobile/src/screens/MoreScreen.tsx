@@ -214,7 +214,7 @@ export const MoreScreen: React.FC = () => {
         }
       />
 
-      <div className="relative z-10 px-3.5 -mt-8 pb-4 space-y-4">
+      <div className="relative z-10 px-3.5 -mt-5 pb-4 space-y-4">
         {/* Overlapping Prestige Student Identity Card (Matching Home Prestige Grant Pass) */}
         <div
           role="button"

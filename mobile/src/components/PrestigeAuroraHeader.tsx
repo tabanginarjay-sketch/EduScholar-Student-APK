@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
 import { getInitials } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
-import { NotificationBellButton } from './MotionPrimitives';
+import { GovServeRibbonAccent, NotificationBellButton } from './MotionPrimitives';
 
 export interface PrestigeTabHeroHeaderProps {
   titlePrefix: string;
@@ -38,7 +38,7 @@ export const PrestigeTabHeroHeader: React.FC<PrestigeTabHeroHeaderProps> = ({
     <header
       data-testid={testId}
       className={`relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 ${
-        compactBottom ? 'pb-9' : 'pb-12'
+        compactBottom ? 'pb-11' : 'pb-14'
       } rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25`}
     >
       {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
@@ -126,6 +126,9 @@ export const PrestigeTabHeroHeader: React.FC<PrestigeTabHeroHeaderProps> = ({
           {rightSlot && <div className="shrink-0">{rightSlot}</div>}
         </div>
       </div>
+
+      {/* Signature Living GovServe 3-Layer Flowing Wave Ribbon */}
+      <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-11 opacity-95" />
     </header>
   );
 };

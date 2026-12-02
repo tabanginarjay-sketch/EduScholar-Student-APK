@@ -184,7 +184,7 @@ export const ScholarIdScreen: React.FC = () => {
           }
         />
 
-        <div className="relative z-10 px-3.5 -mt-8 pb-4 space-y-4">
+        <div className="relative z-10 px-3.5 -mt-5 pb-4 space-y-4">
           {loading ? (
             <MobileLoading label="Loading official scholar registry..." cards={2} />
           ) : (

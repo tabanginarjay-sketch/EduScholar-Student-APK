@@ -6,7 +6,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeAndroid } from '../utils/serverConfig';
 import { EASE_SMOOTH } from '../utils/motion';
-import { GovServeLiquidWave } from './MotionPrimitives';
+import { GovServeRibbonAccent } from './MotionPrimitives';
 
 export const LAUNCH_SPLASH_SEEN_KEY = 'eduscholar_launch_splash_v1';
 export const LAUNCH_SPLASH_MIN_MS = 1050;
@@ -189,8 +189,8 @@ const LaunchSplashArtwork: React.FC<LaunchSplashArtworkProps> = ({
       </p>
     </motion.div>
 
-    {/* Signature Subtle Flowing GovServe Liquid Wave along bottom edge */}
-    <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-14 opacity-45 dark:opacity-55" />
+    {/* Signature Living GovServe 3-Layer Flowing Wave Ribbon along bottom edge */}
+    <GovServeRibbonAccent className="absolute inset-x-0 bottom-0 h-12 opacity-80 dark:opacity-90" />
   </div>
 );
 

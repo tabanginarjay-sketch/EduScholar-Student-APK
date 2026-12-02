@@ -173,7 +173,7 @@ export const SubScreenHeader: React.FC<{
   rightSlot?: React.ReactNode;
   variant?: 'surface' | 'navy';
   showWave?: boolean;
-}> = ({ title, subtitle, onBack, rightSlot, showWave = false }) => {
+}> = ({ title, subtitle, onBack, rightSlot, showWave = true }) => {
   return (
     <header
       className={`sticky top-0 z-30 shrink-0 relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+6px)] ${
@@ -216,7 +216,7 @@ export const SubScreenHeader: React.FC<{
         {rightSlot && <div className="shrink-0">{rightSlot}</div>}
       </div>
       {showWave ? (
-        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-5 opacity-90" />
+        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-5.5 opacity-95" />
       ) : (
         <div
           aria-hidden="true"

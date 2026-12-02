@@ -173,7 +173,7 @@ export const ApplicationsScreen: React.FC = () => {
             }
           />
 
-          <div className="relative z-10 px-3.5 -mt-8 pb-3 space-y-3.5">
+          <div className="relative z-10 px-3.5 -mt-5 pb-3 space-y-3.5">
             {/* Overlapping Prestige Filter & Quick Tools Control Card */}
             <div className="rounded-[24px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_18px_38px_-14px_rgba(9,24,62,0.3)] dark:shadow-[0_20px_44px_-14px_rgba(0,0,0,0.72)]">
               <div className="h-[3px] w-full prestige-trim-flow" />

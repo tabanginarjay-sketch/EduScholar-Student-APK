@@ -62,6 +62,7 @@ import {
   ShakeOnError,
   NotificationBellButton,
   GovServeLiquidWave,
+  GovServeRibbonAccent,
   EASE_SMOOTH,
 } from '../components/MotionPrimitives';
 import { LiquidGlassCard } from '../components/LiquidGlassPrimitives';
@@ -617,7 +618,7 @@ export const VaultScreen: React.FC = () => {
         {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY AURORA HEADER (Matching Home Page) */}
         <header
           data-testid="vault-aurora-header"
-          className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-12 rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25"
+          className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-14 rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25"
         >
           {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
           <div
@@ -703,10 +704,13 @@ export const VaultScreen: React.FC = () => {
               </span>
             </div>
           </div>
+
+          {/* Signature Living GovServe 3-Layer Flowing Wave Ribbon */}
+          <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-11 opacity-95" />
         </header>
 
         {/* Main Content overlapping Royal Navy Canopy (Matching Home Page Prestige Hierarchy) */}
-        <div className="relative z-10 px-3.5 -mt-8 space-y-4 pb-2">
+        <div className="relative z-10 px-3.5 -mt-5 space-y-4 pb-2">
           {/* 1. PRESTIGE VAULT READINESS PASS CARD */}
           <motion.section
             aria-label="Document Vault Readiness"
