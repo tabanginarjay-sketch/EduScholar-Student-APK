@@ -693,20 +693,20 @@
   }
 }
 
-/* Flagship Theme-Adaptive Launch Splash Surfaces */
+/* Flagship Prestige Royal Navy Aurora Launch Splash Surface */
 .launch-splash-surface {
   background:
-    radial-gradient(96% 52% at 50% 18%, rgba(37, 99, 235, 0.16) 0%, transparent 64%),
-    radial-gradient(74% 42% at 50% 48%, rgba(96, 165, 250, 0.16) 0%, transparent 68%),
-    radial-gradient(64% 36% at 50% 90%, rgba(245, 158, 11, 0.11) 0%, transparent 62%),
-    linear-gradient(180deg, #F5F9FF 0%, #EEF4FD 54%, #E4EFFD 100%);
+    radial-gradient(96% 54% at 50% 18%, rgba(37, 99, 235, 0.34) 0%, transparent 62%),
+    radial-gradient(74% 44% at 50% 48%, rgba(56, 189, 248, 0.16) 0%, transparent 66%),
+    radial-gradient(64% 36% at 50% 90%, rgba(245, 158, 11, 0.14) 0%, transparent 62%),
+    linear-gradient(180deg, #061126 0%, #0C2250 54%, #071530 100%);
 }
 
 .dark .launch-splash-surface {
   background:
-    radial-gradient(96% 54% at 50% 18%, rgba(37, 99, 235, 0.34) 0%, transparent 62%),
+    radial-gradient(96% 54% at 50% 18%, rgba(37, 99, 235, 0.36) 0%, transparent 62%),
     radial-gradient(74% 44% at 50% 48%, rgba(56, 189, 248, 0.16) 0%, transparent 66%),
-    radial-gradient(64% 36% at 50% 90%, rgba(245, 158, 11, 0.13) 0%, transparent 62%),
+    radial-gradient(64% 36% at 50% 90%, rgba(245, 158, 11, 0.14) 0%, transparent 62%),
     linear-gradient(180deg, #060D1C 0%, #0A1834 54%, #060D1C 100%);
 }
 
