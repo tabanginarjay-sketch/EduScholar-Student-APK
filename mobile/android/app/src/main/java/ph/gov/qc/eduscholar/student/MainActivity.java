@@ -38,7 +38,8 @@ public class MainActivity extends BridgeActivity {
         decorView.setBackgroundColor(initialBg);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decorView);
         if (controller != null) {
-            controller.setAppearanceLightStatusBars(!nightMode);
+            // Every screen opens with the Royal Navy Aurora canopy, so status bar icons stay crisp white
+            controller.setAppearanceLightStatusBars(false);
             controller.setAppearanceLightNavigationBars(!nightMode);
         }
     }

@@ -3,6 +3,7 @@ import { isNativeAndroid } from './serverConfig';
 
 export const LIGHT_SYSTEM_BG = '#EEF4FD';
 export const DARK_SYSTEM_BG = '#060D1C';
+export const CANOPY_NAVY_BG = '#061126';
 
 interface EduScholarSystemBarsPlugin {
   setThemeAppearance(options: {
@@ -32,11 +33,11 @@ export async function syncSystemBarsAppearance(resolvedTheme: 'light' | 'dark'):
       meta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
     }
     if (meta) {
-      meta.setAttribute('content', bgColor);
+      meta.setAttribute('content', CANOPY_NAVY_BG);
     } else {
       const created = document.createElement('meta');
       created.name = 'theme-color';
-      created.content = bgColor;
+      created.content = CANOPY_NAVY_BG;
       document.head.appendChild(created);
     }
   }
@@ -45,9 +46,9 @@ export async function syncSystemBarsAppearance(resolvedTheme: 'light' | 'dark'):
   if (!isNativeAndroid()) return;
 
   try {
-    // SystemBarsStyle.Light => dark icons on light surface; SystemBarsStyle.Dark => light icons on dark surface
+    // Keep top status bar icons crisp white over the Royal Navy Aurora canopy across all screens
     await SystemBars.setStyle({
-      style: isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+      style: SystemBarsStyle.Dark,
     });
   } catch {
     // Ignore on platforms where SystemBars.setStyle is unsupported
@@ -57,7 +58,7 @@ export async function syncSystemBarsAppearance(resolvedTheme: 'light' | 'dark'):
     await EduScholarSystemBars.setThemeAppearance({
       isDark,
       backgroundColor: bgColor,
-      lightStatusBar: !isDark,
+      lightStatusBar: false,
       lightNavigationBar: !isDark,
     });
   } catch {
