@@ -24,9 +24,13 @@ import {
 } from './components/AppLaunchSplash';
 import { EASE_SMOOTH, DURATION } from './utils/motion';
 
-// Eagerly loaded core startup screens for instant first paint
+// Eagerly loaded core startup & primary bottom-tab screens for instant 0ms tab switching
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { ApplicationsScreen } from './screens/ApplicationsScreen';
+import { VaultScreen } from './screens/VaultScreen';
+import { ScholarIdScreen } from './screens/ScholarIdScreen';
+import { MoreScreen } from './screens/MoreScreen';
 
 // Code-split secondary & sub-screens into lightweight on-demand chunks
 const WelcomeScreen = lazy(() =>
@@ -41,17 +45,8 @@ const RegisterScreen = lazy(() =>
 const OpportunitiesScreen = lazy(() =>
   import('./screens/OpportunitiesScreen').then((m) => ({ default: m.OpportunitiesScreen }))
 );
-const ApplicationsScreen = lazy(() =>
-  import('./screens/ApplicationsScreen').then((m) => ({ default: m.ApplicationsScreen }))
-);
 const TrackerScreen = lazy(() =>
   import('./screens/TrackerScreen').then((m) => ({ default: m.TrackerScreen }))
-);
-const VaultScreen = lazy(() =>
-  import('./screens/VaultScreen').then((m) => ({ default: m.VaultScreen }))
-);
-const ScholarIdScreen = lazy(() =>
-  import('./screens/ScholarIdScreen').then((m) => ({ default: m.ScholarIdScreen }))
 );
 const NotificationsScreen = lazy(() =>
   import('./screens/NotificationsScreen').then((m) => ({ default: m.NotificationsScreen }))
@@ -67,9 +62,6 @@ const SettingsScreen = lazy(() =>
 );
 const ScheduleScreen = lazy(() =>
   import('./screens/ScheduleScreen').then((m) => ({ default: m.ScheduleScreen }))
-);
-const MoreScreen = lazy(() =>
-  import('./screens/MoreScreen').then((m) => ({ default: m.MoreScreen }))
 );
 const AnnouncementsScreen = lazy(() =>
   import('./screens/AnnouncementsScreen').then((m) => ({ default: m.AnnouncementsScreen }))

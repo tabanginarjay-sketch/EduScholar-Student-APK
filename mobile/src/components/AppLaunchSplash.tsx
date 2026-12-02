@@ -9,7 +9,7 @@ import { EASE_SMOOTH } from '../utils/motion';
 import { GovServeRibbonAccent } from './MotionPrimitives';
 
 export const LAUNCH_SPLASH_SEEN_KEY = 'eduscholar_launch_splash_v1';
-export const LAUNCH_SPLASH_MIN_MS = 1050;
+export const LAUNCH_SPLASH_MIN_MS = 480;
 
 export function hasSeenLaunchSplash(): boolean {
   try {
@@ -45,15 +45,15 @@ const LaunchSplashArtwork: React.FC<LaunchSplashArtworkProps> = ({
     {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
     <div
       aria-hidden="true"
-      className="hero-orb-sky pointer-events-none absolute -top-16 -right-14 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_52%,transparent_74%)] blur-[3px]"
+      className="hero-orb-sky pointer-events-none absolute -top-16 -right-14 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_52%,transparent_74%)]"
     />
     <div
       aria-hidden="true"
-      className="hero-orb-gold pointer-events-none absolute -bottom-16 -left-14 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.3)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[3px]"
+      className="hero-orb-gold pointer-events-none absolute -bottom-16 -left-14 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.3)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
     />
     <div
       aria-hidden="true"
-      className="hero-orb-cerulean pointer-events-none absolute top-1/3 left-1/4 h-44 w-64 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.22)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)] blur-[5px]"
+      className="hero-orb-cerulean pointer-events-none absolute top-1/3 left-1/4 h-44 w-64 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.22)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)]"
     />
     <div
       aria-hidden="true"

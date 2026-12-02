@@ -38,7 +38,7 @@ export const GovServeRibbonAccent: React.FC<{
     <div
       aria-hidden="true"
       data-testid="govserve-animated-ribbon-wave"
-      className={`pointer-events-none select-none overflow-hidden ${flip ? 'scale-x-[-1]' : ''} ${className}`}
+      className={`pointer-events-none select-none overflow-hidden [contain:layout_paint] [transform:translateZ(0)] ${flip ? 'scale-x-[-1]' : ''} ${className}`}
     >
       {/* Back Layer: Counter-flowing luminous QC Gold shimmer wave */}
       <svg
@@ -150,7 +150,7 @@ export const GovServeLiquidWave: React.FC<{
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none select-none overflow-hidden ${className}`}
+      className={`pointer-events-none select-none overflow-hidden [contain:layout_paint] [transform:translateZ(0)] ${className}`}
     >
       {/* Back subtle sky-to-gold shimmer wave */}
       <svg

@@ -44,15 +44,15 @@ export const PrestigeTabHeroHeader: React.FC<PrestigeTabHeroHeaderProps> = ({
       {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
       <div
         aria-hidden="true"
-        className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)] blur-[2px]"
+        className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)]"
       />
       <div
         aria-hidden="true"
-        className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[2px]"
+        className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
       />
       <div
         aria-hidden="true"
-        className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)] blur-[4px]"
+        className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)]"
       />
       <div
         aria-hidden="true"

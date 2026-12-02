@@ -139,16 +139,14 @@
   background: var(--glass-bg-blue);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  contain: layout style;
 }
 
 .glass-hero-card {
   background: var(--glass-bg-hero);
   border: 1px solid var(--glass-border-strong);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  contain: layout style;
 }
 
 .glass-tile {
@@ -171,8 +169,9 @@
   background: var(--glass-nav-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-nav-shadow);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  transform: translateZ(0);
 }
 
 .glass-pill-blue {
@@ -450,50 +449,48 @@
 }
 
 .hero-navy-mesh {
-  background: linear-gradient(
-    132deg,
-    #061126 0%,
-    #0C2250 26%,
-    #1B47B3 52%,
-    #0E2B68 76%,
-    #071530 100%
-  );
-  background-size: 260% 260%;
-  animation: heroAuroraFlow 11s ease-in-out infinite;
+  background:
+    radial-gradient(85% 75% at 88% 12%, rgba(37, 99, 235, 0.42) 0%, transparent 62%),
+    radial-gradient(70% 65% at 14% 92%, rgba(245, 158, 11, 0.16) 0%, transparent 58%),
+    linear-gradient(135deg, #061126 0%, #0C2250 38%, #163C96 72%, #071530 100%);
+  contain: layout paint;
 }
 
 .hero-orb-sky {
   animation: heroOrbDriftA 9.5s ease-in-out infinite;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .hero-orb-gold {
   animation: heroOrbDriftB 11.5s ease-in-out infinite;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .hero-orb-cerulean {
   animation: heroOrbDriftC 8.5s ease-in-out infinite;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .hero-prism-sheen {
   animation: heroPrismSweep 8.2s cubic-bezier(0.35, 0, 0.2, 1) infinite;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .gold-text-shimmer {
-  background-image: linear-gradient(95deg, #FDE68A 0%, #FBBF24 32%, #FFFBEB 52%, #F59E0B 72%, #FDE68A 100%);
-  background-size: 220% auto;
+  background-image: linear-gradient(95deg, #FDE68A 0%, #FBBF24 42%, #FEF3C7 62%, #F59E0B 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: goldShimmerFlow 5.4s linear infinite;
 }
 
 .verified-gold-shimmer {
   position: relative;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .verified-gold-shimmer::after {
@@ -503,20 +500,47 @@
   width: 55%;
   background: linear-gradient(90deg, transparent 0%, rgba(254, 243, 199, 0.36) 50%, transparent 100%);
   animation: stageWaveSheen 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
+/* Pure 60fps GPU-composited flowing Prestige Royal-Blue -> Sky -> QC-Gold trim (zero background-position repaint) */
+@keyframes prestigeTrimSlide {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
 .prestige-trim-flow {
+  position: relative;
+  overflow: hidden;
+  background-color: #1D4ED8;
+  contain: layout paint;
+}
+
+.prestige-trim-flow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 200%;
   background-image: linear-gradient(
     90deg,
     #1D4ED8 0%,
-    #38BDF8 28%,
-    #F59E0B 52%,
-    #38BDF8 76%,
+    #38BDF8 14%,
+    #F59E0B 26%,
+    #38BDF8 38%,
+    #1D4ED8 50%,
+    #38BDF8 64%,
+    #F59E0B 76%,
+    #38BDF8 88%,
     #1D4ED8 100%
   );
-  background-size: 240% 100%;
-  animation: prestigeTrimFlow 4.6s linear infinite;
+  animation: prestigeTrimSlide 4.2s linear infinite;
+  will-change: transform;
+  pointer-events: none;
 }
 
 .ring-halo-breathe {
@@ -532,39 +556,37 @@
   transform-box: fill-box;
   transform-origin: center;
   animation: ringTipPulse 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .ring-percent-flow {
-  background-image: linear-gradient(100deg, #1D4ED8 0%, #0284C7 40%, #2563EB 62%, #D97706 85%, #1D4ED8 100%);
-  background-size: 230% auto;
+  background-image: linear-gradient(105deg, #1D4ED8 0%, #0284C7 45%, #2563EB 72%, #D97706 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: goldShimmerFlow 4.8s linear infinite;
 }
 
 .dark .ring-percent-flow {
-  background-image: linear-gradient(100deg, #7DD3FC 0%, #38BDF8 35%, #FDE68A 62%, #60A5FA 85%, #7DD3FC 100%);
+  background-image: linear-gradient(105deg, #7DD3FC 0%, #38BDF8 42%, #FDE68A 75%, #60A5FA 100%);
 }
 
 .ring-percent-emerald {
-  background-image: linear-gradient(100deg, #047857 0%, #10B981 42%, #059669 68%, #0EA5E9 90%, #047857 100%);
-  background-size: 230% auto;
+  background-image: linear-gradient(105deg, #047857 0%, #10B981 48%, #059669 75%, #0EA5E9 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: goldShimmerFlow 4.8s linear infinite;
 }
 
 .dark .ring-percent-emerald {
-  background-image: linear-gradient(100deg, #6EE7B7 0%, #34D399 40%, #A7F3D0 65%, #38BDF8 88%, #6EE7B7 100%);
+  background-image: linear-gradient(105deg, #6EE7B7 0%, #34D399 45%, #A7F3D0 75%, #38BDF8 100%);
 }
 
 .stage-bar-verified {
   position: relative;
   overflow: hidden;
   background: linear-gradient(90deg, #059669 0%, #10B981 55%, #34D399 100%);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.34);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+  contain: layout paint;
 }
 
 .stage-bar-verified::after {
@@ -580,6 +602,7 @@
   );
   animation: stageWaveSheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   animation-delay: var(--stage-wave-delay, 0ms);
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
@@ -587,7 +610,8 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(90deg, #1D4ED8 0%, #2563EB 55%, #38BDF8 100%);
-  box-shadow: 0 0 8px rgba(37, 99, 235, 0.28);
+  box-shadow: 0 0 8px rgba(37, 99, 235, 0.26);
+  contain: layout paint;
 }
 
 .stage-bar-submitted::after {
@@ -603,6 +627,7 @@
   );
   animation: stageWaveSheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   animation-delay: var(--stage-wave-delay, 0ms);
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
@@ -610,6 +635,7 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(90deg, #1D4ED8 0%, #2563EB 55%, #3B82F6 100%);
+  contain: layout paint;
 }
 
 .stage-bar-completed::after {
@@ -625,24 +651,16 @@
   );
   animation: stageWaveSheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   animation-delay: var(--stage-wave-delay, 0ms);
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
 .stage-bar-active {
   position: relative;
   overflow: hidden;
-  background-image: linear-gradient(
-    90deg,
-    #1D4ED8 0%,
-    #38BDF8 32%,
-    #FBBF24 58%,
-    #38BDF8 82%,
-    #1D4ED8 100%
-  );
-  background-size: 260% 100%;
-  animation:
-    stageActiveGradient 2.8s ease-in-out infinite,
-    stageActiveGlow 2.4s ease-in-out infinite;
+  background: linear-gradient(90deg, #1D4ED8 0%, #38BDF8 45%, #FBBF24 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.48), 0 0 4px rgba(245, 158, 11, 0.35);
+  contain: layout paint;
 }
 
 .stage-bar-active::after {
@@ -657,16 +675,16 @@
     transparent 100%
   );
   animation: stageWaveSheen 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
 .stage-bar-warn {
   position: relative;
   overflow: hidden;
-  background-image: linear-gradient(90deg, #D97706 0%, #FBBF24 50%, #F59E0B 100%);
-  background-size: 220% 100%;
-  animation: stageActiveGradient 2.4s ease-in-out infinite;
-  box-shadow: 0 0 11px rgba(245, 158, 11, 0.5);
+  background: linear-gradient(90deg, #D97706 0%, #FBBF24 55%, #F59E0B 100%);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  contain: layout paint;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -677,7 +695,7 @@
   .hero-prism-sheen,
   .gold-text-shimmer,
   .verified-gold-shimmer::after,
-  .prestige-trim-flow,
+  .prestige-trim-flow::before,
   .ring-halo-breathe,
   .ring-comet-arc,
   .ring-tip-pulse,

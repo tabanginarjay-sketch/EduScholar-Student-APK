@@ -206,6 +206,26 @@ function isDataSaverActive(): boolean {
  * - Falls back cleanly to a sharp static JPEG poster under Reduced Motion, Data Saver (`saveData`),
  *   or if video decoding fails.
  */
+// Keep at most 2 concurrent H.264 decoders active on mobile WebViews so scrolling stays locked at 60fps
+const activeBannerVideos = new Set<HTMLVideoElement>();
+const MAX_CONCURRENT_VIDEOS = 1;
+
+function acquireBannerPlayback(v: HTMLVideoElement): void {
+  if (activeBannerVideos.has(v)) return;
+  for (const existing of Array.from(activeBannerVideos)) {
+    if (activeBannerVideos.size < MAX_CONCURRENT_VIDEOS) break;
+    try {
+      existing.pause();
+    } catch {}
+    activeBannerVideos.delete(existing);
+  }
+  activeBannerVideos.add(v);
+}
+
+function releaseBannerPlayback(v: HTMLVideoElement): void {
+  activeBannerVideos.delete(v);
+}
+
 export const ProgramMotionBanner: React.FC<{
   code?: string;
   title: string;
@@ -290,10 +310,10 @@ export const ProgramMotionBanner: React.FC<{
 
     const playObserver = new IntersectionObserver(
       (entries) => {
-        const visible = entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.15);
+        const visible = entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.35);
         setInViewport(visible);
       },
-      { threshold: [0, 0.15, 0.5] }
+      { threshold: [0, 0.35, 0.6] }
     );
 
     nearObserver.observe(el);
@@ -315,13 +335,16 @@ export const ProgramMotionBanner: React.FC<{
       v.muted = true;
       v.defaultMuted = true;
       if (inViewport && document.visibilityState !== 'hidden') {
+        acquireBannerPlayback(v);
         const p = v.play();
         if (p && typeof p.catch === 'function') {
           p.catch(() => {
+            releaseBannerPlayback(v);
             // Browser blocked autoplay; static poster attribute remains crisp and visible
           });
         }
       } else {
+        releaseBannerPlayback(v);
         v.pause();
       }
     };
@@ -330,6 +353,7 @@ export const ProgramMotionBanner: React.FC<{
     document.addEventListener('visibilitychange', syncPlayback);
     return () => {
       document.removeEventListener('visibilitychange', syncPlayback);
+      releaseBannerPlayback(v);
       try {
         v.pause();
       } catch {
@@ -350,6 +374,7 @@ export const ProgramMotionBanner: React.FC<{
         src={visual.posterSrc}
         alt={title}
         loading="lazy"
+        decoding="async"
         className="w-full h-full object-cover block"
       />
 
@@ -364,7 +389,7 @@ export const ProgramMotionBanner: React.FC<{
           loop
           playsInline
           controls={false}
-          preload="metadata"
+          preload={inViewport ? 'auto' : 'none'}
           disablePictureInPicture
           disableRemotePlayback
           aria-hidden="true"

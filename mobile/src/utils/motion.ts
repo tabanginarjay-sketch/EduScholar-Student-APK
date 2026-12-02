@@ -9,12 +9,12 @@
  */
 
 export const DURATION = {
-  button: 0.14,
-  small: 0.21,
-  pageTab: 0.22,
-  pageStack: 0.28,
-  modal: 0.3,
-  success: 0.52,
+  button: 0.12,
+  small: 0.18,
+  pageTab: 0.16,
+  pageStack: 0.22,
+  modal: 0.24,
+  success: 0.45,
 } as const;
 
 export const EASE_SMOOTH = [0.22, 1, 0.36, 1] as const;

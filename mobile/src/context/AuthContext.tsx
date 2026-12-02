@@ -32,6 +32,7 @@ import {
   getSessionLockReason,
   setSessionLockedStored,
 } from '../utils/sessionTimeout';
+import { clearScreenCache } from '../utils/screenCache';
 import type { StudentUser } from '../types';
 
 const USER_KEY = 'eduscholar_mobile_user';
@@ -116,7 +117,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initialSessionRef.current.lockReason
   );
 
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(initialSessionRef.current.token));
+  // Instant optimistic hydration when both JWT & cached student profile exist;
+  // background refreshUser() still validates token and logs out immediately on 401.
+  const [isLoading, setIsLoading] = useState<boolean>(
+    Boolean(initialSessionRef.current.token && !initialSessionRef.current.user)
+  );
   const expiredToastGuardRef = useRef<number>(0);
 
   const persistSession = useCallback((nextToken: string, nextUser: StudentUser) => {
@@ -159,6 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
     } catch { }
+    clearScreenCache();
     setSessionLockedStored(false);
     clearSessionActivity();
     setToken(null);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
@@ -23,6 +23,7 @@ import type { ScholarRegistryRecord } from '../types';
 import { formatCurrency, getInitials } from '../utils/sixStage';
 import { tapHaptic, hapticSuccess, hapticError } from '../utils/serverConfig';
 import { downloadOfficialQrPassPng } from '../utils/qrImageDecoder';
+import { buildCacheKey, readScreenCache, writeScreenCache } from '../utils/screenCache';
 import {
   MobileCard,
   MobileButton,
@@ -41,8 +42,13 @@ import { PrestigeTabHeroHeader } from '../components/PrestigeAuroraHeader';
 export const ScholarIdScreen: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [record, setRecord] = useState<ScholarRegistryRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = useMemo(() => buildCacheKey('scholar_id', user?.id), [user?.id]);
+  const cachedRecord = useMemo(
+    () => readScreenCache<ScholarRegistryRecord | null>(cacheKey),
+    [cacheKey]
+  );
+  const [record, setRecord] = useState<ScholarRegistryRecord | null>(() => cachedRecord);
+  const [loading, setLoading] = useState(cachedRecord === null);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showQrSheet, setShowQrSheet] = useState(false);
   const [showWalletSheet, setShowWalletSheet] = useState(false);
@@ -50,16 +56,22 @@ export const ScholarIdScreen: React.FC = () => {
   const exportQrSvgRef = useRef<SVGSVGElement | null>(null);
 
   const loadRecord = useCallback(async (isRefresh = false) => {
-    if (!isRefresh) setLoading(true);
+    if (!isRefresh && readScreenCache<ScholarRegistryRecord | null>(cacheKey) === null) {
+      setLoading(true);
+    }
     try {
       const res = await getMyScholarRecord();
-      setRecord(res.data || null);
+      const next = res.data || null;
+      setRecord(next);
+      writeScreenCache(cacheKey, next);
     } catch {
-      setRecord(null);
+      if (readScreenCache<ScholarRegistryRecord | null>(cacheKey) === null) {
+        setRecord(null);
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheKey]);
 
   useEffect(() => {
     void loadRecord();

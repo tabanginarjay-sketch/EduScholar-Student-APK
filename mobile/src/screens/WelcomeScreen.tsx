@@ -80,11 +80,11 @@ export const WelcomeScreen: React.FC = () => {
       {/* Living GPU-Composited Royal Aurora Orbs */}
       <div
         aria-hidden="true"
-        className="hero-orb-sky pointer-events-none absolute -top-16 -right-12 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_52%,transparent_74%)] blur-[3px]"
+        className="hero-orb-sky pointer-events-none absolute -top-16 -right-12 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_52%,transparent_74%)]"
       />
       <div
         aria-hidden="true"
-        className="hero-orb-gold pointer-events-none absolute -bottom-16 -left-12 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.3)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[3px]"
+        className="hero-orb-gold pointer-events-none absolute -bottom-16 -left-12 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.3)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
       />
       {/* Top Bar */}
       <div className="flex items-center justify-between z-10">

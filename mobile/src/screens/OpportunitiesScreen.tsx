@@ -38,6 +38,7 @@ import type {
 } from '../types';
 import { formatCurrency, formatShortDate, daysUntil } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
+import { buildCacheKey, readScreenCache, writeScreenCache } from '../utils/screenCache';
 import {
   QC_DISTRICTS_CATALOG,
   findOfficialQcBarangay,
@@ -113,17 +114,36 @@ export const OpportunitiesScreen: React.FC = () => {
       setSegment(t);
     }
   }, [searchParams]);
+  const oppCacheKey = useMemo(() => buildCacheKey('opportunities', user?.id), [user?.id]);
+  const cachedOpp = useMemo(
+    () =>
+      readScreenCache<{
+        scholarships: ScholarshipProgram[];
+        opportunities: ExternalOpportunity[];
+        bursaries: BursaryItem[];
+        jobs: WorkStudyJob[];
+        isPortalOpen: boolean;
+        hasActiveApp: boolean;
+        vaultCount: number;
+      }>(oppCacheKey),
+    [oppCacheKey]
+  );
+
   const [search, setSearch] = useState('');
   const [onlyMatched, setOnlyMatched] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [isPortalOpen, setIsPortalOpen] = useState(true);
-  const [hasActiveApp, setHasActiveApp] = useState(false);
-  const [vaultCount, setVaultCount] = useState(0);
+  const [loading, setLoading] = useState(!cachedOpp);
+  const [isPortalOpen, setIsPortalOpen] = useState(() => cachedOpp?.isPortalOpen ?? true);
+  const [hasActiveApp, setHasActiveApp] = useState(() => cachedOpp?.hasActiveApp ?? false);
+  const [vaultCount, setVaultCount] = useState(() => cachedOpp?.vaultCount ?? 0);
 
-  const [scholarships, setScholarships] = useState<ScholarshipProgram[]>([]);
-  const [opportunities, setOpportunities] = useState<ExternalOpportunity[]>([]);
-  const [bursaries, setBursaries] = useState<BursaryItem[]>([]);
-  const [jobs, setJobs] = useState<WorkStudyJob[]>([]);
+  const [scholarships, setScholarships] = useState<ScholarshipProgram[]>(
+    () => cachedOpp?.scholarships || []
+  );
+  const [opportunities, setOpportunities] = useState<ExternalOpportunity[]>(
+    () => cachedOpp?.opportunities || []
+  );
+  const [bursaries, setBursaries] = useState<BursaryItem[]>(() => cachedOpp?.bursaries || []);
+  const [jobs, setJobs] = useState<WorkStudyJob[]>(() => cachedOpp?.jobs || []);
 
   const [selectedProgram, setSelectedProgram] = useState<ScholarshipProgram | null>(null);
   const [selectedOpp, setSelectedOpp] = useState<ExternalOpportunity | null>(null);
@@ -141,7 +161,7 @@ export const OpportunitiesScreen: React.FC = () => {
   const [applying, setApplying] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!readScreenCache(oppCacheKey)) setLoading(true);
     try {
       const [sRes, oRes, bRes, wRes, pRes, aRes, dRes] = await Promise.allSettled([
         getScholarships(),
@@ -153,37 +173,63 @@ export const OpportunitiesScreen: React.FC = () => {
         getMyDocuments(),
       ]);
 
+      const prev = readScreenCache<any>(oppCacheKey);
+      let nextSch = prev?.scholarships || [];
+      let nextOpp = prev?.opportunities || [];
+      let nextBur = prev?.bursaries || [];
+      let nextJobs = prev?.jobs || [];
+      let nextOpen = prev?.isPortalOpen ?? true;
+      let nextActive = prev?.hasActiveApp ?? false;
+      let nextVault = prev?.vaultCount ?? 0;
+
       if (sRes.status === 'fulfilled' && Array.isArray(sRes.value.data)) {
-        setScholarships(sRes.value.data);
+        nextSch = sRes.value.data;
+        setScholarships(nextSch);
       }
       if (oRes.status === 'fulfilled' && Array.isArray(oRes.value.data)) {
-        setOpportunities(oRes.value.data);
+        nextOpp = oRes.value.data;
+        setOpportunities(nextOpp);
       }
       if (bRes.status === 'fulfilled' && Array.isArray(bRes.value.data)) {
-        setBursaries(bRes.value.data);
+        nextBur = bRes.value.data;
+        setBursaries(nextBur);
       }
       if (wRes.status === 'fulfilled') {
         const raw = wRes.value.data as any;
-        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
-        setJobs(list);
+        nextJobs = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+        setJobs(nextJobs);
       }
       if (pRes.status === 'fulfilled' && pRes.value.data?.data) {
-        setIsPortalOpen(pRes.value.data.data.isOpen !== false);
+        nextOpen = pRes.value.data.data.isOpen !== false;
+        setIsPortalOpen(nextOpen);
       }
       if (aRes.status === 'fulfilled' && Array.isArray(aRes.value.data)) {
-        const active = aRes.value.data.some((a) => {
+        nextActive = aRes.value.data.some((a) => {
           const st = String(a.status || '').toLowerCase();
           return !st.includes('reject') && !st.includes('cancel');
         });
-        setHasActiveApp(active);
+        setHasActiveApp(nextActive);
       }
       if (dRes.status === 'fulfilled' && Array.isArray(dRes.value.data)) {
-        setVaultCount(dRes.value.data.filter((d: any) => d.status !== 'rejected').length);
+        nextVault = dRes.value.data.filter((d: any) => d.status !== 'rejected').length;
+        setVaultCount(nextVault);
+      }
+
+      if (sRes.status === 'fulfilled' || oRes.status === 'fulfilled') {
+        writeScreenCache(oppCacheKey, {
+          scholarships: nextSch,
+          opportunities: nextOpp,
+          bursaries: nextBur,
+          jobs: nextJobs,
+          isPortalOpen: nextOpen,
+          hasActiveApp: nextActive,
+          vaultCount: nextVault,
+        });
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [oppCacheKey]);
 
   useEffect(() => {
     load();

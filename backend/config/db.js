@@ -598,18 +598,43 @@ async function ensureTables() {
 }
 
 let dbInitialized = false;
+let initPromise = null;
 
 async function initDb() {
   if (dbInitialized) return;
-  try {
-    if (!process.env.VERCEL) {
-      await ensureDatabaseExists();
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    try {
+      // Fast-path on Vercel Serverless: avoid running 250+ lines of DDL + bcrypt + seed queries
+      // on every cold start when the Neon Cloud schema is already provisioned.
+      if (process.env.VERCEL && cloudPool && isCloudHealthy) {
+        try {
+          const check = await cloudPool.query(
+            `SELECT to_regclass('public.work_study_logs') AS ws_logs, to_regclass('public.user_otps') AS otps`
+          );
+          if (check.rows?.[0]?.ws_logs && check.rows?.[0]?.otps) {
+            dbInitialized = true;
+            return;
+          }
+        } catch (fastErr) {
+          console.warn('[db] Vercel fast-path check fallback:', fastErr.message);
+        }
+      }
+
+      if (!process.env.VERCEL) {
+        await ensureDatabaseExists();
+      }
+      await ensureTables();
+      dbInitialized = true;
+    } catch (err) {
+      console.warn('[db] initDb warning:', err.message);
+    } finally {
+      initPromise = null;
     }
-    await ensureTables();
-    dbInitialized = true;
-  } catch (err) {
-    console.warn('[db] initDb warning:', err.message);
-  }
+  })();
+
+  return initPromise;
 }
 
 const getDb = () => pool;

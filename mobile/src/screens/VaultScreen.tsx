@@ -43,6 +43,7 @@ import {
   hapticSelection,
 } from '../utils/serverConfig';
 import { playSound } from '../utils/soundManager';
+import { buildCacheKey, readScreenCache, writeScreenCache } from '../utils/screenCache';
 import type { ScannedDocumentResult } from '../components/DocumentScannerModal';
 import {
   MobileCard,
@@ -200,18 +201,38 @@ function formatSize(bytes: number): string {
 
 type ChecklistState = 'approved' | 'pending' | 'submitted' | 'rejected' | 'missing';
 
+interface VaultCacheSnapshot {
+  docs: VaultDocument[];
+  activeAppId?: string;
+  activeProgram: ScholarshipProgram | null;
+  programLabel: string;
+  grantAmount: number | null;
+}
+
 export const VaultScreen: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { unreadCount } = useRealtime();
   const prefersReduced = useReducedMotion();
 
-  const [docs, setDocs] = useState<VaultDocument[]>([]);
-  const [activeAppId, setActiveAppId] = useState<string | undefined>(undefined);
-  const [activeProgram, setActiveProgram] = useState<ScholarshipProgram | null>(null);
-  const [programLabel, setProgramLabel] = useState<string>('Quezon City Scholarship Program');
-  const [grantAmount, setGrantAmount] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const vaultCacheKey = useMemo(() => buildCacheKey('vault', user?.id), [user?.id]);
+  const cachedVault = useMemo(
+    () => readScreenCache<VaultCacheSnapshot>(vaultCacheKey),
+    [vaultCacheKey]
+  );
+
+  const [docs, setDocs] = useState<VaultDocument[]>(() => cachedVault?.docs || []);
+  const [activeAppId, setActiveAppId] = useState<string | undefined>(() => cachedVault?.activeAppId);
+  const [activeProgram, setActiveProgram] = useState<ScholarshipProgram | null>(
+    () => cachedVault?.activeProgram || null
+  );
+  const [programLabel, setProgramLabel] = useState<string>(
+    () => cachedVault?.programLabel || 'Quezon City Scholarship Program'
+  );
+  const [grantAmount, setGrantAmount] = useState<number | null>(
+    () => cachedVault?.grantAmount ?? null
+  );
+  const [loading, setLoading] = useState(!cachedVault);
   const [error, setError] = useState<string | null>(null);
   const [filterTab, setFilterTab] = useState<'all' | 'action' | 'approved' | 'pending'>('all');
   const [checklistOpen, setChecklistOpen] = useState(true);
@@ -240,7 +261,7 @@ export const VaultScreen: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async (): Promise<boolean> => {
-    setLoading(true);
+    if (!readScreenCache<VaultCacheSnapshot>(vaultCacheKey)) setLoading(true);
     setError(null);
     try {
       const [docsRes, appsRes, regRes, schRes] = await Promise.allSettled([
@@ -345,17 +366,35 @@ export const VaultScreen: React.FC = () => {
         });
       });
 
-      setDocs([...vaultList, ...appDocs]);
+      const combinedDocs = [...vaultList, ...appDocs];
+      const nextAppId = apps[0]?.id ? String(apps[0].id) : undefined;
+      const nextGrant = apps[0]?.amount || reg?.grant_amount || null;
+      const nextLabel =
+        matchedProg?.title || targetProgramName || 'Quezon City Scholarship Program';
+      setDocs(combinedDocs);
+      writeScreenCache<VaultCacheSnapshot>(
+        vaultCacheKey,
+        {
+          docs: combinedDocs,
+          activeAppId: nextAppId,
+          activeProgram: matchedProg,
+          programLabel: nextLabel,
+          grantAmount: nextGrant,
+        },
+        false
+      );
       return true;
     } catch (err: any) {
-      setError(
-        toFriendlyErrorMessage(err, "We're temporarily unable to load your Document Vault.")
-      );
+      if (!readScreenCache<VaultCacheSnapshot>(vaultCacheKey)) {
+        setError(
+          toFriendlyErrorMessage(err, "We're temporarily unable to load your Document Vault.")
+        );
+      }
       return false;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [vaultCacheKey]);
 
   useEffect(() => {
     return () => {
@@ -623,15 +662,15 @@ export const VaultScreen: React.FC = () => {
           {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
           <div
             aria-hidden="true"
-            className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)] blur-[2px]"
+            className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)]"
           />
           <div
             aria-hidden="true"
-            className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[2px]"
+            className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
           />
           <div
             aria-hidden="true"
-            className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)] blur-[4px]"
+            className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)]"
           />
           <div
             aria-hidden="true"
@@ -824,16 +863,6 @@ export const VaultScreen: React.FC = () => {
                             }
                           />
                           <stop offset="100%" stopColor={allChecklistApproved ? '#059669' : '#1D4ED8'} />
-                          {!prefersReduced && (
-                            <animateTransform
-                              attributeName="gradientTransform"
-                              type="rotate"
-                              from="0 32 32"
-                              to="360 32 32"
-                              dur="5.2s"
-                              repeatCount="indefinite"
-                            />
-                          )}
                         </linearGradient>
                         <mask id="vaultPrestigeRingFillMask">
                           <circle

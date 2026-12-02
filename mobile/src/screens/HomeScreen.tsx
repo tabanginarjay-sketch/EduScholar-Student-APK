@@ -54,6 +54,7 @@ import {
   daysUntil,
 } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
+import { buildCacheKey, readScreenCache, writeScreenCache } from '../utils/screenCache';
 import {
   StatusPill,
   SectionHeading,
@@ -162,20 +163,43 @@ const AnimatedPercent: React.FC<{
   return <span className={className}>{display}%</span>;
 };
 
+interface HomeCacheSnapshot {
+  applications: StudentApplication[];
+  scholarRecord: ScholarRegistryRecord | null;
+  announcements: AnnouncementItem[];
+  rawDocs: any[];
+  deadlines: CalendarEventItem[];
+  bursaries: BursaryItem[];
+  workStudyJobs: WorkStudyJob[];
+}
+
 export const HomeScreen: React.FC = () => {
   const { user } = useAuth();
   const { subscribe, isConnected, unreadCount } = useRealtime();
   const prefersReduced = useReducedMotion();
   const navigate = useNavigate();
 
-  const [loading, setLoading] = useState(true);
-  const [applications, setApplications] = useState<StudentApplication[]>([]);
-  const [scholarRecord, setScholarRecord] = useState<ScholarRegistryRecord | null>(null);
-  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
-  const [rawDocs, setRawDocs] = useState<any[]>([]);
-  const [deadlines, setDeadlines] = useState<CalendarEventItem[]>([]);
-  const [bursaries, setBursaries] = useState<BursaryItem[]>([]);
-  const [workStudyJobs, setWorkStudyJobs] = useState<WorkStudyJob[]>([]);
+  const homeCacheKey = useMemo(() => buildCacheKey('home', user?.id), [user?.id]);
+  const cachedHome = useMemo(() => readScreenCache<HomeCacheSnapshot>(homeCacheKey), [homeCacheKey]);
+
+  const [loading, setLoading] = useState(!cachedHome);
+  const [applications, setApplications] = useState<StudentApplication[]>(
+    () => cachedHome?.applications || []
+  );
+  const [scholarRecord, setScholarRecord] = useState<ScholarRegistryRecord | null>(
+    () => cachedHome?.scholarRecord || null
+  );
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(
+    () => cachedHome?.announcements || []
+  );
+  const [rawDocs, setRawDocs] = useState<any[]>(() => cachedHome?.rawDocs || []);
+  const [deadlines, setDeadlines] = useState<CalendarEventItem[]>(
+    () => cachedHome?.deadlines || []
+  );
+  const [bursaries, setBursaries] = useState<BursaryItem[]>(() => cachedHome?.bursaries || []);
+  const [workStudyJobs, setWorkStudyJobs] = useState<WorkStudyJob[]>(
+    () => cachedHome?.workStudyJobs || []
+  );
   const [fundingTab, setFundingTab] = useState<'bursaries' | 'workstudy'>('bursaries');
   const [openAnnouncement, setOpenAnnouncement] = useState<AnnouncementItem | null>(null);
 
@@ -184,7 +208,8 @@ export const HomeScreen: React.FC = () => {
   const [showAllActions, setShowAllActions] = useState(false);
 
   const loadData = useCallback(async (isRefresh = false): Promise<boolean> => {
-    if (!isRefresh) setLoading(true);
+    const hasWarmCache = Boolean(readScreenCache<HomeCacheSnapshot>(homeCacheKey));
+    if (!isRefresh && !hasWarmCache) setLoading(true);
     try {
       const [appsRes, annRes, docsRes, calRes, regRes, burRes, wsRes] = await Promise.allSettled([
         getMyApplications(),
@@ -196,43 +221,80 @@ export const HomeScreen: React.FC = () => {
         getWorkStudyJobs(),
       ]);
 
+      const prev = readScreenCache<HomeCacheSnapshot>(homeCacheKey);
+      let nextApps = prev?.applications || [];
+      let nextAnns = prev?.announcements || [];
+      let nextDocs = prev?.rawDocs || [];
+      let nextDeadlines = prev?.deadlines || [];
+      let nextRecord = prev?.scholarRecord || null;
+      let nextBursaries = prev?.bursaries || [];
+      let nextWs = prev?.workStudyJobs || [];
+
       if (appsRes.status === 'fulfilled' && Array.isArray(appsRes.value.data)) {
-        setApplications(appsRes.value.data);
+        nextApps = appsRes.value.data;
+        setApplications(nextApps);
       }
       if (annRes.status === 'fulfilled') {
         const list = annRes.value.data?.data || [];
-        setAnnouncements(Array.isArray(list) ? list : []);
+        nextAnns = Array.isArray(list) ? list : [];
+        setAnnouncements(nextAnns);
       }
       if (docsRes.status === 'fulfilled' && Array.isArray(docsRes.value.data)) {
-        setRawDocs(docsRes.value.data);
+        nextDocs = docsRes.value.data;
+        setRawDocs(nextDocs);
       }
       if (calRes.status === 'fulfilled') {
         const events = calRes.value.data?.data || [];
         const today = new Date().toISOString().split('T')[0];
-        const upcoming = events
+        nextDeadlines = events
           .filter((e) => e.date >= today)
           .sort((a, b) => a.date.localeCompare(b.date))
           .slice(0, 3);
-        setDeadlines(upcoming);
+        setDeadlines(nextDeadlines);
       }
       if (regRes.status === 'fulfilled' && regRes.value.data) {
-        setScholarRecord(regRes.value.data);
+        nextRecord = regRes.value.data;
+        setScholarRecord(nextRecord);
       }
       if (burRes.status === 'fulfilled' && Array.isArray(burRes.value.data)) {
-        setBursaries(burRes.value.data);
+        nextBursaries = burRes.value.data;
+        setBursaries(nextBursaries);
       }
       if (wsRes.status === 'fulfilled') {
         const raw = wsRes.value.data as any;
-        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
-        setWorkStudyJobs(list);
+        nextWs = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+        setWorkStudyJobs(nextWs);
       }
-      return appsRes.status === 'fulfilled' || docsRes.status === 'fulfilled';
+
+      const ok = appsRes.status === 'fulfilled' || docsRes.status === 'fulfilled';
+      if (ok) {
+        // Strip heavy base64 document data before caching Home metadata snapshot
+        const lightDocs = nextDocs.map((d: any) => ({
+          id: d.id,
+          name: d.name,
+          file_name: d.file_name,
+          category: d.category,
+          status: d.status,
+          reviewer_feedback: d.reviewer_feedback,
+          resubmission_of_id: d.resubmission_of_id,
+        }));
+        writeScreenCache<HomeCacheSnapshot>(homeCacheKey, {
+          applications: nextApps,
+          scholarRecord: nextRecord,
+          announcements: nextAnns,
+          rawDocs: lightDocs,
+          deadlines: nextDeadlines,
+          bursaries: nextBursaries,
+          workStudyJobs: nextWs,
+        });
+      }
+      return ok;
     } catch {
       return false;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [homeCacheKey]);
 
   useEffect(() => {
     void loadData();
@@ -469,15 +531,15 @@ export const HomeScreen: React.FC = () => {
           {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
           <div
             aria-hidden="true"
-            className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)] blur-[2px]"
+            className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)]"
           />
           <div
             aria-hidden="true"
-            className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[2px]"
+            className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
           />
           <div
             aria-hidden="true"
-            className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)] blur-[4px]"
+            className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)]"
           />
           {/* Subtle Diagonal Glass Prism Light Sweep */}
           <div
@@ -709,16 +771,6 @@ export const HomeScreen: React.FC = () => {
                                 <stop offset="48%" stopColor="#38BDF8" />
                                 <stop offset="82%" stopColor="#F59E0B" />
                                 <stop offset="100%" stopColor="#1D4ED8" />
-                                {!prefersReduced && (
-                                  <animateTransform
-                                    attributeName="gradientTransform"
-                                    type="rotate"
-                                    from="0 32 32"
-                                    to="360 32 32"
-                                    dur="5.2s"
-                                    repeatCount="indefinite"
-                                  />
-                                )}
                               </linearGradient>
                               <mask id="homePrestigeRingFillMask">
                                 <circle

@@ -23,6 +23,7 @@ import {
 } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { tapHaptic, hapticSelection, hapticSuccess, hapticError } from '../utils/serverConfig';
+import { buildCacheKey, readScreenCache, writeScreenCache } from '../utils/screenCache';
 import { useTheme } from '../context/ThemeContext';
 import {
   StatusPill,
@@ -66,8 +67,10 @@ export const ApplicationsScreen: React.FC = () => {
   const { reducedMotion } = useTheme();
   const osReduced = useReducedMotion();
   const prefersReduced = Boolean(osReduced || reducedMotion);
-  const [applications, setApplications] = useState<StudentApplication[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = useMemo(() => buildCacheKey('applications'), []);
+  const cachedApps = useMemo(() => readScreenCache<StudentApplication[]>(cacheKey), [cacheKey]);
+  const [applications, setApplications] = useState<StudentApplication[]>(() => cachedApps || []);
+  const [loading, setLoading] = useState(!cachedApps);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<AppFilter>('all');
   const [selected, setSelected] = useState<StudentApplication | null>(null);
@@ -78,21 +81,25 @@ export const ApplicationsScreen: React.FC = () => {
   const [resubmitting, setResubmitting] = useState(false);
 
   const load = useCallback(async (): Promise<boolean> => {
-    setLoading(true);
+    if (!readScreenCache<StudentApplication[]>(cacheKey)) setLoading(true);
     setError(null);
     try {
       const res = await getMyApplications();
-      setApplications(Array.isArray(res.data) ? res.data : []);
+      const next = Array.isArray(res.data) ? res.data : [];
+      setApplications(next);
+      writeScreenCache(cacheKey, next);
       return true;
     } catch (err: any) {
-      setError(
-        toFriendlyErrorMessage(err, "We're temporarily unable to retrieve your applications.")
-      );
+      if (!readScreenCache<StudentApplication[]>(cacheKey)) {
+        setError(
+          toFriendlyErrorMessage(err, "We're temporarily unable to retrieve your applications.")
+        );
+      }
       return false;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheKey]);
 
   useEffect(() => {
     void load();
