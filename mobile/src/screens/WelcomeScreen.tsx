@@ -76,18 +76,29 @@ export const WelcomeScreen: React.FC = () => {
   const isLast = step === SLIDES.length - 1;
 
   return (
-    <div className="mobile-shell-frame min-h-[100dvh] hero-navy-mesh text-white flex flex-col justify-between px-5 safe-pt-4 safe-pb-6 overflow-hidden">
+    <div className="mobile-shell-frame relative min-h-[100dvh] hero-navy-mesh text-white flex flex-col justify-between px-5 safe-pt-4 safe-pb-6 overflow-hidden">
+      {/* Living GPU-Composited Royal Aurora Orbs */}
+      <div
+        aria-hidden="true"
+        className="hero-orb-sky pointer-events-none absolute -top-16 -right-12 h-60 w-60 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_52%,transparent_74%)] blur-[3px]"
+      />
+      <div
+        aria-hidden="true"
+        className="hero-orb-gold pointer-events-none absolute -bottom-16 -left-12 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.3)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[3px]"
+      />
       {/* Top Bar */}
       <div className="flex items-center justify-between z-10">
         <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center p-1 rounded-full bg-white/14 border border-white/22 backdrop-blur-sm">
+          <div className="flex items-center justify-center p-0.5 rounded-full bg-white ring-2 ring-amber-300/60 shadow-sm">
             <img
               src="/logo-system.webp"
               alt="GovServe"
               className="h-7 w-7 rounded-full bg-white object-contain p-0.5"
             />
           </div>
-          <span className="font-heading font-extrabold text-sm tracking-tight">EduScholar</span>
+          <span className="font-heading font-extrabold text-sm tracking-tight">
+            EduScholar <span className="gold-text-shimmer">QC</span>
+          </span>
         </div>
 
         <button

@@ -36,6 +36,7 @@ import {
   StaggerItem,
   GovServeRibbonAccent,
 } from '../components/MotionPrimitives';
+import { PrestigeTabHeroHeader } from '../components/PrestigeAuroraHeader';
 
 export const ScholarIdScreen: React.FC = () => {
   const { user } = useAuth();
@@ -164,65 +165,86 @@ export const ScholarIdScreen: React.FC = () => {
 
   return (
     <PullToRefresh onRefresh={() => loadRecord(true)}>
-      <div className="px-4 py-4 space-y-4">
-        {loading ? (
-          <MobileLoading label="Loading official scholar registry..." cards={2} />
-        ) : (
-          <StaggerList className="space-y-4">
-            {/* Dark-Navy & Gold Ribbon Official Digital Scholar ID Presentation Stage */}
-            <StaggerItem>
-              <section
-                aria-label="Digital Scholar ID Showcase"
-                className="relative rounded-[28px] hero-navy-mesh text-white overflow-hidden shadow-[0_22px_48px_-14px_rgba(8,20,44,0.48)] border border-white/12"
-              >
-                <img
-                  src="/media/hero-campus.jpg"
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover opacity-15 mix-blend-luminosity pointer-events-none"
-                />
-                <div
-                  aria-hidden="true"
-                  className="hero-ambient-glow absolute -inset-6 pointer-events-none"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-[#08142C]/78 via-[#0E234B]/74 to-[#0B1C3D]/94 pointer-events-none" />
-                <GovServeRibbonAccent className="absolute bottom-24 left-0 right-0 h-14 opacity-55" />
+      <div className="flex flex-col flex-1 relative">
+        {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY AURORA HEADER */}
+        <PrestigeTabHeroHeader
+          titlePrefix="Digital"
+          titleHighlight="Scholar ID"
+          subtitle={
+            isVerifiedScholar
+              ? 'Verified QCYDO Scholar • Tap card to flip'
+              : 'Official Applicant Pass • Tap card to flip'
+          }
+          testId="scholar-id-aurora-header"
+          rightSlot={
+            <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <span>{isVerifiedScholar ? 'Verified ID' : 'Active Pass'}</span>
+            </span>
+          }
+        />
 
-                <div className="relative z-10 p-4 space-y-4">
-                  {/* Stage Header Row */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <h1 className="font-heading font-extrabold text-lg text-white leading-tight tracking-tight">
-                        Digital Scholar ID
-                      </h1>
-                      <div className="inline-flex items-center gap-1.5 mt-0.5 text-[11px] text-blue-100/85">
-                        {isVerifiedScholar ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                        ) : (
-                          <AlertCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                        )}
-                        <span className="truncate">
-                          {isVerifiedScholar ? 'Verified QCYDO Scholar' : 'Official Applicant Pass'} • Tap card to flip
-                        </span>
+        <div className="relative z-10 px-3.5 -mt-8 pb-4 space-y-4">
+          {loading ? (
+            <MobileLoading label="Loading official scholar registry..." cards={2} />
+          ) : (
+            <StaggerList className="space-y-4">
+              {/* Dark-Navy & Gold Ribbon Official Digital Scholar ID Presentation Stage */}
+              <StaggerItem>
+                <section
+                  aria-label="Digital Scholar ID Showcase"
+                  className="relative rounded-[28px] hero-navy-mesh text-white overflow-hidden shadow-[0_22px_48px_-14px_rgba(8,20,44,0.48)] border border-blue-300/25"
+                >
+                  <div className="h-[3.5px] w-full prestige-trim-flow relative z-20" />
+                  <img
+                    src="/media/hero-campus.jpg"
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover opacity-15 mix-blend-luminosity pointer-events-none"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="hero-ambient-glow absolute -inset-6 pointer-events-none"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-b from-[#08142C]/78 via-[#0E234B]/74 to-[#0B1C3D]/94 pointer-events-none" />
+                  <GovServeRibbonAccent className="absolute bottom-24 left-0 right-0 h-14 opacity-55" />
+
+                  <div className="relative z-10 p-4 space-y-4">
+                    {/* Stage Header Row */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-300">
+                          Official Credential
+                        </p>
+                        <div className="inline-flex items-center gap-1.5 mt-0.5 text-[11px] text-blue-100/90">
+                          {isVerifiedScholar ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          ) : (
+                            <AlertCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                          )}
+                          <span className="truncate font-semibold">
+                            {isFlipped ? 'Back Side • Tap QR to expand' : 'Front Side • Tap card to flip'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <motion.button
+                          whileTap={{ scale: 0.92 }}
+                          type="button"
+                          data-compact-touch="true"
+                          aria-label={isFlipped ? 'Show ID front' : 'Flip to QR back'}
+                          onClick={() => {
+                            tapHaptic();
+                            setIsFlipped((prev) => !prev);
+                          }}
+                          className="h-9 px-3 rounded-full bg-white/14 border border-white/22 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer active:bg-white/25"
+                        >
+                          <RotateCw className="h-3.5 w-3.5" />
+                          <span>Flip</span>
+                        </motion.button>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        type="button"
-                        data-compact-touch="true"
-                        aria-label={isFlipped ? 'Show ID front' : 'Flip to QR back'}
-                        onClick={() => {
-                          tapHaptic();
-                          setIsFlipped((prev) => !prev);
-                        }}
-                        className="h-9 w-9 rounded-full bg-white/12 border border-white/18 text-white inline-flex items-center justify-center cursor-pointer active:bg-white/25"
-                      >
-                        <RotateCw className="h-4 w-4" />
-                      </motion.button>
-                    </div>
-                  </div>
 
                   {/* Interactive 3D Spring-Flip Official Scholar ID Card (STRICTLY PRESERVED) */}
                   <div className="perspective-1200 w-full max-w-[316px] mx-auto">
@@ -606,6 +628,7 @@ export const ScholarIdScreen: React.FC = () => {
             </div>
           </div>
         </BottomSheet>
+        </div>
       </div>
     </PullToRefresh>
   );

@@ -50,8 +50,7 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
   const navigationType = useNavigationType();
 
   const isTabRoute = TAB_ROUTES.has(location.pathname);
-  const isHomeRoute = location.pathname === '/home';
-  const hasCustomHeroHeader = isHomeRoute || location.pathname === '/vault';
+  const hasCustomHeroHeader = isTabRoute;
 
   // Hide-on-scroll bottom navigation state (GPU transform only; never hides under reduced motion)
   const [navHidden, setNavHidden] = useState(false);

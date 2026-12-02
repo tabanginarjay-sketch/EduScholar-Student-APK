@@ -172,18 +172,20 @@ export const SubScreenHeader: React.FC<{
   onBack: () => void;
   rightSlot?: React.ReactNode;
   variant?: 'surface' | 'navy';
-}> = ({ title, subtitle, onBack, rightSlot, variant = 'surface' }) => {
-  const isNavy = variant === 'navy';
+}> = ({ title, subtitle, onBack, rightSlot }) => {
   return (
-    <header className="sticky top-0 z-30 safe-pt-2 px-3 pb-1 bg-gradient-to-b from-[var(--bg-app)]/92 via-[var(--bg-app)]/65 to-transparent">
+    <header className="sticky top-0 z-30 shrink-0 relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+6px)] pb-2.5 px-3.5 rounded-b-[26px] shadow-[0_14px_34px_-12px_rgba(8,20,52,0.54)] border-b border-blue-400/25">
+      {/* Subtle Living Royal Aurora Glow Orbs */}
       <div
-        className={`h-14 px-2.5 rounded-[22px] flex items-center justify-between gap-2 ${
-          isNavy
-            ? 'hero-navy-mesh text-white border border-blue-300/25 shadow-[0_14px_32px_-12px_rgba(11,27,56,0.52),inset_0_1px_0_rgba(191,219,254,0.28)]'
-            : 'glass-surface text-foreground'
-        }`}
-      >
-        <div className="flex items-center gap-2 min-w-0">
+        aria-hidden="true"
+        className="hero-orb-sky pointer-events-none absolute -top-12 -right-8 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.36)_0%,transparent_72%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="hero-orb-gold pointer-events-none absolute -bottom-10 -left-8 h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.24)_0%,transparent_72%)]"
+      />
+      <div className="relative z-10 min-h-[42px] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -191,24 +193,16 @@ export const SubScreenHeader: React.FC<{
               onBack();
             }}
             aria-label="Go back"
-            className={`h-10 w-10 rounded-xl inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-              isNavy
-                ? 'bg-white/12 border border-white/18 text-white active:bg-white/22'
-                : 'glass-tile text-[#1D4ED8] dark:text-sky-200'
-            }`}
+            className="h-9.5 w-9.5 rounded-xl bg-white/14 border border-white/22 text-white inline-flex items-center justify-center shrink-0 cursor-pointer active:bg-white/24 transition-colors backdrop-blur-sm"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4.5 w-4.5" />
           </button>
           <div className="min-w-0">
-            <h1 className="font-heading font-extrabold text-[15.5px] truncate leading-tight">
+            <h1 className="font-heading font-extrabold text-[15.5px] text-white truncate leading-tight tracking-tight">
               {title}
             </h1>
             {subtitle && (
-              <p
-                className={`text-[11px] truncate ${
-                  isNavy ? 'text-blue-100/85' : 'text-muted'
-                }`}
-              >
+              <p className="text-[10.5px] text-sky-200/88 font-medium truncate leading-snug">
                 {subtitle}
               </p>
             )}
@@ -216,6 +210,11 @@ export const SubScreenHeader: React.FC<{
         </div>
         {rightSlot && <div className="shrink-0">{rightSlot}</div>}
       </div>
+      {/* Flowing Royal-Blue to QC-Gold Bottom Accent Line */}
+      <div
+        aria-hidden="true"
+        className="h-[2.5px] absolute inset-x-0 bottom-0 prestige-trim-flow opacity-90"
+      />
     </header>
   );
 };

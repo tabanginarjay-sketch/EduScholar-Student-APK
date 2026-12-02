@@ -630,16 +630,20 @@ export const LoginScreen: React.FC = () => {
       data-testid="login-screen-root"
       className="mobile-shell-frame liquid-glass-canvas w-full h-[100dvh] lg:h-full min-h-0 overflow-x-clip overflow-y-auto no-scrollbar [container-type:size] text-foreground flex flex-col transition-colors duration-300"
     >
-      {/* NATIVE THEME-BLENDED GOVSERVE HEADER (Seamless with Light & Dark System Status Bar) */}
-      <header className="relative overflow-hidden shrink-0 pt-[calc(var(--app-safe-top)+clamp(8px,1.4cqh,14px))] pb-[clamp(20px,3.4cqh,32px)] px-4 sm:px-5 rounded-b-[28px] bg-gradient-to-b from-[#EEF4FD] via-[#E4EFFD] to-[#D6E6FC] dark:from-[#060D1C] dark:via-[#0B1E45] dark:to-[#13327A] border-b border-blue-200/80 dark:border-blue-400/20">
-        {/* Soft Atmospheric Glow */}
+      {/* PRESTIGE LIVING ROYAL NAVY AURORA HEADER (Matching Home Page Aesthetic) */}
+      <header className="relative overflow-hidden shrink-0 hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+clamp(8px,1.4cqh,14px))] pb-[clamp(20px,3.4cqh,32px)] px-4 sm:px-5 rounded-b-[28px] shadow-[0_16px_38px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25">
+        {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none opacity-80 dark:opacity-100"
-          style={{
-            background:
-              'radial-gradient(95% 80% at 90% 8%, rgba(59, 130, 246, 0.18) 0%, transparent 58%), radial-gradient(70% 65% at 8% 95%, rgba(251, 191, 36, 0.14) 0%, transparent 55%)',
-          }}
+          className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-48 w-48 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)] blur-[2px]"
+        />
+        <div
+          aria-hidden="true"
+          className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)] blur-[2px]"
+        />
+        <div
+          aria-hidden="true"
+          className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
         />
 
         <div className="relative z-10 space-y-[clamp(8px,1.5cqh,14px)]">
@@ -652,7 +656,7 @@ export const LoginScreen: React.FC = () => {
                 setStatusSheetOpen(true);
               }}
               aria-label={`Service status: ${statusMeta.label}`}
-              className="h-7 px-2.5 rounded-full bg-white/80 dark:bg-white/[0.10] hover:bg-white dark:hover:bg-white/[0.16] active:scale-95 backdrop-blur-md border border-blue-200/80 dark:border-white/15 text-[11px] font-semibold text-[#1E3A6E] dark:text-blue-100 inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[180px] shadow-xs"
+              className="h-7 px-2.5 rounded-full bg-white/12 hover:bg-white/18 active:scale-95 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-blue-100 inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[180px] shadow-xs"
             >
               <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusMeta.dotClass}`} />
               <span className="truncate">{statusMeta.label}</span>
@@ -664,16 +668,16 @@ export const LoginScreen: React.FC = () => {
                 tapHaptic();
                 navigate('/welcome');
               }}
-              className="h-7 px-2.5 rounded-full bg-white/80 dark:bg-white/[0.10] hover:bg-white dark:hover:bg-white/[0.16] active:scale-95 backdrop-blur-md border border-blue-200/80 dark:border-white/15 text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-100 inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+              className="verified-gold-shimmer h-7 px-2.5 rounded-full bg-amber-400/18 hover:bg-amber-400/26 active:scale-95 backdrop-blur-md border border-amber-300/45 text-[11px] font-extrabold text-amber-200 inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
             >
-              <Sparkles className="h-3 w-3 text-amber-500 dark:text-amber-300" />
+              <Sparkles className="h-3 w-3 text-amber-300" />
               <span>App Tour</span>
             </button>
           </div>
 
           {/* Official GovServe Brand Lockup */}
           <div className="flex items-center gap-3">
-            <div className="p-1 rounded-[18px] bg-white/90 dark:bg-white/[0.12] backdrop-blur-md border border-blue-200/80 dark:border-white/25 shadow-[0_10px_24px_-12px_rgba(29,78,216,0.35)] dark:shadow-[0_10px_26px_-10px_rgba(0,0,0,0.55)] shrink-0">
+            <div className="p-0.5 rounded-full bg-white ring-2 ring-amber-300/65 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.5)] shrink-0">
               <img
                 src="/logo-system.webp"
                 alt="GovServe Official Seal"
@@ -683,21 +687,21 @@ export const LoginScreen: React.FC = () => {
 
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#D97706] dark:bg-[#FBBF24]" />
-                <p className="text-[9.5px] font-extrabold tracking-[0.18em] uppercase text-[#1D4ED8] dark:text-[#FCD34D] truncate">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                <p className="text-[9.5px] font-extrabold tracking-[0.18em] uppercase text-amber-300 truncate">
                   Quezon City GovServe
                 </p>
               </div>
-              <h1 className="font-heading font-extrabold text-[clamp(18px,2.6cqh,21px)] leading-[1.12] tracking-tight text-[#0B1B38] dark:text-white mt-0.5">
-                EduScholar Student
+              <h1 className="font-heading font-extrabold text-[clamp(18px,2.6cqh,21px)] leading-[1.12] tracking-tight text-white mt-0.5">
+                EduScholar <span className="gold-text-shimmer">Student</span>
               </h1>
-              <p className="text-[clamp(10.5px,1.5cqh,12px)] text-[#475569] dark:text-blue-100/85 font-medium mt-0.5 leading-tight truncate">
+              <p className="text-[clamp(10.5px,1.5cqh,12px)] text-blue-100/85 font-medium mt-0.5 leading-tight truncate">
                 Official QCYDO Scholarship Mobile App
               </p>
             </div>
           </div>
         </div>
-        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-6 opacity-40 dark:opacity-80" />
+        <GovServeRibbonAccent className="absolute bottom-0 left-0 right-0 h-6 opacity-70" />
       </header>
 
       {/* MAIN CONTENT AREA (Fluid zero-scroll vertical rhythm from compact 320x568 to flagship phones) */}
@@ -708,10 +712,10 @@ export const LoginScreen: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.28, ease: EASE_SMOOTH }}
           aria-label="Student Sign In"
-          className="rounded-[26px] overflow-hidden glass-hero-card text-foreground transition-shadow my-auto"
+          className="rounded-[26px] overflow-hidden bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_22px_46px_-14px_rgba(9,24,62,0.34)] dark:shadow-[0_24px_50px_-14px_rgba(0,0,0,0.78)] text-foreground transition-shadow my-auto"
         >
-          {/* GovServe Royal Blue Specular Accent Hairline */}
-          <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8]" />
+          {/* Flowing Royal-Blue to QC-Gold Top Specular Hairline */}
+          <div className="h-[3.5px] w-full prestige-trim-flow" />
 
           <div className="p-[clamp(13px,2.2cqh,20px)]">
             <AnimatePresence mode="wait">

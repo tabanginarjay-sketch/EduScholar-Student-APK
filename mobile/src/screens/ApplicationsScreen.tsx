@@ -31,7 +31,6 @@ import {
   MobileLoading,
   MobileEmpty,
   MobileError,
-  CollapsingTitle,
 } from '../components/MobilePrimitives';
 import {
   PullToRefresh,
@@ -42,6 +41,7 @@ import {
   EASE_SMOOTH,
 } from '../components/MotionPrimitives';
 import { LiquidGlassCard } from '../components/LiquidGlassPrimitives';
+import { PrestigeTabHeroHeader } from '../components/PrestigeAuroraHeader';
 
 type AppFilter = 'all' | 'active' | 'completed' | 'rejected';
 
@@ -150,12 +150,14 @@ export const ApplicationsScreen: React.FC = () => {
 
   return (
     <PullToRefresh onRefresh={load}>
-      <div className="flex-1 flex flex-col justify-between">
-        <div className="px-4 pt-4 pb-3 space-y-3.5">
-          {/* Collapsing Editorial Header Row */}
-          <CollapsingTitle
-            title="Applications"
-            subtitle="Track your official QCYDO scholarship progress"
+      <div className="flex-1 flex flex-col justify-between relative">
+        <div>
+          {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY AURORA HEADER */}
+          <PrestigeTabHeroHeader
+            titlePrefix="My"
+            titleHighlight="Applications"
+            subtitle="Official QCYDO 6-stage scholarship progress"
+            testId="applications-aurora-header"
             rightSlot={
               <button
                 type="button"
@@ -164,70 +166,77 @@ export const ApplicationsScreen: React.FC = () => {
                   tapHaptic();
                   navigate('/opportunities');
                 }}
-                className="h-9 px-3.5 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
+                className="verified-gold-shimmer h-8 px-3 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1.5 backdrop-blur-md active:scale-95 transition-transform cursor-pointer shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]"
               >
-                <GraduationCap className="h-3.5 w-3.5" /> Apply
+                <GraduationCap className="h-3.5 w-3.5 text-amber-300" /> Apply
               </button>
             }
           />
 
-          {/* Reference-Inspired Pill Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {([
-              { id: 'all', label: `All (${counts.all})` },
-              { id: 'active', label: `Active (${counts.active})` },
-              { id: 'completed', label: `Completed (${counts.completed})` },
-              { id: 'rejected', label: `Rejected (${counts.rejected})` },
-            ] as const).map((tab) => {
-              const isSelected = filter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  data-compact-touch="true"
-                  onClick={() => {
-                    hapticSelection();
-                    setFilter(tab.id);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-full text-[11.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
-                    isSelected
-                      ? 'glass-pill-blue text-white'
-                      : 'glass-tile text-muted hover:text-foreground'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <div className="relative z-10 px-3.5 -mt-8 pb-3 space-y-3.5">
+            {/* Overlapping Prestige Filter & Quick Tools Control Card */}
+            <div className="rounded-[24px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_18px_38px_-14px_rgba(9,24,62,0.3)] dark:shadow-[0_20px_44px_-14px_rgba(0,0,0,0.72)]">
+              <div className="h-[3px] w-full prestige-trim-flow" />
+              <div className="p-3 space-y-2.5">
+                {/* Pill Filter Tabs */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {([
+                    { id: 'all', label: `All (${counts.all})` },
+                    { id: 'active', label: `Active (${counts.active})` },
+                    { id: 'completed', label: `Completed (${counts.completed})` },
+                    { id: 'rejected', label: `Rejected (${counts.rejected})` },
+                  ] as const).map((tab) => {
+                    const isSelected = filter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        data-compact-touch="true"
+                        onClick={() => {
+                          hapticSelection();
+                          setFilter(tab.id);
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-gradient-to-r from-[#0B1B38] via-[#1D4ED8] to-[#2563EB] text-white shadow-[0_6px_14px_-4px_rgba(29,78,216,0.55)]'
+                            : 'bg-blue-500/8 dark:bg-white/8 text-muted hover:text-foreground'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
 
-          {/* Clean Compact Tool Shortcuts */}
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { label: 'Tracker', icon: Compass, to: '/tracker', tone: 'text-[#1D4ED8] bg-blue-500/12 dark:text-sky-300' },
-              { label: 'Renewal', icon: RefreshCw, to: '/renewal', tone: 'text-emerald-700 bg-emerald-500/12 dark:text-emerald-300' },
-              { label: 'History', icon: History, to: '/history', tone: 'text-sky-700 bg-sky-500/12 dark:text-sky-300' },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.label}
-                  type="button"
-                  data-compact-touch="true"
-                  onClick={() => {
-                    tapHaptic();
-                    navigate(item.to);
-                  }}
-                  className="p-2.5 rounded-2xl glass-tile glass-sheen flex items-center justify-center gap-1.5 text-[11px] font-bold text-foreground active:scale-[0.97] transition-transform cursor-pointer"
-                >
-                  <span className={`h-6 w-6 rounded-lg inline-flex items-center justify-center shrink-0 ${item.tone}`}>
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+                {/* Compact Tool Shortcuts */}
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: 'Tracker', icon: Compass, to: '/tracker', tone: 'text-[#1D4ED8] bg-blue-500/12 dark:text-sky-300' },
+                    { label: 'Renewal', icon: RefreshCw, to: '/renewal', tone: 'text-emerald-700 bg-emerald-500/12 dark:text-emerald-300' },
+                    { label: 'History', icon: History, to: '/history', tone: 'text-amber-700 bg-amber-500/14 dark:text-amber-300' },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        data-compact-touch="true"
+                        onClick={() => {
+                          tapHaptic();
+                          navigate(item.to);
+                        }}
+                        className="py-2 px-2 rounded-xl bg-white/80 dark:bg-[#09152B]/70 border border-blue-200/60 dark:border-blue-400/18 flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-foreground active:scale-[0.97] transition-transform cursor-pointer"
+                      >
+                        <span className={`h-6 w-6 rounded-lg inline-flex items-center justify-center shrink-0 ${item.tone}`}>
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
 
           {/* Application Cards */}
           {loading ? (
@@ -298,10 +307,15 @@ export const ApplicationsScreen: React.FC = () => {
                       ariaLabel={`${app.program_name || app.scholarshipTitle || app.title || 'Scholarship Application'} — ${st.label}`}
                       className="rounded-[28px] overflow-hidden relative"
                     >
-                      {/* Soft Blue Ambient Luminance */}
-                      <div
+                      {/* Flowing Royal-Blue to QC-Gold Top Specular Hairline */}
+                      <div className="h-[3.5px] w-full prestige-trim-flow" />
+
+                      {/* Faint Embossed Official Seal Watermark */}
+                      <img
+                        src="/logo-system.webp"
+                        alt=""
                         aria-hidden="true"
-                        className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.22)_0%,rgba(29,78,216,0.06)_55%,transparent_75%)] dark:bg-[radial-gradient(circle,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.1)_55%,transparent_75%)]"
+                        className="pointer-events-none select-none absolute -right-5 -top-3 h-28 w-28 opacity-[0.055] dark:opacity-[0.09] grayscale"
                       />
 
                       {/* Animated Flowing GovServe Liquid Wave along Bottom Edge */}
@@ -412,15 +426,22 @@ export const ApplicationsScreen: React.FC = () => {
                                     delay: prefersReduced ? 0 : stage.stage * 0.04,
                                     ease: EASE_SMOOTH,
                                   }}
+                                  style={
+                                    isCompleted && !isCurrent
+                                      ? ({
+                                          '--stage-wave-delay': `${(stage.stage - 1) * 165}ms`,
+                                        } as React.CSSProperties)
+                                      : undefined
+                                  }
                                   className={`h-[7px] rounded-full origin-left transition-all duration-300 ${
                                     isErr
                                       ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
                                       : isWarn
-                                      ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.45)]'
+                                      ? 'stage-bar-warn'
                                       : isCurrent
-                                      ? 'bg-gradient-to-r from-[#2563EB] to-[#60A5FA] shadow-[0_0_12px_rgba(37,99,235,0.55)] ring-1 ring-white/50 dark:ring-sky-200/40'
+                                      ? 'stage-bar-active'
                                       : isCompleted
-                                      ? 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]'
+                                      ? 'stage-bar-completed'
                                       : 'bg-blue-950/10 dark:bg-white/12'
                                   }`}
                                 />
@@ -463,6 +484,7 @@ export const ApplicationsScreen: React.FC = () => {
               })}
             </StaggerList>
           )}
+          </div>
         </div>
 
         {/* Animated Signature GovServe Liquid Bottom Wave */}

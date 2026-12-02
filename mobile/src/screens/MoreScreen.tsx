@@ -28,9 +28,9 @@ import {
   StatusPill,
   BottomSheet,
   MobileButton,
-  CollapsingTitle,
 } from '../components/MobilePrimitives';
-import { StaggerList, StaggerItem } from '../components/MotionPrimitives';
+import { StaggerList, StaggerItem, GovServeLiquidWave } from '../components/MotionPrimitives';
+import { PrestigeTabHeroHeader } from '../components/PrestigeAuroraHeader';
 
 interface MoreMenuItem {
   id: string;
@@ -199,40 +199,72 @@ export const MoreScreen: React.FC = () => {
   };
 
   return (
-    <div className="px-4 py-4 space-y-4">
-      <CollapsingTitle
-        title="More"
-        subtitle="Account, scholarship tools & support"
+    <div className="flex flex-col flex-1 relative">
+      {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY AURORA HEADER */}
+      <PrestigeTabHeroHeader
+        titlePrefix="GovServe"
+        titleHighlight="Hub"
+        subtitle="Account, scholarship tools & student support"
+        testId="more-aurora-header"
+        rightSlot={
+          <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+            <span>{user?.student_id ? `ID ${user.student_id}` : 'All Tools'}</span>
+          </span>
+        }
       />
 
-      {/* Clean Reference-Inspired Circular Avatar Profile Card */}
-      <MobileCard
-        onClick={() => navigate('/profile')}
-        className="p-4 flex items-center gap-3.5 rounded-[22px]"
-      >
-        <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] text-white font-heading font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-blue-100 dark:ring-blue-900/60 shadow-xs">
-          {user?.avatar ? (
-            <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
-          ) : (
-            getInitials(user?.name)
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <h1 className="font-heading font-extrabold text-[15.5px] text-foreground truncate">
-              {user?.name || 'EduScholar Student'}
-            </h1>
-            <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+      <div className="relative z-10 px-3.5 -mt-8 pb-4 space-y-4">
+        {/* Overlapping Prestige Student Identity Card (Matching Home Prestige Grant Pass) */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            tapHaptic();
+            navigate('/profile');
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              tapHaptic();
+              navigate('/profile');
+            }
+          }}
+          className="rounded-[26px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_22px_46px_-14px_rgba(9,24,62,0.32),0_2px_10px_rgba(9,24,62,0.08)] dark:shadow-[0_24px_50px_-14px_rgba(0,0,0,0.75)] cursor-pointer active:scale-[0.99] transition-transform"
+        >
+          <div className="h-[3.5px] w-full prestige-trim-flow" />
+          <img
+            src="/logo-system.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute -right-4 -top-3 h-24 w-24 opacity-[0.055] dark:opacity-[0.09] grayscale"
+          />
+          <GovServeLiquidWave className="absolute inset-x-0 bottom-0 h-9 opacity-50 dark:opacity-70" />
+          <div className="relative z-10 p-4 flex items-center gap-3.5">
+            <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] text-white font-heading font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-amber-400/75 shadow-sm">
+              {user?.avatar ? (
+                <img src={user.avatar} alt={user.name} className="h-full w-full object-cover" />
+              ) : (
+                getInitials(user?.name)
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <h2 className="font-heading font-extrabold text-[15.5px] text-foreground truncate">
+                  {user?.name || 'EduScholar Student'}
+                </h2>
+                <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+              </div>
+              <p className="text-xs text-muted truncate mt-0.5">{user?.email}</p>
+              {user?.student_id && (
+                <p className="text-[10.5px] font-mono font-extrabold text-[#1D4ED8] dark:text-sky-300 mt-0.5">
+                  Scholar ID • {user.student_id}
+                </p>
+              )}
+            </div>
+            <ChevronRight className="h-4.5 w-4.5 text-muted shrink-0" />
           </div>
-          <p className="text-xs text-muted truncate mt-0.5">{user?.email}</p>
-          {user?.student_id && (
-            <p className="text-[11px] font-mono font-bold text-primary mt-0.5">
-              ID: {user.student_id}
-            </p>
-          )}
         </div>
-        <ChevronRight className="h-4.5 w-4.5 text-muted shrink-0" />
-      </MobileCard>
 
       {/* Clean Grouped Menu Sections */}
       <StaggerList className="space-y-4">
@@ -323,6 +355,7 @@ export const MoreScreen: React.FC = () => {
           </div>
         </div>
       </BottomSheet>
+      </div>
     </div>
   );
 };

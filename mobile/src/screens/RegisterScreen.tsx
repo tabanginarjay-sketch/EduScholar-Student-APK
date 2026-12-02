@@ -98,8 +98,8 @@ export const RegisterScreen: React.FC = () => {
             </MobileButton>
           </div>
         ) : (
-          <div className="glass-hero-card rounded-[24px] overflow-hidden my-auto">
-            <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#60A5FA] to-[#1D4ED8]" />
+          <div className="rounded-[24px] overflow-hidden bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_20px_42px_-14px_rgba(9,24,62,0.3)] my-auto">
+            <div className="h-[3.5px] w-full prestige-trim-flow" />
             <div className="p-[clamp(10px,1.7cqh,16px)] space-y-[clamp(6px,1.1cqh,11px)]">
               <div className="flex items-center gap-2.5 pb-[clamp(5px,0.8cqh,8px)] border-b border-blue-200/45 dark:border-blue-400/15">
                 <div className="flex items-center justify-center bg-surface-2 p-1 rounded-xl shrink-0">

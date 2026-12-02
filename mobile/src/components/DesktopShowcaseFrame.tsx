@@ -83,8 +83,8 @@ export const DesktopShowcaseFrame: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const isDark = theme === 'dark';
-  const hasDarkTopCanopy =
-    pathname === '/home' || pathname === '/vault' || pathname === '/welcome';
+  // Every screen in EduScholar Mobile opens with our Living Royal Navy Aurora Canopy
+  const hasDarkTopCanopy = Boolean(pathname);
   const scaledWidth = Math.round(PHONE_OUTER_WIDTH * layout.scale);
   const scaledHeight = Math.round(PHONE_OUTER_HEIGHT * layout.scale);
 
