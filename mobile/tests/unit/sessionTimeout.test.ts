@@ -21,9 +21,9 @@ describe('Mobile Unit: sessionTimeout config & timestamp helpers', () => {
     sessionStorage.clear();
   });
 
-  it('defaults to 5 minutes and only persists valid security presets', () => {
+  it('defaults to 2 minutes and only persists valid security presets', () => {
     expect(getSavedSessionTimeoutMs()).toBe(DEFAULT_SESSION_TIMEOUT_MS);
-    expect(formatTimeoutLabel(DEFAULT_SESSION_TIMEOUT_MS)).toBe('5 minutes');
+    expect(formatTimeoutLabel(DEFAULT_SESSION_TIMEOUT_MS)).toBe('2 minutes');
 
     const fifteenMin = SESSION_TIMEOUT_OPTIONS.find((o) => o.minutes === 15)!;
     expect(saveSessionTimeoutMs(fifteenMin.ms)).toBe(15 * 60 * 1000);
@@ -38,14 +38,14 @@ describe('Mobile Unit: sessionTimeout config & timestamp helpers', () => {
     const t0 = 1_700_000_000_000;
     // Missing timestamp should never falsely expire an uninitialized session
     expect(getLastSessionActivity()).toBe(0);
-    expect(isSessionIdleExpired(t0, 5 * 60 * 1000)).toBe(false);
+    expect(isSessionIdleExpired(t0, 2 * 60 * 1000)).toBe(false);
 
     touchSessionActivity(t0);
     expect(getLastSessionActivity()).toBe(t0);
-    expect(isSessionIdleExpired(t0 + 4 * 60 * 1000, 5 * 60 * 1000)).toBe(false);
-    expect(getRemainingSessionMs(t0 + 4 * 60 * 1000, 5 * 60 * 1000)).toBe(60 * 1000);
-    expect(isSessionIdleExpired(t0 + 5 * 60 * 1000, 5 * 60 * 1000)).toBe(true);
-    expect(getRemainingSessionMs(t0 + 6 * 60 * 1000, 5 * 60 * 1000)).toBe(0);
+    expect(isSessionIdleExpired(t0 + 90 * 1000, 2 * 60 * 1000)).toBe(false);
+    expect(getRemainingSessionMs(t0 + 90 * 1000, 2 * 60 * 1000)).toBe(30 * 1000);
+    expect(isSessionIdleExpired(t0 + 2 * 60 * 1000, 2 * 60 * 1000)).toBe(true);
+    expect(getRemainingSessionMs(t0 + 3 * 60 * 1000, 2 * 60 * 1000)).toBe(0);
 
     clearSessionActivity();
     expect(getLastSessionActivity()).toBe(0);

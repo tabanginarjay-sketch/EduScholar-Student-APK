@@ -689,7 +689,7 @@ export const SettingsScreen: React.FC = () => {
                   Session Auto-Lock
                 </h2>
                 <p className="text-[11px] text-muted leading-snug">
-                  Locks automatically after inactivity (60s warning before lock)
+                  Locks automatically after inactivity (30s warning before lock)
                 </p>
               </div>
             </div>

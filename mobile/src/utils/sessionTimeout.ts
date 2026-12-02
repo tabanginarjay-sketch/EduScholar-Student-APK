@@ -2,9 +2,9 @@
  * Centralized inactivity session timeout settings & timestamp persistence for EduScholar Mobile.
  *
  * Security design:
- * - Default inactivity timeout is 5 minutes (matching EduScholar Web's inactivity lock policy).
- * - Allowed user-selectable durations: 5m, 10m, 15m, or 30m (no insecure "Never" option).
- * - Warning countdown appears 60 seconds before automatic lock/sign-out.
+ * - Default inactivity timeout is 2 minutes for strict mobile banking-style security.
+ * - Allowed user-selectable durations: 2m, 5m, 10m, or 15m (no insecure "Never" option).
+ * - Warning countdown appears 30 seconds before automatic lock/sign-out.
  * - Tracks `lastActive` timestamp in localStorage so mobile screen-off / background suspension
  *   still enforces timeout immediately upon returning to the app.
  */
@@ -22,14 +22,14 @@ export interface SessionTimeoutOption {
 }
 
 export const SESSION_TIMEOUT_OPTIONS: readonly SessionTimeoutOption[] = [
+  { minutes: 2, ms: 2 * 60 * 1000, shortLabel: '2m', label: '2 minutes' },
   { minutes: 5, ms: 5 * 60 * 1000, shortLabel: '5m', label: '5 minutes' },
   { minutes: 10, ms: 10 * 60 * 1000, shortLabel: '10m', label: '10 minutes' },
   { minutes: 15, ms: 15 * 60 * 1000, shortLabel: '15m', label: '15 minutes' },
-  { minutes: 30, ms: 30 * 60 * 1000, shortLabel: '30m', label: '30 minutes' },
 ] as const;
 
-export const DEFAULT_SESSION_TIMEOUT_MS = 5 * 60 * 1000;
-export const SESSION_WARNING_WINDOW_MS = 60 * 1000;
+export const DEFAULT_SESSION_TIMEOUT_MS = 2 * 60 * 1000;
+export const SESSION_WARNING_WINDOW_MS = 30 * 1000;
 
 export interface SessionTimeoutNotice {
   reason: 'timeout' | 'manual';

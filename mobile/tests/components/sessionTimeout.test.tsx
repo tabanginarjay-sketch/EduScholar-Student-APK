@@ -150,7 +150,7 @@ describe('Mobile Components: Session Inactivity Timeout Guard, Quick Unlock Pres
   });
 
   it('immediately expires stale sessions on app startup before mounting protected screens', () => {
-    const staleAt = Date.now() - 10 * 60 * 1000; // 10 min ago (> default 5 min timeout)
+    const staleAt = Date.now() - 3 * 60 * 1000; // 3 min ago (> default 2 min timeout)
     localStorage.setItem(TOKEN_KEY, 'stale-jwt');
     localStorage.setItem('eduscholar_mobile_user', JSON.stringify(SYNTHETIC_STUDENT));
     saveQuickProfile(SYNTHETIC_STUDENT, { mpinEnabled: true, deviceToken: 'device-tok-9010' });

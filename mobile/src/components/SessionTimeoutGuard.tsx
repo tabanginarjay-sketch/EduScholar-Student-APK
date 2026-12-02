@@ -31,14 +31,14 @@ const ACTIVITY_EVENTS: Array<keyof WindowEventMap> = [
 const ACTIVITY_THROTTLE_MS = 1500;
 
 export interface SessionTimeoutGuardProps {
-  /** Optional test/override duration in ms (defaults to saved setting: 5 min). */
+  /** Optional test/override duration in ms (defaults to saved setting: 2 min). */
   timeoutMsOverride?: number;
-  /** Optional test/override warning window in ms (defaults to 60 seconds). */
+  /** Optional test/override warning window in ms (defaults to 30 seconds). */
   warningWindowMsOverride?: number;
 }
 
 /**
- * Monitors student inactivity while signed in, warns 60 seconds before lock,
+ * Monitors student inactivity while signed in, warns 30 seconds before lock,
  * enforces timeout cleanly across mobile screen-off / tab suspension via wall-clock
  * timestamps, and redirects to `/login` while keeping Quick Unlock (Biometrics/MPIN) ready.
  */
