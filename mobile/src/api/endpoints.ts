@@ -320,3 +320,34 @@ export const createSupportTicket = (payload: {
 // Calendar
 export const getCalendarEvents = () =>
   api.get<{ success?: boolean; data: CalendarEventItem[] }>('/calendar/events');
+
+// Ask GovServe Live Student Assistant
+export interface AssistantActionLink {
+  label: string;
+  route: string;
+}
+
+export interface AssistantWelcomeResponse {
+  greeting: string;
+  suggestions: string[];
+  hasLiveAi?: boolean;
+  unreadCount?: number;
+  missingDocsCount?: number;
+}
+
+export interface AssistantAskResponse {
+  reply: string;
+  actions: AssistantActionLink[];
+  suggestions: string[];
+  mode: 'gemini-live' | 'live-govserve';
+  timestamp: string;
+}
+
+export const getAssistantWelcome = () =>
+  api.get<AssistantWelcomeResponse>('/assistant/welcome');
+
+export const askGovServeAssistant = (payload: {
+  message: string;
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  currentRoute?: string;
+}) => api.post<AssistantAskResponse>('/assistant/ask', payload);

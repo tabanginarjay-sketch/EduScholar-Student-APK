@@ -48,6 +48,22 @@ vi.mock('../../src/api/endpoints', () => ({
       is_verified_scholar: true,
     },
   }),
+  getAssistantWelcome: vi.fn().mockResolvedValue({
+    data: {
+      greeting: 'Hi Synthetic! Your QC Tertiary Academic Scholarship is at Stage 5/6 (Final Approval).',
+      suggestions: ['What is my application status?', 'What documents am I missing?'],
+      hasLiveAi: false,
+    },
+  }),
+  askGovServeAssistant: vi.fn().mockResolvedValue({
+    data: {
+      reply: 'Here is your live status: Stage 5 of 6 (Final Approval) with ₱40,000 grant allocation.',
+      actions: [{ label: 'Open 6-Stage Tracker', route: '/tracker' }],
+      suggestions: ['What documents am I missing?'],
+      mode: 'live-govserve',
+      timestamp: '2026-12-02T11:35:00Z',
+    },
+  }),
 }));
 
 vi.mock('../../src/context/AuthContext', () => ({
@@ -261,7 +277,7 @@ describe('Mobile Components: Motion, Sound Settings, Tracker, Scanner & Pull-to-
     await waitFor(() => expect(screen.getByTestId('scanner-beam')).toBeInTheDocument());
   });
 
-  it('plays modalOpen sound and shows honest pending-AI status without fake typing in AskGovServe', async () => {
+  it('opens the floating 3D Toga Ask GovServe assistant, plays modalOpen, and answers live student questions', async () => {
     const playSpy = vi.spyOn(soundManager, 'playSound').mockReturnValue(true);
     const user = userEvent.setup();
 
@@ -275,8 +291,15 @@ describe('Mobile Components: Motion, Sound Settings, Tracker, Scanner & Pull-to-
 
     await user.click(screen.getByRole('button', { name: /Open Ask GovServe Assistant/i }));
     expect(playSpy).toHaveBeenCalledWith('modalOpen', { fromUserGesture: true });
-    expect(await screen.findByText(/AI Backend Pending Connection/i)).toBeInTheDocument();
-    expect(screen.queryByText(/typing/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Live Scholar AI/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Stage 5\/6/i)).toBeInTheDocument();
+
+    const input = screen.getByLabelText(/Ask GovServe a question/i);
+    await user.type(input, 'What is my application status?');
+    await user.click(screen.getByRole('button', { name: /Send message to Ask GovServe/i }));
+
+    expect(await screen.findByText(/₱40,000 grant allocation/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open 6-Stage Tracker/i })).toBeInTheDocument();
   });
 
   it('triggers notificationPing on Bell button only when unreadCount increases', () => {

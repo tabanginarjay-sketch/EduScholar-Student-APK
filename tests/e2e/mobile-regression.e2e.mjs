@@ -656,12 +656,38 @@ async function run() {
       await new Promise((r) => setTimeout(r, 350));
     }
 
-    // Open Ask GovServe floating trigger and capture screenshot
+    // Verify floating 3D Toga Ask GovServe Orb, open it, ask a live question, and verify real DB-backed reply
     await cdp.evalExpr(`document.querySelector('button[aria-label="Open Ask GovServe Assistant"]').click()`);
     await new Promise((r) => setTimeout(r, 450));
-    const askText = await cdp.evalExpr(`document.body.innerText`);
-    if (!askText.includes('AI Backend Pending Connection')) {
-      throw new Error('Ask GovServe panel missing honest pending backend notice.');
+    const askOpenText = await cdp.evalExpr(`document.body.innerText`);
+    if (!askOpenText.includes('Live Scholar AI')) {
+      throw new Error('Ask GovServe live assistant dialog did not open with Live Scholar AI badge.');
+    }
+    // Send a live question via the input box and verify it returns Elena's real PostgreSQL scholarship data
+    await cdp.evalExpr(`(() => {
+      const inp = document.querySelector('input[aria-label="Ask GovServe a question"]');
+      const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      d.set.call(inp, 'What is my application status?');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+    await cdp.evalExpr(`document.querySelector('button[aria-label="Send message to Ask GovServe"]')?.click()`);
+    const liveReplyOk = await cdp.evalExpr(`
+      new Promise((resolve) => {
+        const t0 = Date.now();
+        const check = () => {
+          const txt = document.body?.innerText || '';
+          if (txt.includes('QC Tertiary Academic Scholarship') && txt.includes('40,000') && txt.includes('Open 6-Stage Tracker')) {
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 8000) return resolve(false);
+          setTimeout(check, 100);
+        };
+        check();
+      })
+    `);
+    if (!liveReplyOk) {
+      throw new Error('Ask GovServe did not return Elena live scholarship data from /api/assistant/ask');
     }
     if (screenshotDir) {
       const sAsk = await cdp.send('Page.captureScreenshot', { format: 'png' });
@@ -669,6 +695,22 @@ async function run() {
     }
     await cdp.evalExpr(`document.querySelector('button[aria-label="Close Ask GovServe"]').click()`);
     await new Promise((r) => setTimeout(r, 350));
+
+    // Verify 3D Toga Orb can be dragged to the left edge and snaps cleanly
+    const orbDragResult = await cdp.evalExpr(`(() => {
+      const btn = document.querySelector('[data-testid="ask-govserve-orb"]');
+      if (!btn) return null;
+      const before = btn.getBoundingClientRect();
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, button: 0, clientX: before.left + 20, clientY: before.top + 20 }));
+      btn.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, button: 0, clientX: 36, clientY: 260 }));
+      btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, button: 0, clientX: 36, clientY: 260 }));
+      return { beforeLeft: Math.round(before.left), saved: localStorage.getItem('eduscholar_toga_orb_pos_v1') };
+    })()`);
+    if (!orbDragResult || !String(orbDragResult.saved || '').includes('"side":"left"')) {
+      throw new Error('3D Toga Orb drag + left-edge snap did not persist: ' + JSON.stringify(orbDragResult));
+    }
+    // Reset to right side for consistent screenshot alignment
+    await cdp.evalExpr(`localStorage.setItem('eduscholar_toga_orb_pos_v1', JSON.stringify({ side: 'right', yRatio: 0.96 }))`);
 
     // Assert Home header has NO refresh button and NO dark mode toggle
     const homeHeaderAudit = await cdp.evalExpr(`({
@@ -945,6 +987,11 @@ async function run() {
         if (!hasBackBtn) {
           throw new Error(`Expected visible navy SubScreenHeader back button on ${item.route}`);
         }
+      }
+      // Verify 3D floating Toga Ask GovServe Orb floats across ALL authenticated routes
+      const hasFloatingToga = await cdp.evalExpr(`Boolean(document.querySelector('[data-testid="ask-govserve-orb"]'))`);
+      if (!hasFloatingToga) {
+        throw new Error(`Expected floating 3D Toga Ask GovServe orb on ${item.route}`);
       }
       if (screenshotDir) {
         const snap = await cdp.send('Page.captureScreenshot', { format: 'png' });

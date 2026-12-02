@@ -358,8 +358,8 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
         </motion.div>
       </main>
 
-      {/* Ask GovServe Floating Glass Integration Point (Home Screen) */}
-      {isHomeRoute && <AskGovServeAssistant navContracted={navHidden} />}
+      {/* Floating Draggable 3D Toga Hat Ask GovServe Assistant (Active Across All Authenticated Pages) */}
+      <AskGovServeAssistant navContracted={navHidden} isTabRoute={isTabRoute} />
 
       {/* Futuristic Blue Liquid Glass Floating Bottom Navigation (Glides Out on Sub-Screens) */}
       <AnimatePresence initial={false}>

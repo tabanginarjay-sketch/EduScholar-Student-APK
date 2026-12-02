@@ -143,6 +143,7 @@ const portalSettingsRoutes = require('./routes/portalSettings');
 const liveChatRoutes = require('./routes/liveChat');
 const workStudyRoutes = require('./routes/workStudy');
 const interopRoutes = require('./routes/interop');
+const assistantRoutes = require('./routes/assistant');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/opportunities', opportunityRoutes);
@@ -166,6 +167,7 @@ app.use('/api/tickets', ticketRoutes);
 app.use('/api/portal-settings', portalSettingsRoutes);
 app.use('/api/live-chat', liveChatRoutes);
 app.use('/api/interop', interopRoutes);
+app.use('/api/assistant', assistantRoutes);
 
 app.get(['/api/health', '/health'], (req, res) => {
   res.json({

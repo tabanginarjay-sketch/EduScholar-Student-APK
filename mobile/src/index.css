@@ -337,14 +337,109 @@
 
 @media (prefers-reduced-motion: reduce) {
   .splash-progress-beam,
-  .splash-aura-breathe {
+  .splash-aura-breathe,
+  .toga-3d-float,
+  .toga-3d-shadow,
+  .toga-3d-orbit,
+  .toga-tassel-sway,
+  .toga-glint-twinkle {
     animation: none !important;
   }
 }
 
 :root[data-motion="reduced"] .splash-progress-beam,
-:root[data-motion="reduced"] .splash-aura-breathe {
+:root[data-motion="reduced"] .splash-aura-breathe,
+:root[data-motion="reduced"] .toga-3d-float,
+:root[data-motion="reduced"] .toga-3d-shadow,
+:root[data-motion="reduced"] .toga-3d-orbit,
+:root[data-motion="reduced"] .toga-tassel-sway,
+:root[data-motion="reduced"] .toga-glint-twinkle {
   animation: none !important;
+}
+
+/* Sculptural 3D Animated Toga Hat Floating Assistant Keyframes */
+@keyframes toga3dFloat {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotateX(6deg) rotateY(-10deg) rotateZ(-2deg);
+  }
+  25% {
+    transform: translate3d(0, -4.5px, 6px) rotateX(-5deg) rotateY(8deg) rotateZ(2deg);
+  }
+  50% {
+    transform: translate3d(0, -6px, 10px) rotateX(-7deg) rotateY(12deg) rotateZ(2.5deg);
+  }
+  75% {
+    transform: translate3d(0, -2.5px, 4px) rotateX(4deg) rotateY(-6deg) rotateZ(-1.5deg);
+  }
+}
+
+.toga-3d-float {
+  transform-style: preserve-3d;
+  will-change: transform;
+  animation: toga3dFloat 4.2s ease-in-out infinite;
+}
+
+@keyframes toga3dShadowPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(0.78);
+    opacity: 0.24;
+  }
+}
+
+.toga-3d-shadow {
+  will-change: transform, opacity;
+  animation: toga3dShadowPulse 4.2s ease-in-out infinite;
+}
+
+@keyframes toga3dOrbitSpin {
+  0% {
+    transform: rotateX(70deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(70deg) rotateZ(360deg);
+  }
+}
+
+.toga-3d-orbit {
+  will-change: transform;
+  animation: toga3dOrbitSpin 9s linear infinite;
+}
+
+@keyframes togaTasselSway {
+  0%, 100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+.toga-tassel-sway {
+  transform-box: fill-box;
+  transform-origin: top center;
+  will-change: transform;
+  animation: togaTasselSway 2.6s ease-in-out infinite;
+}
+
+@keyframes togaGlintTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(22deg);
+  }
+}
+
+.toga-glint-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: togaGlintTwinkle 2.8s ease-in-out infinite;
 }
 
 /* Very subtle GPU-composited hero ambient light movement (low contrast so text stays crisp) */

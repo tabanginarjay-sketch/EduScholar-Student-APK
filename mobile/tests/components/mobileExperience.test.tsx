@@ -161,7 +161,7 @@ describe('Mobile Components: Navigation, Pull-to-Refresh, Loading, Error & Offli
     });
   });
 
-  it('opens AskGovServeAssistant morphing panel with honest planned-backend notice and closes cleanly', async () => {
+  it('opens the 3D Toga AskGovServeAssistant live chat panel and closes cleanly', async () => {
     const user = userEvent.setup();
     render(
       <MotionConfig reducedMotion="always">
@@ -175,8 +175,8 @@ describe('Mobile Components: Navigation, Pull-to-Refresh, Loading, Error & Offli
     await user.click(trigger);
 
     expect(await screen.findByRole('dialog', { name: /Ask GovServe Assistant/i })).toBeInTheDocument();
-    expect(screen.getByText(/AI Backend Pending Connection/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Message QCYDO Support Desk/i })).toBeInTheDocument();
+    expect(screen.getByText(/Live Scholar AI/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Ask GovServe a question/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Close Ask GovServe/i }));
     expect(
