@@ -15,12 +15,26 @@ import {
   User as UserIcon,
   MapPin,
   GraduationCap,
+  ShieldCheck,
+  AlertCircle,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { getInitials } from '../utils/sixStage';
 import { compressProfilePhoto } from '../utils/imageCompress';
 import { tapHaptic } from '../utils/serverConfig';
+import {
+  QC_DISTRICTS_CATALOG,
+  findOfficialQcBarangay,
+  findOfficialQcSchool,
+  validateQcStreetAddress,
+  formatOfficialQcAddress,
+} from '../data/qcDirectory';
+import {
+  QcSchoolPickerField,
+  QcBarangayPickerField,
+} from '../components/QcLocationPickers';
 import {
   SubScreenHeader,
   MobileCard,
@@ -61,18 +75,23 @@ export const ProfileScreen: React.FC = () => {
 
   const activeAvatar = previewAvatar ?? user?.avatar ?? null;
 
+  const matchedSchool = useMemo(() => findOfficialQcSchool(department), [department]);
+  const matchedBarangay = useMemo(() => findOfficialQcBarangay(barangay), [barangay]);
+  const streetCheck = useMemo(() => validateQcStreetAddress(address), [address]);
+  const isResidencyVerified = Boolean(matchedBarangay && streetCheck.valid);
+
   const completeness = useMemo(() => {
     const checks = [
       Boolean(name.trim()),
       Boolean(phone.trim()),
-      Boolean(department.trim()),
+      Boolean(matchedSchool),
       Boolean(major.trim()),
-      Boolean(barangay.trim()),
-      Boolean(district.trim()),
+      Boolean(streetCheck.valid),
+      Boolean(matchedBarangay),
       Boolean(activeAvatar),
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  }, [name, phone, department, major, barangay, district, activeAvatar]);
+  }, [name, phone, matchedSchool, major, streetCheck.valid, matchedBarangay, activeAvatar]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
@@ -130,17 +149,38 @@ export const ProfileScreen: React.FC = () => {
       toast.error('Full name cannot be empty.');
       return;
     }
+
+    const officialSchool = findOfficialQcSchool(department);
+    if (!officialSchool) {
+      toast.error('Please select your school from the official Quezon City schools list.');
+      return;
+    }
+
+    const officialBgy = findOfficialQcBarangay(barangay);
+    if (!officialBgy) {
+      toast.error('Please select an official Quezon City barangay (Districts 1–6).');
+      return;
+    }
+
+    const addrValidation = validateQcStreetAddress(address);
+    if (!addrValidation.valid) {
+      toast.error(addrValidation.reason || 'Please enter a valid Quezon City street address.');
+      return;
+    }
+
     setSaving(true);
     try {
       await saveProfile({
         name: name.trim(),
         phone: phone.trim(),
-        department: department.trim(),
+        department: officialSchool.name,
         major: major.trim(),
         address: address.trim(),
-        barangay: barangay.trim(),
-        district: district.trim(),
+        barangay: officialBgy.barangay,
+        district: officialBgy.district,
         city: 'Quezon City',
+        province: 'Metro Manila',
+        zipCode: officialBgy.zipCode,
       });
     } finally {
       setSaving(false);
@@ -336,25 +376,25 @@ export const ProfileScreen: React.FC = () => {
           </MobileCard>
 
           <MobileCard className="p-4 space-y-3.5">
-            <div className="flex items-center gap-2 text-primary">
-              <GraduationCap className="h-4 w-4" />
-              <h3 className="font-heading font-extrabold text-sm text-foreground">
-                School &amp; Course Details
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-primary">
+                <GraduationCap className="h-4 w-4" />
+                <h3 className="font-heading font-extrabold text-sm text-foreground">
+                  School &amp; Course Details
+                </h3>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-[10px] font-extrabold text-primary">
+                QC Schools Only
+              </span>
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-muted block mb-1">
-                School / University
-              </label>
-              <input
-                type="text"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                placeholder="e.g., Quezon City University"
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
-              />
-            </div>
+            <QcSchoolPickerField
+              value={department}
+              onChange={(schoolName) => setDepartment(schoolName)}
+              label="School / University (Quezon City)"
+              required
+              testId="profile-qc-school-picker"
+            />
 
             <div>
               <label className="text-xs font-bold text-muted block mb-1">Course / Strand</label>
@@ -362,59 +402,119 @@ export const ProfileScreen: React.FC = () => {
                 type="text"
                 value={major}
                 onChange={(e) => setMajor(e.target.value)}
-                placeholder="e.g., BS Information Technology"
+                placeholder="e.g., BS Information Technology / STEM"
                 className="w-full min-h-[44px] px-3.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
               />
             </div>
           </MobileCard>
 
           <MobileCard className="p-4 space-y-3.5">
-            <div className="flex items-center gap-2 text-primary">
-              <MapPin className="h-4 w-4" />
-              <h3 className="font-heading font-extrabold text-sm text-foreground">
-                Quezon City Residency
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-primary">
+                <MapPin className="h-4 w-4" />
+                <h3 className="font-heading font-extrabold text-sm text-foreground">
+                  Quezon City Residency
+                </h3>
+              </div>
+              {isResidencyVerified ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                  <ShieldCheck className="h-3 w-3" /> QC Verified
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/30 text-[10px] font-extrabold text-amber-700 dark:text-amber-300">
+                  QC Only
+                </span>
+              )}
+            </div>
+
+            {/* Locked Municipality Indicator */}
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/8 dark:bg-blue-500/12 border border-blue-300/40 dark:border-blue-400/20">
+              <div className="flex items-center gap-2 min-w-0">
+                <Lock className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="text-[11px] font-bold text-foreground truncate">
+                  Quezon City, Metro Manila
+                </span>
+              </div>
+              <span className="text-[10px] font-extrabold text-primary shrink-0">
+                ZIP {matchedBarangay?.zipCode || '1100–1128'}
+              </span>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-muted block mb-1">Street Address</label>
+              <label className="text-xs font-bold text-muted block mb-1">
+                House / Unit No. &amp; Street (Inside QC) *
+              </label>
               <input
                 type="text"
+                data-testid="profile-qc-street-input"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="House No., Street, Subdivision"
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
+                placeholder="e.g., Blk 4 Lot 12, Commonwealth Ave."
+                className={`w-full min-h-[44px] px-3.5 rounded-xl bg-background border text-sm text-foreground focus:outline-none ${
+                  address.trim() && !streetCheck.valid
+                    ? 'border-amber-400/90 focus:border-amber-500'
+                    : 'border-border focus:border-primary'
+                }`}
               />
+              {address.trim() && !streetCheck.valid && (
+                <p className="mt-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 flex items-start gap-1.5 leading-snug">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>{streetCheck.reason}</span>
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
+              <QcBarangayPickerField
+                value={barangay}
+                districtFilter={district}
+                onSelect={(entry) => {
+                  setBarangay(entry.barangay);
+                  setDistrict(entry.district);
+                }}
+                label="QC Barangay"
+                required
+                testId="profile-qc-barangay-picker"
+              />
               <div>
-                <label className="text-xs font-bold text-muted block mb-1">Barangay</label>
-                <input
-                  type="text"
-                  value={barangay}
-                  onChange={(e) => setBarangay(e.target.value)}
-                  placeholder="e.g., Commonwealth"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted block mb-1">District</label>
+                <label className="text-xs font-bold text-muted block mb-1">QC District *</label>
                 <select
+                  data-testid="profile-qc-district-select"
                   value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
+                  onChange={(e) => {
+                    const nextDist = e.target.value;
+                    setDistrict(nextDist);
+                    const currentBgy = findOfficialQcBarangay(barangay);
+                    if (currentBgy && nextDist && currentBgy.district !== nextDist) {
+                      setBarangay('');
+                    }
+                  }}
                   className="w-full min-h-[44px] px-3 rounded-xl bg-background border border-border text-xs font-semibold text-foreground focus:outline-none focus:border-primary"
                 >
                   <option value="">Select District</option>
-                  <option value="District 1">District 1</option>
-                  <option value="District 2">District 2</option>
-                  <option value="District 3">District 3</option>
-                  <option value="District 4">District 4</option>
-                  <option value="District 5">District 5</option>
-                  <option value="District 6">District 6</option>
+                  {QC_DISTRICTS_CATALOG.map((d) => (
+                    <option key={d.district} value={d.district}>
+                      {d.district}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
+
+            {/* Live Official QC Residency Address Preview */}
+            {isResidencyVerified && (
+              <div className="px-3 py-2.5 rounded-xl bg-emerald-500/8 dark:bg-emerald-500/12 border border-emerald-500/25 flex items-start gap-2">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    Verified Quezon City Address
+                  </p>
+                  <p className="text-[11.5px] font-semibold text-foreground leading-snug mt-0.5">
+                    {formatOfficialQcAddress(address, barangay, district)}
+                  </p>
+                </div>
+              </div>
+            )}
           </MobileCard>
 
           <MobileButton type="submit" size="lg" className="w-full" loading={saving}>

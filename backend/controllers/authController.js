@@ -6,6 +6,11 @@ const userModel = require('../models/userModel');
 const otpModel = require('../models/otpModel');
 const emailService = require('../services/emailService');
 const { validateStandardPassword } = require('../utils/passwordValidator');
+const {
+  resolveOfficialQcBarangay,
+  resolveOfficialQcSchool,
+  validateQcStreetAddress,
+} = require('../utils/qcValidation');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'eduscholar_secure_jwt_production_secret_2026';
 
@@ -637,6 +642,56 @@ const updateProfile = async (req, res) => {
         return res.status(413).json({ message: 'Profile photo is too large. Please pick a smaller image.' });
       }
       payload.avatar = trimmed;
+    }
+
+    if (payload.zipCode !== undefined && payload.zip_code === undefined) {
+      payload.zip_code = String(payload.zipCode).trim();
+    }
+
+    // Enforce Quezon City school & residency rules for student profile updates
+    if (req.user?.role === 'student') {
+      if (payload.department !== undefined && String(payload.department).trim() !== '') {
+        const officialSchool = resolveOfficialQcSchool(payload.department);
+        if (!officialSchool) {
+          return res.status(400).json({
+            message: 'Please select an official Quezon City school from the accredited directory.',
+          });
+        }
+        payload.department = officialSchool;
+      }
+
+      if (payload.barangay !== undefined && String(payload.barangay).trim() !== '') {
+        const officialBgy = resolveOfficialQcBarangay(payload.barangay);
+        if (!officialBgy) {
+          return res.status(400).json({
+            message: 'Please select an official Quezon City barangay (Districts 1–6).',
+          });
+        }
+        payload.barangay = officialBgy.barangay;
+        payload.district = officialBgy.district;
+        payload.city = 'Quezon City';
+        payload.province = 'Metro Manila';
+        payload.zip_code = officialBgy.zipCode;
+      }
+
+      if (payload.address !== undefined && String(payload.address).trim() !== '') {
+        const addrCheck = validateQcStreetAddress(payload.address);
+        if (!addrCheck.valid) {
+          return res.status(400).json({ message: addrCheck.message });
+        }
+        payload.address = String(payload.address).trim();
+        payload.city = 'Quezon City';
+        payload.province = 'Metro Manila';
+      }
+
+      if (payload.city !== undefined && String(payload.city).trim() !== '') {
+        if (String(payload.city).trim().toLowerCase() !== 'quezon city') {
+          return res.status(400).json({
+            message: 'EduScholar QCYDO residency is restricted strictly to Quezon City.',
+          });
+        }
+        payload.city = 'Quezon City';
+      }
     }
 
     const updated = await userModel.updateProfile(req.user.id, payload);

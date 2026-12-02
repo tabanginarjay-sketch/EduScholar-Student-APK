@@ -25,6 +25,8 @@ export interface StudentUser {
   district?: string;
   barangay?: string;
   city?: string;
+  province?: string;
+  zipCode?: string;
   mpinEnabled?: boolean;
   status?: string;
 }

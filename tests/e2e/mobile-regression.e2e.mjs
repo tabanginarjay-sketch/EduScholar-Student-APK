@@ -1216,6 +1216,97 @@ async function run() {
       }
     }
 
+    // Verify Student Profile Quezon City School Picker & Strict QC Residency Restrictions
+    await cdp.send('Page.navigate', { url: `${origin}/profile` });
+    await cdp.evalExpr(`
+      new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const check = () => {
+          if (document.querySelector('[data-testid="profile-qc-school-picker"]') && document.querySelector('[data-testid="profile-qc-barangay-picker"]')) {
+            return resolve(true);
+          }
+          if (Date.now() - t0 > 9000) return reject(new Error('Profile QC pickers did not mount'));
+          setTimeout(check, 80);
+        };
+        check();
+      })
+    `);
+    await new Promise((r) => setTimeout(r, 350));
+
+    // Open QC School Picker, search "UP Diliman", capture screenshot, select it
+    await cdp.evalExpr(`document.querySelector('[data-testid="profile-qc-school-picker"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 380));
+    await cdp.evalExpr(`(() => {
+      const inp = document.querySelector('input[aria-label="Search Quezon City schools"]');
+      if (!inp) return;
+      const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      d.set.call(inp, 'UP Diliman');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 250));
+    if (screenshotDir) {
+      const sSchoolPicker = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'profile_qc_school_picker.png'), Buffer.from(sSchoolPicker.data, 'base64'));
+    }
+    await cdp.evalExpr(`Array.from(document.querySelectorAll('[data-qc-picker-open="true"] button')).find((b) => /University of the Philippines Diliman/i.test(b.innerText))?.click()`);
+    await new Promise((r) => setTimeout(r, 350));
+
+    // Open QC Barangay Picker, search "Commonwealth", capture screenshot, select it -> verifies District auto-updates to District 2
+    await cdp.evalExpr(`document.querySelector('[data-testid="profile-qc-barangay-picker"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 380));
+    await cdp.evalExpr(`(() => {
+      const inp = document.querySelector('input[aria-label="Search Quezon City barangays"]');
+      if (!inp) return;
+      const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      d.set.call(inp, 'Commonwealth');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 250));
+    if (screenshotDir) {
+      const sBgyPicker = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'profile_qc_barangay_picker.png'), Buffer.from(sBgyPicker.data, 'base64'));
+    }
+    await cdp.evalExpr(`Array.from(document.querySelectorAll('[data-qc-picker-open="true"] button')).find((b) => /Brgy\\. Commonwealth/i.test(b.innerText))?.click()`);
+    await new Promise((r) => setTimeout(r, 350));
+
+    const autoDist = await cdp.evalExpr(`document.querySelector('[data-testid="profile-qc-district-select"]')?.value`);
+    if (autoDist !== 'District 2') {
+      throw new Error(`Expected District to auto-update to District 2 after picking Commonwealth, got ${autoDist}`);
+    }
+
+    // Verify non-QC city is flagged, then enter a valid QC street address & save
+    await cdp.evalExpr(`(() => {
+      const inp = document.querySelector('[data-testid="profile-qc-street-input"]');
+      const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      d.set.call(inp, '123 Ayala Ave., Makati');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 200));
+    const nonQcWarn = await cdp.evalExpr(`document.body.innerText.includes('outside Quezon City')`);
+    if (!nonQcWarn) {
+      throw new Error('Expected non-QC street address warning when entering Makati');
+    }
+
+    await cdp.evalExpr(`(() => {
+      const inp = document.querySelector('[data-testid="profile-qc-street-input"]');
+      const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      d.set.call(inp, 'Blk 4 Lot 12, Commonwealth Ave.');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 250));
+    await cdp.evalExpr(`document.querySelector('[data-testid="profile-qc-school-picker"]')?.scrollIntoView({ behavior: 'instant', block: 'center' })`);
+    await new Promise((r) => setTimeout(r, 250));
+    const hasVerifiedPreview = await cdp.evalExpr(`/Verified Quezon City Address/i.test(document.body.innerText) && document.body.innerText.includes('Quezon City 1121')`);
+    if (!hasVerifiedPreview) {
+      throw new Error('Expected Verified Quezon City Address preview with ZIP 1121');
+    }
+    if (screenshotDir) {
+      const sProfileQc = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(screenshotDir, 'profile_qc_residency.png'), Buffer.from(sProfileQc.data, 'base64'));
+    }
+    await cdp.evalExpr(`document.querySelector('form button[type="submit"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 700));
+
     // WebAuthn Passkey enrollment in Settings + Passwordless 1-Tap Sign In
     await cdp.send('Page.navigate', { url: `${origin}/settings` });
     await cdp.evalExpr(

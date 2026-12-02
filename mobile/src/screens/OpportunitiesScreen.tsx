@@ -39,6 +39,15 @@ import type {
 import { formatCurrency, formatShortDate, daysUntil } from '../utils/sixStage';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
+  QC_DISTRICTS_CATALOG,
+  findOfficialQcBarangay,
+  findOfficialQcSchool,
+} from '../data/qcDirectory';
+import {
+  QcSchoolPickerField,
+  QcBarangayPickerField,
+} from '../components/QcLocationPickers';
+import {
   SubScreenHeader,
   MobileCard,
   StatusPill,
@@ -733,18 +742,14 @@ export const OpportunitiesScreen: React.FC = () => {
 
               {wizardStep === 1 ? (
                 <div className="space-y-3">
-                  <div>
-                    <label className="text-xs font-bold text-foreground block mb-1">
-                      School / University *
-                    </label>
-                    <input
-                      type="text"
-                      value={school}
-                      onChange={(e) => setSchool(e.target.value)}
-                      placeholder="e.g., Quezon City University"
-                      className="w-full h-11 px-3.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary"
-                    />
-                  </div>
+                  <QcSchoolPickerField
+                    value={school}
+                    onChange={(schoolName) => setSchool(schoolName)}
+                    label="School / University (Quezon City)"
+                    required
+                    compact
+                    testId="apply-qc-school-picker"
+                  />
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
@@ -802,32 +807,37 @@ export const OpportunitiesScreen: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-xs font-bold text-foreground block mb-1">
-                        QC Barangay *
-                      </label>
-                      <input
-                        type="text"
-                        value={barangay}
-                        onChange={(e) => setBarangay(e.target.value)}
-                        placeholder="e.g., Commonwealth"
-                        className="w-full h-11 px-3.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary"
-                      />
-                    </div>
+                    <QcBarangayPickerField
+                      value={barangay}
+                      districtFilter={district}
+                      onSelect={(entry) => {
+                        setBarangay(entry.barangay);
+                        setDistrict(entry.district);
+                      }}
+                      label="QC Barangay"
+                      required
+                      compact
+                      testId="apply-qc-barangay-picker"
+                    />
                     <div>
                       <label className="text-xs font-bold text-foreground block mb-1">District</label>
                       <select
                         value={district}
-                        onChange={(e) => setDistrict(e.target.value)}
+                        onChange={(e) => {
+                          const nextDist = e.target.value;
+                          setDistrict(nextDist);
+                          const currentBgy = findOfficialQcBarangay(barangay);
+                          if (currentBgy && nextDist && currentBgy.district !== nextDist) {
+                            setBarangay('');
+                          }
+                        }}
                         className="w-full h-11 px-3 rounded-xl bg-background border border-border text-xs font-semibold focus:outline-none focus:border-primary"
                       >
-                        {['District 1', 'District 2', 'District 3', 'District 4', 'District 5', 'District 6'].map(
-                          (d) => (
-                            <option key={d} value={d}>
-                              {d}
-                            </option>
-                          )
-                        )}
+                        {QC_DISTRICTS_CATALOG.map((d) => (
+                          <option key={d.district} value={d.district}>
+                            {d.district}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -836,10 +846,19 @@ export const OpportunitiesScreen: React.FC = () => {
                     size="lg"
                     className="w-full mt-1"
                     onClick={() => {
-                      if (!school.trim() || !barangay.trim()) {
-                        toast.error('Please enter your School and QC Barangay.');
+                      const validSchool = findOfficialQcSchool(school);
+                      const validBgy = findOfficialQcBarangay(barangay);
+                      if (!validSchool) {
+                        toast.error('Please select a verified Quezon City school from the list.');
                         return;
                       }
+                      if (!validBgy) {
+                        toast.error('Please select an official Quezon City barangay (Districts 1–6).');
+                        return;
+                      }
+                      setSchool(validSchool.name);
+                      setBarangay(validBgy.barangay);
+                      setDistrict(validBgy.district);
                       setWizardStep(2);
                     }}
                   >

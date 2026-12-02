@@ -25,6 +25,7 @@ import { compressImageToDataUrl } from '../utils/imageCompress';
 import { formatByteSize } from '../utils/documentPdf';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { tapHaptic, hapticSuccess, hapticError } from '../utils/serverConfig';
+import { QcBarangayPickerField } from '../components/QcLocationPickers';
 import type { ScannedDocumentResult } from '../components/DocumentScannerModal';
 
 const DocumentScannerModal = lazy(() =>
@@ -415,16 +416,13 @@ export const RenewalScreen: React.FC = () => {
                     className="w-full h-11 px-3 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">QC Barangay</label>
-                  <input
-                    type="text"
-                    value={barangay}
-                    onChange={(e) => setBarangay(e.target.value)}
-                    placeholder="e.g. Batasan Hills"
-                    className="w-full h-11 px-3 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-primary"
-                  />
-                </div>
+                <QcBarangayPickerField
+                  value={barangay}
+                  onSelect={(entry) => setBarangay(entry.barangay)}
+                  label="QC Barangay"
+                  compact
+                  testId="renewal-qc-barangay-picker"
+                />
               </div>
             </MobileCard>
 
