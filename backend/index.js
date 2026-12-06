@@ -94,7 +94,16 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '15mb' }));
+app.use(
+  express.json({
+    limit: '15mb',
+    verify: (req, _res, buf) => {
+      if (buf && buf.length) {
+        req.rawBody = buf.toString('utf8');
+      }
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
 // Middleware: Ensure DB initialization on all hosting platforms (Railway, Localhost, Vercel)
@@ -165,6 +174,7 @@ const liveChatRoutes = require('./routes/liveChat');
 const workStudyRoutes = require('./routes/workStudy');
 const interopRoutes = require('./routes/interop');
 const assistantRoutes = require('./routes/assistant');
+const walletRoutes = require('./routes/wallets');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/opportunities', opportunityRoutes);
@@ -189,6 +199,7 @@ app.use('/api/portal-settings', portalSettingsRoutes);
 app.use('/api/live-chat', liveChatRoutes);
 app.use('/api/interop', interopRoutes);
 app.use('/api/assistant', assistantRoutes);
+app.use('/api/wallets', walletRoutes);
 
 app.get(['/api/health', '/health'], (req, res) => {
   res.json({

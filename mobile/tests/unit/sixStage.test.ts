@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  OFFICIAL_EIGHT_STAGES,
   OFFICIAL_SIX_STAGES,
+  resolveEightStageStatus,
   resolveSixStageStatus,
   formatCurrency,
   formatShortDate,
@@ -9,71 +11,116 @@ import {
 } from '../../src/utils/sixStage';
 import type { StudentApplication } from '../../src/types';
 
-const baseApp = (status: string, remarks?: string): StudentApplication => ({
+const baseApp = (status: string, remarks?: string, type = 'Scholarship'): StudentApplication => ({
   id: 101,
-  type: 'Scholarship',
+  type,
   program_name: 'QC Tertiary Academic Scholarship',
   status,
   remarks,
 });
 
-describe('Mobile Unit: sixStage scholarship status & formatting helpers', () => {
-  it('defines all 6 official QCYDO stages in sequential order', () => {
-    expect(OFFICIAL_SIX_STAGES).toHaveLength(6);
-    expect(OFFICIAL_SIX_STAGES.map((s) => s.stage)).toEqual([1, 2, 3, 4, 5, 6]);
+describe('Mobile Unit: eight-stage scholarship status & formatting helpers', () => {
+  it('defines all 8 official budget-to-payout stages in sequential order', () => {
+    expect(OFFICIAL_EIGHT_STAGES).toHaveLength(8);
+    expect(OFFICIAL_SIX_STAGES).toHaveLength(8);
+    expect(OFFICIAL_EIGHT_STAGES.map((s) => s.stage)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(OFFICIAL_EIGHT_STAGES[0].title).toBe('Apply');
+    expect(OFFICIAL_EIGHT_STAGES[3].title).toBe('Link Wallet');
+    expect(OFFICIAL_EIGHT_STAGES[7].title).toBe('Confirm & Reconcile');
   });
 
-  it('resolves every lifecycle stage accurately from backend application status', () => {
-    expect(resolveSixStageStatus(baseApp('Submitted'))).toMatchObject({
+  it('resolves every 8-stage lifecycle status accurately from backend application status', () => {
+    expect(resolveEightStageStatus(baseApp('Submitted'))).toMatchObject({
       currentStage: 1,
       completedStages: 1,
+      totalStages: 8,
       tone: 'info',
       isRejected: false,
       needsAction: false,
+      programKind: 'Scholarship',
     });
 
-    expect(resolveSixStageStatus(baseApp('Under Review'))).toMatchObject({
+    expect(resolveEightStageStatus(baseApp('Under Review'))).toMatchObject({
       currentStage: 2,
       completedStages: 1,
       tone: 'info',
     });
 
-    expect(resolveSixStageStatus(baseApp('School Endorsement Pending'))).toMatchObject({
+    expect(resolveEightStageStatus(baseApp('Verified'))).toMatchObject({
       currentStage: 3,
       completedStages: 2,
       tone: 'info',
     });
 
-    expect(resolveSixStageStatus(baseApp('Interview Scheduled'))).toMatchObject({
+    expect(resolveEightStageStatus(baseApp('Waitlisted'))).toMatchObject({
+      currentStage: 3,
+      completedStages: 2,
+      isWaitlisted: true,
+      tone: 'warning',
+    });
+
+    expect(resolveEightStageStatus(baseApp('Approved'))).toMatchObject({
       currentStage: 4,
       completedStages: 3,
+      needsWalletLink: true,
+      tone: 'success',
+    });
+
+    expect(resolveEightStageStatus(baseApp('Wallet Verified'))).toMatchObject({
+      currentStage: 5,
+      completedStages: 4,
+      payoutPhase: 'Pending',
+      tone: 'success',
+    });
+
+    expect(resolveEightStageStatus(baseApp('Scheduled'))).toMatchObject({
+      currentStage: 6,
+      completedStages: 6,
+      payoutPhase: 'Scheduled',
       tone: 'info',
     });
 
-    expect(resolveSixStageStatus(baseApp('Approved'))).toMatchObject({
-      currentStage: 5,
-      completedStages: 5,
+    expect(resolveEightStageStatus(baseApp('Released'))).toMatchObject({
+      currentStage: 7,
+      completedStages: 7,
+      payoutPhase: 'Released',
+      tone: 'success',
+    });
+
+    expect(resolveEightStageStatus(baseApp('Reconciled'))).toMatchObject({
+      currentStage: 8,
+      completedStages: 8,
+      payoutPhase: 'Reconciled',
       tone: 'success',
     });
 
     expect(resolveSixStageStatus(baseApp('Paid'))).toMatchObject({
-      currentStage: 6,
-      completedStages: 6,
+      currentStage: 8,
+      completedStages: 8,
+      payoutPhase: 'Reconciled',
       tone: 'success',
     });
   });
 
-  it('flags rejected and revision-needed applications with reviewer remarks', () => {
-    const rejected = resolveSixStageStatus(baseApp('Rejected', 'Did not meet GWA threshold.'));
+  it('flags rejected, returned-to-fix, and failed-transfer loop-back states cleanly', () => {
+    const rejected = resolveEightStageStatus(baseApp('Rejected', 'Did not meet GWA threshold.'));
     expect(rejected.isRejected).toBe(true);
     expect(rejected.tone).toBe('danger');
     expect(rejected.nextAction).toContain('GWA threshold');
 
-    const revision = resolveSixStageStatus(baseApp('For Revision', 'Re-upload clearer COR scan.'));
+    const revision = resolveEightStageStatus(baseApp('Returned to Fix', 'Re-upload clearer COR scan.'));
+    expect(revision.currentStage).toBe(2);
     expect(revision.needsAction).toBe(true);
     expect(revision.isRejected).toBe(false);
     expect(revision.tone).toBe('warning');
     expect(revision.nextAction).toContain('clearer COR');
+
+    const failedTransfer = resolveEightStageStatus(baseApp('Transfer Failed'));
+    expect(failedTransfer.currentStage).toBe(4);
+    expect(failedTransfer.isFailedTransfer).toBe(true);
+    expect(failedTransfer.needsWalletLink).toBe(true);
+    expect(failedTransfer.payoutPhase).toBe('Failed');
+    expect(failedTransfer.tone).toBe('warning');
   });
 
   it('formats PHP currency, dates, initials, and deadline urgency safely', () => {

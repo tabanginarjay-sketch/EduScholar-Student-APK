@@ -344,14 +344,24 @@ export const SessionLockScreen: React.FC = () => {
 
             {/* 4-Digit GCash-Style MPIN Pad */}
             {hasMpin ? (
-              <MpinPinPad
-                value={mpin}
-                onChange={(val) => void handleUnlockPinInput(val)}
-                disabled={busy || bioBusy}
-                loading={busy}
-                loadingLabel="Verifying MPIN..."
-                enableKeyboard
-              />
+              <div className="space-y-2.5">
+                <MpinPinPad
+                  value={mpin}
+                  onChange={(val) => void handleUnlockPinInput(val)}
+                  disabled={busy || bioBusy}
+                  loading={busy}
+                  loadingLabel="Verifying MPIN..."
+                  enableKeyboard
+                />
+                <button
+                  type="button"
+                  disabled={busy || bioBusy}
+                  onClick={handleSwitchAccount}
+                  className="w-full py-1.5 text-center text-xs font-bold text-[#1D4ED8] dark:text-sky-300 hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  Forgot MPIN? Sign in with Email &amp; Password
+                </button>
+              </div>
             ) : (
               <div className="space-y-2.5">
                 <MpinPinPad

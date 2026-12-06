@@ -505,13 +505,13 @@ export const HomeScreen: React.FC = () => {
   const studentIdNumber = scholarRecord?.student_id || user?.student_id || null;
   const grantAmount = activeApp?.amount || scholarRecord?.grant_amount || null;
   const progressPercent = resolved
-    ? Math.round((resolved.completedStages / 6) * 100)
+    ? Math.round((resolved.completedStages / 8) * 100)
     : 0;
   const currentStageMeta = resolved
-    ? OFFICIAL_SIX_STAGES[Math.max(0, Math.min(5, resolved.currentStage - 1))]
+    ? OFFICIAL_SIX_STAGES[Math.max(0, Math.min(7, resolved.currentStage - 1))]
     : null;
   const nextStageMeta =
-    resolved && resolved.currentStage < 6 && !resolved.isRejected
+    resolved && resolved.currentStage < 8 && !resolved.isRejected
       ? OFFICIAL_SIX_STAGES[resolved.currentStage]
       : null;
 
@@ -833,7 +833,7 @@ export const HomeScreen: React.FC = () => {
                       >
                         <div
                           data-testid="home-stage-track"
-                          className={`grid grid-cols-6 gap-1.5 ${
+                          className={`grid grid-cols-8 gap-1 ${
                             !prefersReduced && !resolved.isRejected && progressPercent > 0
                               ? 'stage-conduit-wave'
                               : ''
@@ -842,7 +842,7 @@ export const HomeScreen: React.FC = () => {
                           aria-valuenow={progressPercent}
                           aria-valuemin={0}
                           aria-valuemax={100}
-                          aria-label={`Application stage ${resolved.currentStage} of 6: ${currentStageMeta?.title || resolved.label}`}
+                          aria-label={`Application stage ${resolved.currentStage} of 8: ${currentStageMeta?.title || resolved.label}`}
                         >
                           {OFFICIAL_SIX_STAGES.map((stage) => {
                             const isCompleted =
@@ -872,7 +872,7 @@ export const HomeScreen: React.FC = () => {
 
                         <div className="flex items-center justify-between gap-2 text-[11.5px] leading-snug">
                           <span className="font-bold text-foreground truncate">
-                            Stage {resolved.currentStage} of 6 ·{' '}
+                            Stage {resolved.currentStage} of 8 ·{' '}
                             <span className="text-[#1D4ED8] dark:text-sky-300">
                               {currentStageMeta?.title || 'In Progress'}
                             </span>

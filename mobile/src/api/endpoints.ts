@@ -428,3 +428,134 @@ export const askGovServeAssistant = (payload: {
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   currentRoute?: string;
 }) => api.post<AssistantAskResponse>('/assistant/ask', payload);
+
+// ============================================================================
+// Stage 4: Real GCash & Maya Payout Wallet Linking & Status API
+// ============================================================================
+
+export type WalletProviderId = 'gcash' | 'maya';
+
+export type WalletVerificationStatus =
+  | 'verified'
+  | 'pending'
+  | 'identity_mismatch'
+  | 'unlinked'
+  | 'change_pending_review';
+
+export interface WalletProviderCapability {
+  provider: WalletProviderId;
+  displayName: 'GCash' | 'Maya';
+  description: string;
+  environment: 'sandbox' | 'production';
+  integrationMethod: string;
+  oauthConfigured: boolean;
+  payoutConfigured: boolean;
+  fallbackAvailable: boolean;
+  missingCredentials: string[];
+}
+
+export interface StudentPayoutWalletRecord {
+  id: number;
+  studentId: number;
+  applicationId: number | null;
+  provider: WalletProviderId;
+  providerName: 'GCash' | 'Maya';
+  linkingMethod: 'provider_oauth' | 'manual_fallback';
+  verificationStatus: WalletVerificationStatus;
+  walletMobileMasked: string | null;
+  accountHolderMasked: string | null;
+  identityMatchDetails?: Record<string, any>;
+  consentGrantedAt?: string | null;
+  verifiedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface StudentPayoutRecord {
+  transaction_reference: string;
+  application_id: number;
+  provider: WalletProviderId;
+  amount: number;
+  currency: string;
+  status:
+    | 'Pending Approval'
+    | 'Awaiting Processing'
+    | 'Processing'
+    | 'Successful'
+    | 'Failed'
+    | 'Reversed'
+    | 'Requires Reconciliation';
+  provider_transaction_reference: string | null;
+  initiated_at: string;
+  completed_at: string | null;
+  failure_reason: string | null;
+}
+
+export interface MyWalletStatusResponse {
+  wallets: StudentPayoutWalletRecord[];
+  primaryWallet: StudentPayoutWalletRecord | null;
+  activePayoutLock: {
+    locked: boolean;
+    transactionReference?: string;
+    status?: string;
+    provider?: WalletProviderId;
+    amount?: number;
+    message?: string;
+  };
+  payouts: StudentPayoutRecord[];
+}
+
+export const getWalletProviders = () =>
+  api.get<{ providers: WalletProviderCapability[]; privacyNotice: string }>('/wallets/providers');
+
+export const getMyWalletStatus = (applicationId?: number | string) =>
+  api.get<MyWalletStatusResponse>(
+    '/wallets/me',
+    applicationId ? { params: { applicationId } } : undefined
+  );
+
+export const startWalletLink = (payload: {
+  provider: WalletProviderId;
+  applicationId?: number | string;
+  redirectUri?: string;
+}) =>
+  api.post<{
+    sessionId: string;
+    provider: WalletProviderId;
+    environment: 'sandbox' | 'production';
+    authorizationUrl: string;
+    state: string;
+    expiresAt: string;
+  }>('/wallets/link/start', payload);
+
+export const completeWalletLinkCallback = (payload: {
+  provider: WalletProviderId;
+  state: string;
+  code?: string;
+  error?: string;
+  redirectUri?: string;
+}) =>
+  api.post<{ status: 'linked'; wallet: StudentPayoutWalletRecord }>(
+    '/wallets/link/callback',
+    payload
+  );
+
+export const cancelWalletLink = (provider?: WalletProviderId) =>
+  api.post<{ cancelled: boolean }>('/wallets/link/cancel', provider ? { provider } : {});
+
+export const submitFallbackWallet = (payload: {
+  provider: WalletProviderId;
+  accountHolderName: string;
+  mobileNumber: string;
+  applicationId?: number | string;
+}) =>
+  api.post<{
+    verificationStatus: 'pending';
+    message: string;
+    wallet: StudentPayoutWalletRecord;
+  }>('/wallets/fallback/submit', payload);
+
+export const unlinkStudentWallet = (walletId: number) =>
+  api.post<{ unlinked?: boolean; wallet?: StudentPayoutWalletRecord; message?: string }>(
+    `/wallets/${walletId}/unlink`
+  );

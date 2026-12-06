@@ -1,7 +1,7 @@
 {
   "version": 2,
-  "buildCommand": "npm --prefix frontend install && npm --prefix frontend run build",
-  "outputDirectory": "frontend/dist",
+  "buildCommand": "npm --prefix mobile install --include=dev && npm --prefix mobile run build && npm --prefix backend install",
+  "outputDirectory": "mobile/dist",
   "framework": "vite",
   "rewrites": [
     {
