@@ -130,19 +130,20 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
     void loadWalletData(false);
   }, [loadWalletData]);
 
-  // Handle OAuth2 callback query params if returning from GCash or Maya authorization
+  // Handle OAuth2 callback query params if returning from GCash or Maya authorization (Web & Native Deep Link)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const cbProvider = params.get('wallet_callback') as WalletProviderId | null;
-    const state = params.get('state');
-    const code = params.get('code');
-    const oauthError = params.get('error');
-
-    if (!cbProvider || !state || (cbProvider !== 'gcash' && cbProvider !== 'maya')) return;
-
     let active = true;
-    const processCallback = async () => {
+
+    const runCallbackFromSearch = async (rawSearch: string) => {
+      const params = new URLSearchParams(rawSearch);
+      const cbProvider = params.get('wallet_callback') as WalletProviderId | null;
+      const state = params.get('state');
+      const code = params.get('code');
+      const oauthError = params.get('error');
+
+      if (!cbProvider || !state || (cbProvider !== 'gcash' && cbProvider !== 'maya')) return;
+
       setConnectingProvider(cbProvider);
       setErrorBanner(null);
       setMismatchBanner(null);
@@ -171,16 +172,27 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
       } finally {
         if (active) {
           setConnectingProvider(null);
-          // Clean callback params from URL without reloading
           const cleanUrl = window.location.pathname;
           window.history.replaceState({}, '', cleanUrl);
         }
       }
     };
 
-    void processCallback();
+    if (window.location.search) {
+      void runCallbackFromSearch(window.location.search);
+    }
+
+    const onNativeDeepLink = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ search?: string }>).detail;
+      if (detail?.search) {
+        void runCallbackFromSearch(detail.search);
+      }
+    };
+
+    window.addEventListener('eduscholar:wallet-callback', onNativeDeepLink);
     return () => {
       active = false;
+      window.removeEventListener('eduscholar:wallet-callback', onNativeDeepLink);
     };
   }, [loadWalletData]);
 

@@ -146,49 +146,12 @@ export function inferProgramKind(app: StudentApplication | null | undefined): Pr
   return 'Scholarship';
 }
 
-const WALLET_STORAGE_KEY = 'eduscholar_linked_wallets_v1';
-
-export interface LinkedWalletRecord {
-  provider: 'GCash' | 'Maya';
-  accountName: string;
-  mobileNumber: string;
-  method: 'OTP' | 'PHP1_TEST';
-  verifiedAt: string;
-}
-
-export function getLinkedWalletForApp(appId?: number | string | null): LinkedWalletRecord | null {
-  if (!appId) return null;
-  try {
-    const raw = localStorage.getItem(WALLET_STORAGE_KEY);
-    if (!raw) return null;
-    const map = JSON.parse(raw) as Record<string, LinkedWalletRecord>;
-    return map[String(appId)] || null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveLinkedWalletForApp(
-  appId: number | string,
-  record: LinkedWalletRecord
-): void {
-  try {
-    const raw = localStorage.getItem(WALLET_STORAGE_KEY);
-    const map = raw ? (JSON.parse(raw) as Record<string, LinkedWalletRecord>) : {};
-    map[String(appId)] = record;
-    localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage restrictions
-  }
-}
-
 export function resolveEightStageStatus(
   app: StudentApplication | null | undefined
 ): ResolvedStageState {
   const raw = String(app?.status || 'Submitted').trim();
   const s = raw.toLowerCase();
   const programKind = inferProgramKind(app);
-  const localWallet = getLinkedWalletForApp(app?.id);
 
   // Rejected / Cancelled
   if (s.includes('reject') || s.includes('denied') || s.includes('cancel') || s.includes('disqual')) {
@@ -411,9 +374,7 @@ export function resolveEightStageStatus(
   }
 
   // Stage 3: Approved / Awarded -> Prompts Student for Stage 4 (Link Wallet)
-  // NOTE: Never mark a wallet verified from frontend localStorage; only server-verified status advances Stage 4.
   if (s.includes('approv') || s.includes('award') || s.includes('qualified')) {
-    void localWallet;
     return {
       rawStatus: raw,
       label: 'Approved — Link Wallet',

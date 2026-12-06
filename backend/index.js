@@ -42,16 +42,17 @@ app.use(
         manifestSrc: ["'self'"],
         connectSrc: [
           "'self'",
+          'https://eduscholar-mobile.vercel.app',
           'https://eduscholar.up.railway.app',
           'wss://eduscholar.up.railway.app',
           'https://eduscholar-6d8o.onrender.com',
           'wss://eduscholar-6d8o.onrender.com',
-          'https://*.vercel.app',
-          'wss://*.vercel.app',
           'http://localhost:5000',
           'ws://localhost:5000',
           'http://localhost:5173',
           'ws://localhost:5173',
+          'http://localhost:5174',
+          'ws://localhost:5174',
         ],
         workerSrc: ["'self'", 'blob:'],
         objectSrc: ["'none'"],
@@ -68,9 +69,14 @@ const host = '0.0.0.0';
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim())
   : [
+      'https://eduscholar-mobile.vercel.app',
       'https://eduscholar.up.railway.app',
       'https://eduscholar-6d8o.onrender.com',
+      'capacitor://localhost',
+      'http://localhost',
+      'https://localhost',
       'http://localhost:5173',
+      'http://localhost:5174',
       'http://localhost:3000',
       'http://localhost:5000',
       'http://127.0.0.1:5173',
@@ -82,14 +88,13 @@ app.use(
       if (!origin) return callback(null, true);
       if (
         allowedOrigins.includes(origin) ||
+        /^capacitor:\/\/localhost$/i.test(origin) ||
         /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
-        origin.endsWith('.railway.app') ||
-        origin.endsWith('.vercel.app') ||
-        origin.endsWith('.onrender.com')
+        /^https:\/\/eduscholar-mobile(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)
       ) {
         return callback(null, origin);
       }
-      return callback(null, origin);
+      return callback(new Error('Origin not allowed by CORS'));
     },
     credentials: true,
   })

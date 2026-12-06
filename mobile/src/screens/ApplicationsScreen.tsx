@@ -20,7 +20,6 @@ import type { StudentApplication } from '../types';
 import {
   OFFICIAL_EIGHT_STAGES,
   resolveEightStageStatus,
-  getLinkedWalletForApp,
   formatCurrency,
   formatShortDate,
 } from '../utils/sixStage';
@@ -510,7 +509,6 @@ export const ApplicationsScreen: React.FC = () => {
           {selected && (() => {
             const st = resolveEightStageStatus(selected);
             const stageMeta = OFFICIAL_EIGHT_STAGES[Math.max(0, Math.min(7, st.currentStage - 1))];
-            const linkedWallet = getLinkedWalletForApp(selected.id);
             const payoutSteps = ['Pending', 'Scheduled', 'Released', 'Reconciled'] as const;
             const activePayoutIdx = st.payoutPhase
               ? payoutSteps.indexOf(st.payoutPhase as (typeof payoutSteps)[number])
@@ -547,40 +545,33 @@ export const ApplicationsScreen: React.FC = () => {
                 </div>
 
                 {/* Stage 4: Link / Verify GCash or Maya Wallet */}
-                {(st.needsWalletLink || linkedWallet || st.currentStage >= 4) && (
+                {(st.needsWalletLink || st.currentStage >= 4) && (
                   <div className="p-3.5 rounded-2xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/30 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-bold text-foreground flex items-center gap-1.5">
                         <Wallet className="h-4 w-4 text-primary" />
                         Stage 4 · Payout Wallet
                       </p>
-                      <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
-                        {linkedWallet ? `${linkedWallet.provider} Verified` : 'Verification Required'}
+                      <span className="text-[10px] font-extrabold text-primary dark:text-sky-300">
+                        {st.currentStage > 4 ? 'Server Verified' : 'Action Available'}
                       </span>
                     </div>
-                    {linkedWallet ? (
-                      <p className="text-[11px] text-muted">
-                        Linked to <strong>{linkedWallet.provider}</strong> ({linkedWallet.mobileNumber}) ·{' '}
-                        {linkedWallet.accountName}. Locked once Treasury schedules payout.
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-muted">
-                        Link a fully verified GCash or Maya account matching your QCID name via OTP
-                        or ₱1 test deposit.
-                      </p>
-                    )}
+                    <p className="text-[11px] text-muted">
+                      Link your preferred GCash or Maya wallet matching your verified student profile
+                      to receive your scholarship allowance.
+                    </p>
                     <MobileButton
                       size="sm"
-                      variant={linkedWallet ? 'secondary' : 'primary'}
+                      variant={st.currentStage > 4 ? 'secondary' : 'primary'}
                       className="w-full"
                       onClick={() => setWalletSheetOpen(true)}
                     >
                       <Wallet className="h-3.5 w-3.5" />
                       {st.isFailedTransfer
-                        ? 'Re-link New GCash / Maya Wallet'
-                        : linkedWallet
-                          ? 'Update Linked Wallet'
-                          : 'Link & Verify GCash / Maya Wallet'}
+                        ? 'Re-link GCash / Maya Wallet'
+                        : st.currentStage > 4
+                          ? 'View or Manage Payout Wallet'
+                          : 'Manage GCash / Maya Payout Wallet'}
                     </MobileButton>
                   </div>
                 )}
@@ -682,7 +673,6 @@ export const ApplicationsScreen: React.FC = () => {
             appId={selected.id}
             studentFullName={user?.name || 'Student'}
             isReLink={resolveEightStageStatus(selected).isFailedTransfer}
-            existingWallet={getLinkedWalletForApp(selected.id)}
             onClose={() => setWalletSheetOpen(false)}
             onVerified={() => setWalletRev((v) => v + 1)}
           />

@@ -47,3 +47,15 @@ mobile/test-reports/
 .neon
 EduScholar_UI_Template/
 
+.vercel
+.env*
+
+# Android binaries, keystores, and TypeScript build caches
+*.apk
+*.aab
+*.jks
+*.keystore
+*.tsbuildinfo
+mobile/dist/
+mobile/android/app/build/
+mobile/android/.gradle/

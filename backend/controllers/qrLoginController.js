@@ -8,7 +8,7 @@ const { pool } = require('../config/db');
 const otpModel = require('../models/otpModel');
 const emailService = require('../services/emailService');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'eduscholar_secure_jwt_production_secret_2026';
+const { getJwtSecret } = require('../config/jwtSecret');
 const CHALLENGE_TTL_SECONDS = 120; // Short-lived 2-minute single-use challenge
 const MAX_VERIFY_ATTEMPTS = 5;
 
@@ -69,7 +69,7 @@ async function ensureQrAuthTables() {
 function generateToken(user) {
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role, name: user.name },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 }

@@ -25,6 +25,33 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Verified Android App Links for GCash / Maya Wallet OAuth Callbacks & QR Deep Links -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="eduscholar-mobile.vercel.app"
+                    android:pathPrefix="/applications" />
+                <data
+                    android:scheme="https"
+                    android:host="eduscholar-mobile.vercel.app"
+                    android:pathPrefix="/tracker" />
+                <data
+                    android:scheme="https"
+                    android:host="eduscholar-mobile.vercel.app"
+                    android:pathPrefix="/qr-login" />
+            </intent-filter>
+
+            <!-- Custom URI Scheme Fallback (eduscholar://wallet-callback?wallet_callback=gcash&...) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="eduscholar" />
+            </intent-filter>
+
         </activity>
 
         <provider

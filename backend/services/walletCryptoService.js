@@ -5,20 +5,15 @@ const ALGO = 'aes-256-gcm';
 const IV_BYTES = 12;
 const AUTH_TAG_BYTES = 16;
 
-let warnedDevKey = false;
-
 function getEncryptionKey() {
   const raw = process.env.WALLET_ENCRYPTION_KEY;
   if (raw && raw.trim().length >= 32) {
     return crypto.createHash('sha256').update(raw.trim()).digest();
   }
   if (process.env.NODE_ENV === 'production') {
-    if (!warnedDevKey) {
-      warnedDevKey = true;
-      console.warn(
-        '[walletCryptoService] WALLET_ENCRYPTION_KEY is not set; falling back to JWT_SECRET-derived key. Configure a dedicated 32+ char WALLET_ENCRYPTION_KEY in production.'
-      );
-    }
+    throw new Error(
+      '[walletCryptoService] CRITICAL: WALLET_ENCRYPTION_KEY (32+ chars) must be configured in production.'
+    );
   }
   const fallbackSeed =
     process.env.JWT_SECRET || 'eduscholar_wallet_dev_encryption_seed_do_not_use_in_prod';

@@ -21,7 +21,6 @@ import type { StudentApplication } from '../types';
 import {
   OFFICIAL_EIGHT_STAGES,
   resolveEightStageStatus,
-  getLinkedWalletForApp,
   formatShortDate,
   formatCurrency,
 } from '../utils/sixStage';
@@ -83,7 +82,6 @@ export const TrackerScreen: React.FC = () => {
   }, [subscribe, load]);
 
   const currentApp = applications[selectedIndex] || null;
-  const linkedWallet = currentApp ? getLinkedWalletForApp(currentApp.id) : null;
   const resolved = currentApp ? resolveEightStageStatus(currentApp) : null;
   void walletVersion;
   const pct = resolved ? Math.round((resolved.completedStages / 8) * 100) : 0;
@@ -420,7 +418,6 @@ export const TrackerScreen: React.FC = () => {
           appId={currentApp.id}
           studentFullName={user?.name || ''}
           isReLink={Boolean(resolved?.isFailedTransfer)}
-          existingWallet={linkedWallet}
           onClose={() => setWalletSheetOpen(false)}
           onVerified={() => {
             setWalletVersion((v) => v + 1);

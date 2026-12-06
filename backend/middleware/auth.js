@@ -2,7 +2,7 @@
 const jwt = require('jsonwebtoken');
 const { pool } = require('../config/db');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'eduscholar_secure_jwt_production_secret_2026';
+const { getJwtSecret } = require('../config/jwtSecret');
 
 const authMiddleware = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -18,7 +18,7 @@ const authMiddleware = async (req, res, next) => {
 
   try {
     // Standard secure JWT verification
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret());
     if (!decoded.name && decoded.id) {
       try {
         const uRes = await pool.query('SELECT name FROM users WHERE id = $1', [decoded.id]);

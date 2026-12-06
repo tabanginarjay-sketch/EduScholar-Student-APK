@@ -29,7 +29,8 @@ import {
   ensureNativePushRegistration,
 } from './utils/pushNotifications';
 import { playSound } from './utils/soundManager';
-import { hapticSelection } from './utils/serverConfig';
+import { hapticSelection, isNativeAndroid } from './utils/serverConfig';
+import { App as CapApp } from '@capacitor/app';
 
 // Eagerly loaded core startup & primary bottom-tab screens for instant 0ms tab switching
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
@@ -220,6 +221,65 @@ const AppStage: React.FC = () => {
   const navigationType = useNavigationType();
   const prevPathRef = useRef<string>(location.pathname);
   const [splashCovering, setSplashCovering] = useState<boolean>(() => !hasSeenLaunchSplash());
+
+  // Native Android App Links & Custom Scheme Deep-Link Routing (GCash / Maya OAuth & QR Login)
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    let disposed = false;
+    let removeListener: (() => void) | undefined;
+
+    const handleIncomingUrl = (rawUrl?: string | null) => {
+      if (!rawUrl || disposed) return;
+      try {
+        const parsed = new URL(rawUrl);
+        let targetPath = parsed.pathname || '/home';
+        if (parsed.protocol === 'eduscholar:') {
+          const hostPart = parsed.host ? `/${parsed.host}` : '';
+          targetPath =
+            hostPart === '/wallet-callback'
+              ? '/tracker'
+              : `${hostPart}${parsed.pathname === '/' ? '' : parsed.pathname}` || '/home';
+        }
+        const search = parsed.search || '';
+        const params = new URLSearchParams(search);
+        if (params.has('wallet_callback')) {
+          navigate(`/tracker${search}`, { replace: true });
+          window.dispatchEvent(
+            new CustomEvent('eduscholar:wallet-callback', { detail: { search } })
+          );
+          return;
+        }
+        navigate(`${targetPath}${search}`, { replace: true });
+      } catch {
+        // Ignore malformed external intents
+      }
+    };
+
+    void CapApp.getLaunchUrl()
+      .then((res) => {
+        if (res?.url) handleIncomingUrl(res.url);
+      })
+      .catch(() => {});
+
+    void CapApp.addListener('appUrlOpen', (event) => {
+      handleIncomingUrl(event.url);
+    })
+      .then((handle) => {
+        if (disposed) {
+          void handle.remove();
+        } else {
+          removeListener = () => {
+            void handle.remove();
+          };
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      removeListener?.();
+    };
+  }, [navigate]);
 
   // Native Android FCM Push Registration & Foreground / Tap Deep-Link Handling
   useEffect(() => {

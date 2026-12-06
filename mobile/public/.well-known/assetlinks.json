@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ph.gov.qc.eduscholar.student",
+      "sha256_cert_fingerprints": [
+        "FE:07:AF:01:8F:FD:1F:9E:96:AE:16:E9:7C:E7:9F:62:02:A6:11:FC:0F:48:34:64:0F:F0:94:5D:48:87:A1:AC"
+      ]
+    }
+  }
+]

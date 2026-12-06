@@ -12,12 +12,12 @@ const {
   validateQcStreetAddress,
 } = require('../utils/qcValidation');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'eduscholar_secure_jwt_production_secret_2026';
+const { getJwtSecret } = require('../config/jwtSecret');
 
 const generateToken = (user) => {
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role, name: user.name },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 };

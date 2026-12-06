@@ -15,7 +15,7 @@ const {
 } = require('@simplewebauthn/server');
 const { pool } = require('../config/db');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'eduscholar_secure_jwt_production_secret_2026';
+const { getJwtSecret } = require('../config/jwtSecret');
 const RP_NAME = 'EduScholar Student';
 const CHALLENGE_TTL_SECONDS = 120; // 2-minute single-use WebAuthn challenge
 // ES256 (-7) and RS256 (-257): universally supported across iOS Face ID, Android Biometrics, Windows Hello & macOS Touch ID
@@ -75,7 +75,7 @@ async function ensurePasskeyTables() {
 function generateToken(user) {
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role, name: user.name },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 }
