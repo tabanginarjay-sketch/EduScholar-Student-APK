@@ -135,10 +135,20 @@ export interface DocumentValidationIssue {
 
 export interface DocumentValidationResult {
   accepted: boolean;
-  verificationStatus: 'accepted_for_review' | 'needs_manual_review' | 'rejected' | 'verified';
+  verificationStatus:
+    | 'accepted_for_review'
+    | 'needs_manual_review'
+    | 'needs_resubmission'
+    | 'rejected'
+    | 'verified';
+  requiredDocument?: string;
+  detectedContent?: string;
+  documentMatch?: 'passed' | 'failed' | 'uncertain';
+  visionProvider?: string;
   detectedCategory: string;
   detectionConfidence: number;
   qualityScore: number;
+  checks?: Record<string, any> | null;
   issues: DocumentValidationIssue[];
   flags?: {
     pageCount?: number | null;

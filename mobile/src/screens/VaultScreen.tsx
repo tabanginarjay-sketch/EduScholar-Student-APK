@@ -1337,24 +1337,44 @@ export const VaultScreen: React.FC = () => {
             </div>
           </div>
 
-          {/* Actionable Validation Feedback Banner (when a scanned upload is rejected) */}
+          {/* Actionable Validation Feedback Banner (when a scanned upload is rejected or needs resubmission) */}
           {!uploadOpen && validationFeedback && (
             <LiquidGlassCard className="p-3.5 border-rose-300/80 dark:border-rose-800/60 bg-rose-50/90 dark:bg-rose-950/35 space-y-2">
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="h-4.5 w-4.5 text-rose-600 dark:text-rose-300 shrink-0 mt-0.5" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-xs font-extrabold text-rose-800 dark:text-rose-200">
-                    Document Rejected During Screening
+                    {validationFeedback.validation?.verificationStatus === 'needs_resubmission'
+                      ? 'Needs Resubmission — Unreadable Document'
+                      : 'REJECTED — Wrong Document Uploaded'}
                   </p>
-                  <p className="text-[11px] text-rose-700 dark:text-rose-200/90 leading-relaxed mt-0.5">
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px] bg-white/75 dark:bg-black/25 rounded-xl p-2 border border-rose-200/70 dark:border-rose-800/50">
+                    <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Uploaded File:</span>
+                    <span className="text-rose-950 dark:text-rose-100 font-bold truncate">{validationFeedback.fileName}</span>
+                    <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Required Document:</span>
+                    <span className="text-rose-950 dark:text-rose-100 font-bold truncate">
+                      {validationFeedback.validation?.requiredDocument || validationFeedback.expectedCategory}
+                    </span>
+                    <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Detected Content:</span>
+                    <span className="text-rose-950 dark:text-rose-100 font-bold truncate">
+                      {validationFeedback.validation?.detectedContent ||
+                        validationFeedback.validation?.detectedCategory ||
+                        'Unrecognized / Not a Document'}
+                    </span>
+                    <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Document Match:</span>
+                    <span className="text-rose-700 dark:text-rose-300 font-extrabold uppercase">
+                      {validationFeedback.validation?.documentMatch || 'failed'}
+                    </span>
+                    <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Validation Status:</span>
+                    <span className="text-rose-700 dark:text-rose-300 font-extrabold">
+                      {validationFeedback.validation?.verificationStatus === 'needs_resubmission'
+                        ? 'Needs Resubmission'
+                        : 'Rejected'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-rose-700 dark:text-rose-200/90 leading-relaxed">
                     {validationFeedback.message}
                   </p>
-                  {validationFeedback.validation?.detectedCategory && (
-                    <p className="text-[10.5px] font-bold text-rose-800/90 dark:text-rose-200/80 mt-1">
-                      Detected: {validationFeedback.validation.detectedCategory} • Required:{' '}
-                      {validationFeedback.expectedCategory}
-                    </p>
-                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2 pt-0.5">
@@ -1676,19 +1696,39 @@ export const VaultScreen: React.FC = () => {
                   <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-300 shrink-0 mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-extrabold text-rose-800 dark:text-rose-200">
-                      Document Could Not Be Accepted
-                    </p>
-                    <p className="text-[11px] text-rose-700 dark:text-rose-200/90 leading-relaxed mt-0.5">
-                      {validationFeedback.message}
+                      {validationFeedback.validation?.verificationStatus === 'needs_resubmission'
+                        ? 'Needs Resubmission — Unreadable Document'
+                        : 'REJECTED — Wrong Document Uploaded'}
                     </p>
                   </div>
                 </div>
-                {validationFeedback.validation?.detectedCategory && (
-                  <p className="text-[10.5px] font-bold text-rose-800/90 dark:text-rose-200/80">
-                    Detected: {validationFeedback.validation.detectedCategory} • Required:{' '}
-                    {validationFeedback.expectedCategory}
-                  </p>
-                )}
+                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px] bg-white/80 dark:bg-black/25 rounded-xl p-2 border border-rose-200/70 dark:border-rose-800/50">
+                  <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Uploaded File:</span>
+                  <span className="text-rose-950 dark:text-rose-100 font-bold truncate">{validationFeedback.fileName}</span>
+                  <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Required Document:</span>
+                  <span className="text-rose-950 dark:text-rose-100 font-bold truncate">
+                    {validationFeedback.validation?.requiredDocument || validationFeedback.expectedCategory}
+                  </span>
+                  <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Detected Content:</span>
+                  <span className="text-rose-950 dark:text-rose-100 font-bold truncate">
+                    {validationFeedback.validation?.detectedContent ||
+                      validationFeedback.validation?.detectedCategory ||
+                      'Unrecognized / Not a Document'}
+                  </span>
+                  <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Document Match:</span>
+                  <span className="text-rose-700 dark:text-rose-300 font-extrabold uppercase">
+                    {validationFeedback.validation?.documentMatch || 'failed'}
+                  </span>
+                  <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Validation Status:</span>
+                  <span className="text-rose-700 dark:text-rose-300 font-extrabold">
+                    {validationFeedback.validation?.verificationStatus === 'needs_resubmission'
+                      ? 'Needs Resubmission'
+                      : 'Rejected'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-rose-700 dark:text-rose-200/90 leading-relaxed">
+                  {validationFeedback.message}
+                </p>
                 {validationFeedback.validation?.issues?.slice(0, 2).map((issue, idx) =>
                   issue.fixHint ? (
                     <p

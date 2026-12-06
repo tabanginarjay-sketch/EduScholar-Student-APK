@@ -10,6 +10,11 @@
 
 const crypto = require('crypto');
 const zlib = require('zlib');
+const {
+  VISION_CONFIDENCE_THRESHOLD,
+  analyzeImagePixels,
+  analyzeWithGeminiVision,
+} = require('./documentVisualService');
 
 const MAX_DOCUMENT_BYTES = Number(process.env.MAX_DOCUMENT_BYTES || 10 * 1024 * 1024); // 10 MB default
 const MIN_DOCUMENT_BYTES = 64;
@@ -466,7 +471,70 @@ function redactOcrSummary(text, maxLen = 220) {
  *   userMessage: string,
  * }
  */
-function validateUploadedDocument({
+const FAMILY_LABELS = {
+  school_id: 'Valid School ID / Resident ID',
+  cor: 'Certificate of Registration (COR)',
+  enrollment: 'Certificate of Enrollment',
+  report_card: 'Report Card / Form 138',
+  transcript: 'Certificate of Grades (COG) / Transcript',
+  birth_cert: 'Birth Certificate (PSA/NSO)',
+  residency: 'Barangay Certificate of Residency',
+  income: 'Proof of Income / Indigency',
+  endorsement: 'Endorsement / Recommendation Letter',
+  not_a_document: 'Unrecognized / Not a Document',
+  uncertain: 'Unrecognized / Uncertain Document',
+};
+
+function buildValidationChecks({
+  fileIntegrity,
+  visualRecognition,
+  documentTypeRecognition,
+  requirementMatching,
+  ocrExtraction,
+  imageQuality,
+  authenticityScreening,
+}) {
+  return {
+    fileIntegrity: fileIntegrity || { passed: false, status: 'failed' },
+    visualRecognition: visualRecognition || {
+      passed: false,
+      status: 'skipped',
+      provider: 'none',
+      detectedContent: 'Not analyzed',
+      isDocument: false,
+      confidence: 0,
+    },
+    documentTypeRecognition: documentTypeRecognition || {
+      passed: false,
+      status: 'skipped',
+      detectedFamily: 'uncertain',
+      detectedCategory: 'Unrecognized / Not a Document',
+      confidence: 0,
+    },
+    requirementMatching: requirementMatching || {
+      passed: false,
+      status: 'failed',
+      requiredCategory: '',
+      detectedCategory: 'Unrecognized / Not a Document',
+    },
+    ocrExtraction: ocrExtraction || {
+      passed: false,
+      status: 'skipped',
+      hasText: false,
+      summary: '',
+    },
+    imageQuality: imageQuality || { passed: false, status: 'skipped', qualityScore: 0 },
+    authenticityScreening: authenticityScreening || {
+      passed: true,
+      status: 'not_applicable',
+      duplicateDetected: false,
+      nameMatched: null,
+      note: 'Automated screening assists staff review only and cannot prove document authenticity.',
+    },
+  };
+}
+
+function validateUploadedDocumentCore({
   fileData,
   fileName = '',
   declaredMimeType = '',
@@ -474,7 +542,9 @@ function validateUploadedDocument({
   studentProfile = null,
   clientQuality = null,
   existingHashMatch = null,
+  visionResult = null,
 }) {
+  const expected = mapExpectedCategoryToFamily(expectedCategory);
   const issues = [];
   const flags = {
     pageCount: null,
@@ -490,15 +560,23 @@ function validateUploadedDocument({
     return {
       accepted: false,
       verificationStatus: 'rejected',
+      requiredDocument: expected.label,
+      detectedContent: 'Invalid Filename',
+      documentMatch: 'failed',
+      visionProvider: 'local-file-integrity',
       detectedFormat: null,
       verifiedMimeType: null,
       safeFilename: null,
       fileHash: '',
       byteSize: 0,
-      detectedCategory: 'Rejected (Invalid Filename)',
+      detectedCategory: 'Unrecognized / Not a Document',
       detectionConfidence: 0,
       qualityScore: 0,
       ocrSummary: '',
+      checks: buildValidationChecks({
+        fileIntegrity: { passed: false, status: 'failed', reason: 'Filename contains disallowed path characters.' },
+        requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+      }),
       issues: [
         {
           code: 'invalid_filename',
@@ -521,15 +599,23 @@ function validateUploadedDocument({
     return {
       accepted: false,
       verificationStatus: 'rejected',
+      requiredDocument: expected.label,
+      detectedContent: 'Empty / Unreadable File',
+      documentMatch: 'failed',
+      visionProvider: 'local-file-integrity',
       detectedFormat: null,
       verifiedMimeType: null,
       safeFilename: null,
       fileHash,
       byteSize,
-      detectedCategory: 'Empty / Unreadable File',
+      detectedCategory: 'Unrecognized / Not a Document',
       detectionConfidence: 0,
       qualityScore: 0,
       ocrSummary: '',
+      checks: buildValidationChecks({
+        fileIntegrity: { passed: false, status: 'failed', byteSize, reason: 'File is empty or incomplete.' },
+        requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+      }),
       issues: [
         {
           code: 'empty_file',
@@ -548,15 +634,23 @@ function validateUploadedDocument({
     return {
       accepted: false,
       verificationStatus: 'rejected',
+      requiredDocument: expected.label,
+      detectedContent: 'Oversized File',
+      documentMatch: 'failed',
+      visionProvider: 'local-file-integrity',
       detectedFormat: null,
       verifiedMimeType: null,
       safeFilename: null,
       fileHash,
       byteSize,
-      detectedCategory: 'Oversized File',
+      detectedCategory: 'Unrecognized / Not a Document',
       detectionConfidence: 0,
       qualityScore: 0,
       ocrSummary: '',
+      checks: buildValidationChecks({
+        fileIntegrity: { passed: false, status: 'failed', byteSize, reason: `Exceeds ${maxMb} MB limit.` },
+        requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+      }),
       issues: [
         {
           code: 'file_too_large',
@@ -576,15 +670,23 @@ function validateUploadedDocument({
     return {
       accepted: false,
       verificationStatus: 'rejected',
+      requiredDocument: expected.label,
+      detectedContent: 'Unsupported File Format',
+      documentMatch: 'failed',
+      visionProvider: 'local-file-integrity',
       detectedFormat: null,
       verifiedMimeType: null,
       safeFilename: null,
       fileHash,
       byteSize,
-      detectedCategory: 'Unsupported File Format',
+      detectedCategory: 'Unrecognized / Not a Document',
       detectionConfidence: 0,
       qualityScore: 0,
       ocrSummary: '',
+      checks: buildValidationChecks({
+        fileIntegrity: { passed: false, status: 'failed', byteSize, reason: 'Unsupported file magic bytes.' },
+        requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+      }),
       issues: [
         {
           code: 'unsupported_file_type',
@@ -607,15 +709,23 @@ function validateUploadedDocument({
       return {
         accepted: false,
         verificationStatus: 'rejected',
+        requiredDocument: expected.label,
+        detectedContent: `Mismatched File (${detectedFormat.toUpperCase()} named ${ext})`,
+        documentMatch: 'failed',
+        visionProvider: 'local-file-integrity',
         detectedFormat,
         verifiedMimeType: FORMAT_TO_MIME[detectedFormat],
         safeFilename: null,
         fileHash,
         byteSize,
-        detectedCategory: 'Extension Mismatch',
+        detectedCategory: 'Unrecognized / Not a Document',
         detectionConfidence: 0,
         qualityScore: 0,
         ocrSummary: '',
+        checks: buildValidationChecks({
+          fileIntegrity: { passed: false, status: 'failed', format: detectedFormat, byteSize, reason: 'File extension does not match binary signature.' },
+          requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+        }),
         issues: [
           {
             code: 'extension_mismatch',
@@ -636,11 +746,30 @@ function validateUploadedDocument({
   if (clientMime && clientMime !== verifiedMimeType && !(clientMime === 'image/jpg' && verifiedMimeType === 'image/jpeg')) {
     flags.warnings.push(`Declared MIME (${clientMime}) differed from verified signature (${verifiedMimeType}).`);
   }
+  const fileIntegrityCheck = {
+    passed: true,
+    status: 'passed',
+    format: detectedFormat,
+    mimeType: verifiedMimeType,
+    byteSize,
+    reason: `Valid ${detectedFormat.toUpperCase()} file signature verified.`,
+  };
 
-  // 5. Deep structure & quality inspection per format
+  // 5. Format-Specific Inspection, Visual Content Recognition & Image Quality
   let extractedText = '';
   let qualityScore = 88;
   let needsManualReview = false;
+  let pixelInfo = null;
+  let visionProvider = detectedFormat === 'pdf' ? 'local-pdf-inspector' : 'local-pixel-vision';
+  let visualCheck = {
+    passed: true,
+    status: 'passed',
+    provider: visionProvider,
+    detectedContent: detectedFormat === 'pdf' ? 'PDF Document' : 'Scanned Image',
+    isDocument: true,
+    confidence: 0.75,
+    reason: 'Structure checked.',
+  };
 
   if (detectedFormat === 'pdf') {
     const pdfInfo = inspectPdfBuffer(buffer);
@@ -648,15 +777,23 @@ function validateUploadedDocument({
       return {
         accepted: false,
         verificationStatus: 'rejected',
+        requiredDocument: expected.label,
+        detectedContent: pdfInfo.unsafe ? 'Unsafe PDF with Active Content' : 'Corrupted PDF',
+        documentMatch: 'failed',
+        visionProvider,
         detectedFormat,
         verifiedMimeType,
         safeFilename: null,
         fileHash,
         byteSize,
-        detectedCategory: pdfInfo.unsafe ? 'Blocked Unsafe PDF' : 'Corrupted PDF',
+        detectedCategory: 'Unrecognized / Not a Document',
         detectionConfidence: 0,
         qualityScore: 0,
         ocrSummary: '',
+        checks: buildValidationChecks({
+          fileIntegrity: { passed: false, status: 'failed', format: 'pdf', byteSize, reason: pdfInfo.reason },
+          requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+        }),
         issues: [
           {
             code: pdfInfo.unsafe ? 'unsafe_embedded_content' : 'corrupted_pdf',
@@ -675,20 +812,29 @@ function validateUploadedDocument({
     flags.pageCount = pdfInfo.pageCount;
     extractedText = pdfInfo.extractedText;
 
-    // Completely blank PDF (no text and no embedded scanned image)
     if (!extractedText && !pdfInfo.hasEmbeddedImage) {
       return {
         accepted: false,
         verificationStatus: 'rejected',
+        requiredDocument: expected.label,
+        detectedContent: 'Blank PDF Document',
+        documentMatch: 'failed',
+        visionProvider,
         detectedFormat,
         verifiedMimeType,
         safeFilename: null,
         fileHash,
         byteSize,
-        detectedCategory: 'Blank PDF Document',
+        detectedCategory: 'Unrecognized / Not a Document',
         detectionConfidence: 0.95,
-        qualityScore: 5,
+        qualityScore: 0,
         ocrSummary: '',
+        checks: buildValidationChecks({
+          fileIntegrity: fileIntegrityCheck,
+          visualRecognition: { passed: false, status: 'failed', provider: visionProvider, detectedContent: 'Blank PDF Document', isDocument: false, confidence: 0.95, reason: 'No readable text or image found.' },
+          requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+          imageQuality: { passed: false, status: 'failed', qualityScore: 0 },
+        }),
         issues: [
           {
             code: 'blank_document',
@@ -703,7 +849,6 @@ function validateUploadedDocument({
     }
 
     if (!extractedText && pdfInfo.hasEmbeddedImage) {
-      // Scanned image PDF without embedded OCR text layer
       if (clientQuality?.ocrText) {
         extractedText = String(clientQuality.ocrText).trim();
       } else {
@@ -713,21 +858,32 @@ function validateUploadedDocument({
       }
     }
   } else {
-    // JPEG or PNG binary dimension validation
+    // JPEG or PNG binary dimension validation + real backend pixel decoding
     const dims = detectedFormat === 'png' ? parsePngDimensions(buffer) : parseJpegDimensions(buffer);
-    if (!dims) {
+    pixelInfo = analyzeImagePixels(buffer, detectedFormat);
+    const effectiveDims = pixelInfo.decoded ? { width: pixelInfo.width, height: pixelInfo.height } : dims;
+
+    if (!effectiveDims) {
       return {
         accepted: false,
         verificationStatus: 'rejected',
+        requiredDocument: expected.label,
+        detectedContent: `Corrupted ${detectedFormat.toUpperCase()} Image`,
+        documentMatch: 'failed',
+        visionProvider,
         detectedFormat,
         verifiedMimeType,
         safeFilename: null,
         fileHash,
         byteSize,
-        detectedCategory: `Corrupted ${detectedFormat.toUpperCase()} Image`,
+        detectedCategory: 'Unrecognized / Not a Document',
         detectionConfidence: 0,
         qualityScore: 0,
         ocrSummary: '',
+        checks: buildValidationChecks({
+          fileIntegrity: { passed: false, status: 'failed', format: detectedFormat, byteSize, reason: 'Corrupted or truncated image.' },
+          requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+        }),
         issues: [
           {
             code: 'corrupted_image',
@@ -741,33 +897,302 @@ function validateUploadedDocument({
       };
     }
 
-    flags.dimensions = dims;
+    flags.dimensions = effectiveDims;
 
-    // Resolution checks
-    const minSide = Math.min(dims.width, dims.height);
-    if (minSide < 240) {
+    const serverBlankRatio = pixelInfo.decoded ? pixelInfo.blankRatio : NaN;
+    const serverContrastStd = pixelInfo.decoded ? pixelInfo.contrastStd : NaN;
+    const serverBlurScore = pixelInfo.decoded ? pixelInfo.laplacianVariance : NaN;
+    const serverBrightness = pixelInfo.decoded ? pixelInfo.meanLuma : NaN;
+
+    const clientBlankRatio = clientQuality ? Number(clientQuality.blankRatio) : NaN;
+    const clientContrastStd = clientQuality ? Number(clientQuality.contrastStd) : NaN;
+    const clientBlurScore = clientQuality ? Number(clientQuality.blurScore) : NaN;
+    const clientBrightness = clientQuality ? Number(clientQuality.brightness) : NaN;
+
+    const blankRatio = Number.isFinite(serverBlankRatio)
+      ? Math.max(serverBlankRatio, Number.isFinite(clientBlankRatio) ? clientBlankRatio : 0)
+      : clientBlankRatio;
+    const contrastStd = Number.isFinite(serverContrastStd) ? serverContrastStd : clientContrastStd;
+    const blurScore =
+      Number.isFinite(clientBlurScore) && Number.isFinite(serverBlurScore)
+        ? Math.min(serverBlurScore, clientBlurScore)
+        : Number.isFinite(serverBlurScore)
+        ? serverBlurScore
+        : clientBlurScore;
+    const brightness = Number.isFinite(serverBrightness) ? serverBrightness : clientBrightness;
+
+    if (clientQuality && typeof clientQuality.ocrText === 'string' && clientQuality.ocrText.trim()) {
+      extractedText = clientQuality.ocrText.trim();
+    }
+    if (visionResult && typeof visionResult.extractedText === 'string' && visionResult.extractedText.trim()) {
+      extractedText = extractedText
+        ? `${extractedText}\n${visionResult.extractedText.trim()}`
+        : visionResult.extractedText.trim();
+    }
+
+    const pixelCount = effectiveDims.width * effectiveDims.height;
+    const bytesPerPixel = byteSize / Math.max(1, pixelCount);
+    const isBlank =
+      (pixelInfo.decoded && pixelInfo.visualClass === 'blank') ||
+      (Number.isFinite(blankRatio) && blankRatio >= 0.94) ||
+      (Number.isFinite(contrastStd) && contrastStd < 5) ||
+      (!pixelInfo.decoded && !extractedText && pixelCount >= 300_000 && bytesPerPixel < 0.008);
+
+    if (isBlank) {
       return {
         accepted: false,
         verificationStatus: 'rejected',
+        requiredDocument: expected.label,
+        detectedContent: 'Blank / Empty Image',
+        documentMatch: 'failed',
+        visionProvider,
         detectedFormat,
         verifiedMimeType,
         safeFilename: null,
         fileHash,
         byteSize,
-        detectedCategory: 'Very Low Resolution Image',
+        detectedCategory: 'Unrecognized / Not a Document',
+        detectionConfidence: 0.95,
+        qualityScore: 0,
+        ocrSummary: '',
+        checks: buildValidationChecks({
+          fileIntegrity: fileIntegrityCheck,
+          visualRecognition: { passed: false, status: 'failed', provider: visionProvider, detectedContent: 'Blank / Empty Image', isDocument: false, confidence: 0.95, reason: 'Image contains no readable visual detail.' },
+          requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+          imageQuality: { passed: false, status: 'failed', qualityScore: 0, resolution: effectiveDims },
+        }),
+        issues: [
+          {
+            code: 'blank_document',
+            severity: 'error',
+            message: 'The uploaded image appears completely blank or single-colored.',
+            fixHint: 'Place your document on a contrasting flat surface in good light and capture again.',
+          },
+        ],
+        flags,
+        userMessage: 'This image appears blank or unreadable. Please take a clear photo of your document.',
+      };
+    }
+
+    // STAGE 2: Visual Content Recognition (Multimodal Vision if enabled + Local Pixel Vision)
+    if (visionResult) {
+      visionProvider = visionResult.provider || 'gemini-2.5-flash-vision';
+      visualCheck = {
+        passed: Boolean(visionResult.isDocument && visionResult.documentFamily !== 'not_a_document'),
+        status: visionResult.isDocument && visionResult.documentFamily !== 'not_a_document' ? 'passed' : 'failed',
+        provider: visionProvider,
+        detectedContent: visionResult.detectedContent || 'Unrecognized Image',
+        isDocument: Boolean(visionResult.isDocument),
+        confidence: visionResult.confidence,
+        reason: visionResult.reason || '',
+      };
+
+      if ((!visionResult.isDocument || visionResult.documentFamily === 'not_a_document') && visionResult.confidence >= 0.65) {
+        return {
+          accepted: false,
+          verificationStatus: 'rejected',
+          requiredDocument: expected.label,
+          detectedContent: visionResult.detectedContent || 'Unrelated Photo',
+          documentMatch: 'failed',
+          visionProvider,
+          detectedFormat,
+          verifiedMimeType,
+          safeFilename: null,
+          fileHash,
+          byteSize,
+          detectedCategory: 'Unrecognized / Not a Document',
+          detectionConfidence: visionResult.confidence,
+          qualityScore: 0,
+          ocrSummary: '',
+          checks: buildValidationChecks({
+            fileIntegrity: fileIntegrityCheck,
+            visualRecognition: visualCheck,
+            documentTypeRecognition: { passed: false, status: 'failed', detectedFamily: 'not_a_document', detectedCategory: 'Unrecognized / Not a Document', confidence: visionResult.confidence },
+            requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+            imageQuality: { passed: false, status: 'failed', qualityScore: 0, resolution: effectiveDims },
+          }),
+          issues: [
+            {
+              code: 'wrong_document_unrelated',
+              severity: 'error',
+              message: `Your uploaded image (${visionResult.detectedContent}) does not appear to be a ${expected.label}.`,
+              fixHint: `Please upload a clear photo or scan of your actual ${expected.label}.`,
+            },
+          ],
+          flags,
+          userMessage: `REJECTED — Wrong Document Uploaded: Your uploaded image (${visionResult.detectedContent}) does not appear to be a ${expected.label}. Please upload a clear photo or scan of your actual ${expected.label}.`,
+        };
+      }
+
+      if (visionResult.isDocument && (visionResult.readability === 'blurry' || visionResult.readability === 'unreadable')) {
+        const detectedLabel = FAMILY_LABELS[visionResult.documentFamily] || visionResult.detectedContent;
+        return {
+          accepted: false,
+          verificationStatus: 'needs_resubmission',
+          requiredDocument: expected.label,
+          detectedContent: visionResult.detectedContent || detectedLabel,
+          documentMatch:
+            visionResult.documentFamily === 'uncertain'
+              ? 'uncertain'
+              : expected.compatible.includes(visionResult.documentFamily)
+              ? 'passed'
+              : 'failed',
+          visionProvider,
+          detectedFormat,
+          verifiedMimeType,
+          safeFilename: null,
+          fileHash,
+          byteSize,
+          detectedCategory: detectedLabel,
+          detectionConfidence: visionResult.confidence,
+          qualityScore: 22,
+          ocrSummary: redactOcrSummary(extractedText),
+          checks: buildValidationChecks({
+            fileIntegrity: fileIntegrityCheck,
+            visualRecognition: visualCheck,
+            documentTypeRecognition: { passed: true, status: 'passed', detectedFamily: visionResult.documentFamily, detectedCategory: detectedLabel, confidence: visionResult.confidence },
+            requirementMatching: {
+              passed: expected.compatible.includes(visionResult.documentFamily),
+              status: expected.compatible.includes(visionResult.documentFamily) ? 'passed' : 'uncertain',
+              requiredCategory: expected.label,
+              detectedCategory: detectedLabel,
+            },
+            imageQuality: { passed: false, status: 'needs_resubmission', qualityScore: 22, sharpness: blurScore, resolution: effectiveDims },
+          }),
+          issues: [
+            {
+              code: 'blurry_document',
+              severity: 'error',
+              message: `This ${detectedLabel} is too blurry or unreadable to verify.`,
+              fixHint: 'Hold your phone steady in bright even lighting, focus sharply on the text, and rescan.',
+            },
+          ],
+          flags,
+          userMessage: `Needs Resubmission: Your ${detectedLabel} is too blurry to read clearly. Please retake a sharper photo and upload again.`,
+        };
+      }
+    } else if (pixelInfo.decoded) {
+      visionProvider = 'local-pixel-vision';
+      visualCheck = {
+        passed: pixelInfo.isDocumentLike,
+        status: pixelInfo.isDocumentLike ? 'passed' : 'failed',
+        provider: visionProvider,
+        detectedContent: pixelInfo.detectedContent,
+        isDocument: pixelInfo.isDocumentLike,
+        confidence: pixelInfo.confidence,
+        reason: pixelInfo.isDocumentLike
+          ? `Detected structured document typography (text rows: ${Math.round(pixelInfo.textRowRatio * 100)}%).`
+          : `No official document or ID typography detected (text rows: ${Math.round(pixelInfo.textRowRatio * 100)}%, vivid color: ${Math.round(pixelInfo.vividFruitRatio * 100)}%).`,
+      };
+
+      if (!pixelInfo.isDocumentLike && !extractedText) {
+        return {
+          accepted: false,
+          verificationStatus: 'rejected',
+          requiredDocument: expected.label,
+          detectedContent: pixelInfo.detectedContent,
+          documentMatch: 'failed',
+          visionProvider,
+          detectedFormat,
+          verifiedMimeType,
+          safeFilename: null,
+          fileHash,
+          byteSize,
+          detectedCategory: 'Unrecognized / Not a Document',
+          detectionConfidence: pixelInfo.confidence,
+          qualityScore: 0,
+          ocrSummary: '',
+          checks: buildValidationChecks({
+            fileIntegrity: fileIntegrityCheck,
+            visualRecognition: visualCheck,
+            documentTypeRecognition: { passed: false, status: 'failed', detectedFamily: 'not_a_document', detectedCategory: 'Unrecognized / Not a Document', confidence: pixelInfo.confidence },
+            requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+            imageQuality: { passed: false, status: 'failed', qualityScore: 0, sharpness: blurScore, brightness, resolution: effectiveDims },
+          }),
+          issues: [
+            {
+              code: 'wrong_document_unrelated',
+              severity: 'error',
+              message: `Your uploaded image (${pixelInfo.detectedContent}) does not appear to be a ${expected.label}.`,
+              fixHint: `Please upload a clear photo or scan of your actual ${expected.label}.`,
+            },
+          ],
+          flags,
+          userMessage: `REJECTED — Wrong Document Uploaded: Your uploaded image (${pixelInfo.detectedContent}) does not appear to be a ${expected.label}. Please upload a clear photo or scan of your actual ${expected.label}.`,
+        };
+      }
+
+      if (pixelInfo.visualClass === 'blurry_document_layout') {
+        return {
+          accepted: false,
+          verificationStatus: 'needs_resubmission',
+          requiredDocument: expected.label,
+          detectedContent: pixelInfo.detectedContent,
+          documentMatch: 'uncertain',
+          visionProvider,
+          detectedFormat,
+          verifiedMimeType,
+          safeFilename: null,
+          fileHash,
+          byteSize,
+          detectedCategory: 'Blurry Document / Needs Resubmission',
+          detectionConfidence: pixelInfo.confidence,
+          qualityScore: 22,
+          ocrSummary: '',
+          checks: buildValidationChecks({
+            fileIntegrity: fileIntegrityCheck,
+            visualRecognition: visualCheck,
+            documentTypeRecognition: { passed: true, status: 'uncertain', detectedFamily: 'uncertain', detectedCategory: 'Blurry Document / Needs Resubmission', confidence: pixelInfo.confidence },
+            requirementMatching: { passed: false, status: 'uncertain', requiredCategory: expected.label, detectedCategory: 'Blurry Document / Needs Resubmission' },
+            imageQuality: { passed: false, status: 'needs_resubmission', qualityScore: 22, sharpness: blurScore, brightness, resolution: effectiveDims },
+          }),
+          issues: [
+            {
+              code: 'blurry_document',
+              severity: 'error',
+              message: 'This document scan is too blurry to read printed details clearly.',
+              fixHint: 'Hold your phone steady, tap to focus on the text, and upload a sharper scan.',
+            },
+          ],
+          flags,
+          userMessage: `Needs Resubmission: Your uploaded ${expected.label} appears too blurry to read. Please capture a clearer photo and upload again.`,
+        };
+      }
+    }
+
+    const minSide = Math.min(effectiveDims.width, effectiveDims.height);
+    if (minSide < 240) {
+      return {
+        accepted: false,
+        verificationStatus: 'needs_resubmission',
+        requiredDocument: expected.label,
+        detectedContent: 'Very Low Resolution Scan',
+        documentMatch: 'uncertain',
+        visionProvider,
+        detectedFormat,
+        verifiedMimeType,
+        safeFilename: null,
+        fileHash,
+        byteSize,
+        detectedCategory: 'Unrecognized / Low Resolution Image',
         detectionConfidence: 0,
         qualityScore: 15,
         ocrSummary: '',
+        checks: buildValidationChecks({
+          fileIntegrity: fileIntegrityCheck,
+          visualRecognition: visualCheck,
+          imageQuality: { passed: false, status: 'needs_resubmission', qualityScore: 15, resolution: effectiveDims },
+        }),
         issues: [
           {
             code: 'low_resolution',
             severity: 'error',
-            message: `Image resolution (${dims.width}×${dims.height}) is too small to read official document details.`,
+            message: `Image resolution (${effectiveDims.width}×${effectiveDims.height}) is too small to read official document details.`,
             fixHint: 'Use the built-in Document Scanner or upload a clearer photo (at least 600px wide).',
           },
         ],
         flags,
-        userMessage: `Image resolution (${dims.width}×${dims.height}px) is too low to read. Please scan or upload a clearer photo.`,
+        userMessage: `Image resolution (${effectiveDims.width}×${effectiveDims.height}px) is too low to read. Please scan or upload a clearer photo.`,
       };
     }
 
@@ -777,13 +1202,12 @@ function validateUploadedDocument({
       issues.push({
         code: 'borderline_resolution',
         severity: 'warning',
-        message: `Moderate resolution (${dims.width}×${dims.height}px) — staff may request a sharper scan.`,
+        message: `Moderate resolution (${effectiveDims.width}×${effectiveDims.height}px) — staff may request a sharper scan.`,
         fixHint: 'Fill the camera frame with the document for crisp text.',
       });
     }
 
-    // Extreme aspect ratio / cropped edge check
-    const ratio = dims.width / dims.height;
+    const ratio = effectiveDims.width / effectiveDims.height;
     if (ratio > 3.2 || ratio < 0.25) {
       qualityScore -= 20;
       needsManualReview = true;
@@ -795,158 +1219,145 @@ function validateUploadedDocument({
       });
     }
 
-    // Client-assisted on-device pixel metrics (blur, brightness, blankness, OCR text)
-    if (clientQuality && typeof clientQuality === 'object') {
-      const blankRatio = Number(clientQuality.blankRatio);
-      const contrastStd = Number(clientQuality.contrastStd);
-      const blurScore = Number(clientQuality.blurScore);
-      const brightness = Number(clientQuality.brightness);
-
-      if ((Number.isFinite(blankRatio) && blankRatio >= 0.94) || (Number.isFinite(contrastStd) && contrastStd < 5)) {
+    if (Number.isFinite(blurScore)) {
+      if (blurScore < 12) {
         return {
           accepted: false,
-          verificationStatus: 'rejected',
+          verificationStatus: 'needs_resubmission',
+          requiredDocument: expected.label,
+          detectedContent: visualCheck.detectedContent || 'Blurry / Unreadable Scan',
+          documentMatch: 'uncertain',
+          visionProvider,
           detectedFormat,
           verifiedMimeType,
           safeFilename: null,
           fileHash,
           byteSize,
-          detectedCategory: 'Blank Image',
-          detectionConfidence: 0.95,
-          qualityScore: 5,
-          ocrSummary: '',
+          detectedCategory: 'Blurry Document / Needs Resubmission',
+          detectionConfidence: 0,
+          qualityScore: 20,
+          ocrSummary: redactOcrSummary(extractedText),
+          checks: buildValidationChecks({
+            fileIntegrity: fileIntegrityCheck,
+            visualRecognition: visualCheck,
+            imageQuality: { passed: false, status: 'needs_resubmission', qualityScore: 20, sharpness: blurScore, brightness, resolution: effectiveDims },
+          }),
           issues: [
             {
-              code: 'blank_document',
+              code: 'blurry_document',
               severity: 'error',
-              message: 'The uploaded image appears completely blank or single-colored.',
-              fixHint: 'Place your document on a contrasting flat surface in good light and capture again.',
+              message: 'The image is too blurry to read text clearly.',
+              fixHint: 'Hold your phone steady, tap the document to focus, and use bright even lighting.',
             },
           ],
           flags,
-          userMessage: 'This image appears blank or unreadable. Please take a clear photo of your document.',
+          userMessage: 'Needs Resubmission: This scan is too blurry to read. Hold your phone steady in bright light, focus on the text, and upload again.',
         };
       }
-
-      if (Number.isFinite(blurScore)) {
-        if (blurScore < 12) {
-          return {
-            accepted: false,
-            verificationStatus: 'rejected',
-            detectedFormat,
-            verifiedMimeType,
-            safeFilename: null,
-            fileHash,
-            byteSize,
-            detectedCategory: 'Blurry / Unreadable Scan',
-            detectionConfidence: 0,
-            qualityScore: 20,
-            ocrSummary: '',
-            issues: [
-              {
-                code: 'blurry_document',
-                severity: 'error',
-                message: 'The image is too blurry to read text clearly.',
-                fixHint: 'Hold your phone steady, tap the document to focus, and use bright even lighting.',
-              },
-            ],
-            flags,
-            userMessage: 'This scan is too blurry to read. Hold your phone steady in bright light, focus on the text, and upload again.',
-          };
-        }
-        if (blurScore < 28) {
-          qualityScore -= 18;
-          needsManualReview = true;
-          issues.push({
-            code: 'slightly_blurry',
-            severity: 'warning',
-            message: 'Text sharpness is borderline — routed for manual review.',
-            fixHint: 'If staff requests a clearer copy, use the "Doc Crisp" filter in the scanner.',
-          });
-        }
-      }
-
-      if (Number.isFinite(brightness)) {
-        if (brightness < 45) {
-          qualityScore -= 18;
-          needsManualReview = true;
-          issues.push({
-            code: 'too_dark',
-            severity: 'warning',
-            message: 'The scan appears very dark.',
-            fixHint: 'Turn on the scanner flashlight or move near a bright light source.',
-          });
-        } else if (brightness > 242) {
-          qualityScore -= 16;
-          needsManualReview = true;
-          issues.push({
-            code: 'too_bright',
-            severity: 'warning',
-            message: 'The scan appears overexposed / washed out.',
-            fixHint: 'Avoid direct glare or harsh overhead flash on glossy paper.',
-          });
-        }
-      }
-
-      if (typeof clientQuality.ocrText === 'string' && clientQuality.ocrText.trim()) {
-        extractedText = clientQuality.ocrText.trim();
+      if (blurScore < 28) {
+        qualityScore -= 18;
+        needsManualReview = true;
+        issues.push({
+          code: 'slightly_blurry',
+          severity: 'warning',
+          message: 'Text sharpness is borderline — routed for manual review.',
+          fixHint: 'If staff requests a clearer copy, use the "Doc Crisp" filter in the scanner.',
+        });
       }
     }
 
-    // Server-side fallback blankness heuristic (extremely compressed uniform PNG/JPEG with huge dimensions)
-    const pixelCount = dims.width * dims.height;
-    const bytesPerPixel = byteSize / Math.max(1, pixelCount);
-    if (!extractedText && pixelCount >= 300_000 && bytesPerPixel < 0.008) {
-      return {
-        accepted: false,
-        verificationStatus: 'rejected',
-        detectedFormat,
-        verifiedMimeType,
-        safeFilename: null,
-        fileHash,
-        byteSize,
-        detectedCategory: 'Blank / Uniform Image',
-        detectionConfidence: 0.9,
-        qualityScore: 8,
-        ocrSummary: '',
-        issues: [
-          {
-            code: 'blank_document',
-            severity: 'error',
-            message: 'This image contains almost no visual detail and appears blank.',
-            fixHint: 'Verify your file is a complete scan of your required document.',
-          },
-        ],
-        flags,
-        userMessage: 'This image appears blank or lacks readable document detail. Please upload a clear scan.',
+    if (Number.isFinite(brightness)) {
+      if (brightness < 45) {
+        qualityScore -= 18;
+        needsManualReview = true;
+        issues.push({
+          code: 'too_dark',
+          severity: 'warning',
+          message: 'The scan appears very dark.',
+          fixHint: 'Turn on the scanner flashlight or move near a bright light source.',
+        });
+      } else if (brightness > 242) {
+        qualityScore -= 16;
+        needsManualReview = true;
+        issues.push({
+          code: 'too_bright',
+          severity: 'warning',
+          message: 'The scan appears overexposed / washed out.',
+          fixHint: 'Avoid direct glare or harsh overhead flash on glossy paper.',
+        });
+      }
+    }
+  }
+
+  // STAGE 3 & 4: Document Type Recognition & Requirement Matching
+  let classified = classifyDocumentText(extractedText);
+
+  if (
+    visionResult &&
+    visionResult.isDocument &&
+    visionResult.documentFamily &&
+    visionResult.documentFamily !== 'uncertain' &&
+    visionResult.documentFamily !== 'not_a_document'
+  ) {
+    if (visionResult.confidence >= VISION_CONFIDENCE_THRESHOLD || classified.family === 'uncertain') {
+      classified = {
+        family: visionResult.documentFamily,
+        label: FAMILY_LABELS[visionResult.documentFamily] || visionResult.detectedContent,
+        confidence: Math.max(classified.confidence, visionResult.confidence),
+        isUnrelated: false,
+      };
+    }
+  } else if (classified.family === 'uncertain' && pixelInfo?.decoded && pixelInfo.isDocumentLike) {
+    if (pixelInfo.visualClass === 'id_card_layout') {
+      classified = {
+        family: 'school_id',
+        label: FAMILY_LABELS.school_id,
+        confidence: pixelInfo.confidence,
+        isUnrelated: false,
+      };
+    } else {
+      classified = {
+        family: 'uncertain',
+        label: 'Printed Document (Pending Staff Category Confirmation)',
+        confidence: pixelInfo.confidence,
+        isUnrelated: false,
       };
     }
   }
 
-  // 6. Content-Based Document Type Recognition & Required Category Matching
-  const expected = mapExpectedCategoryToFamily(expectedCategory);
-  const classified = classifyDocumentText(extractedText);
-
-  // Secondary non-document media check when no document text is present (never used to approve)
   const clearlyUnrelatedFilename =
     !extractedText &&
-    /\b(meme|selfie|vacation|beach|tiktok|shitpost|wallpaper|anime|gaming|concert|cat|dog|pet|lol|lmao|food|ootd|party)\b/i.test(
+    /\b(meme|selfie|vacation|beach|tiktok|shitpost|wallpaper|anime|gaming|concert|cat|dog|pet|lol|lmao|food|ootd|party|apple|fruit)\b/i.test(
       String(fileName || '').replace(/[_\-.]+/g, ' ')
     );
 
   if (classified.isUnrelated || clearlyUnrelatedFilename) {
+    const contentLabel = classified.isUnrelated
+      ? classified.label
+      : 'Unrelated Photo / Non-Document Media';
     return {
       accepted: false,
       verificationStatus: 'rejected',
+      requiredDocument: expected.label,
+      detectedContent: contentLabel,
+      documentMatch: 'failed',
+      visionProvider,
       detectedFormat,
       verifiedMimeType,
       safeFilename: null,
       fileHash,
       byteSize,
-      detectedCategory: classified.isUnrelated ? classified.label : 'Unrelated Photo / Non-Document Media',
+      detectedCategory: 'Unrecognized / Not a Document',
       detectionConfidence: classified.isUnrelated ? classified.confidence : 0.86,
-      qualityScore: Math.min(qualityScore, 30),
+      qualityScore: 0,
       ocrSummary: redactOcrSummary(extractedText),
+      checks: buildValidationChecks({
+        fileIntegrity: fileIntegrityCheck,
+        visualRecognition: { ...visualCheck, passed: false, status: 'failed', detectedContent: contentLabel, isDocument: false },
+        documentTypeRecognition: { passed: false, status: 'failed', detectedFamily: 'not_a_document', detectedCategory: 'Unrecognized / Not a Document', confidence: 0.86 },
+        requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+        imageQuality: { passed: false, status: 'failed', qualityScore: 0 },
+      }),
       issues: [
         {
           code: 'wrong_document_unrelated',
@@ -956,7 +1367,7 @@ function validateUploadedDocument({
         },
       ],
       flags,
-      userMessage: `Rejected: The uploaded file does not appear to contain a ${expected.label}. Please upload the correct official document.`,
+      userMessage: `REJECTED — Wrong Document Uploaded: This image does not appear to contain a ${expected.label}. Please upload the correct document.`,
     };
   }
 
@@ -969,6 +1380,10 @@ function validateUploadedDocument({
     return {
       accepted: false,
       verificationStatus: 'rejected',
+      requiredDocument: expected.label,
+      detectedContent: visionResult?.detectedContent || classified.label,
+      documentMatch: 'failed',
+      visionProvider,
       detectedFormat,
       verifiedMimeType,
       safeFilename: null,
@@ -976,8 +1391,16 @@ function validateUploadedDocument({
       byteSize,
       detectedCategory: classified.label,
       detectionConfidence: classified.confidence,
-      qualityScore,
+      qualityScore: 0,
       ocrSummary: redactOcrSummary(extractedText),
+      checks: buildValidationChecks({
+        fileIntegrity: fileIntegrityCheck,
+        visualRecognition: visualCheck,
+        documentTypeRecognition: { passed: true, status: 'passed', detectedFamily: classified.family, detectedCategory: classified.label, confidence: classified.confidence },
+        requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: classified.label },
+        ocrExtraction: { passed: Boolean(extractedText), status: extractedText ? 'passed' : 'none', hasText: Boolean(extractedText), summary: redactOcrSummary(extractedText) },
+        imageQuality: { passed: true, status: 'passed', qualityScore },
+      }),
       issues: [
         {
           code: 'wrong_document_category',
@@ -987,16 +1410,18 @@ function validateUploadedDocument({
         },
       ],
       flags,
-      userMessage: `Wrong document category: This looks like a ${classified.label}, not a ${expected.label}. Please upload the matching document.`,
+      userMessage: `REJECTED — Wrong Document Type: This appears to be a ${classified.label}, not a ${expected.label}. Please upload the matching document.`,
     };
   }
 
-  if (classified.family === 'uncertain') {
+  let documentMatch = 'passed';
+  if (classified.family === 'uncertain' || classified.confidence < VISION_CONFIDENCE_THRESHOLD) {
     needsManualReview = true;
-    flags.warnings.push('Document type could not be confirmed automatically; routed for authorized staff review.');
+    documentMatch = 'uncertain';
+    flags.warnings.push('Document type confidence is moderate; routed for authorized staff visual verification.');
   }
 
-  // 7. Cautious Authenticity & Consistency Screening (NEVER auto-verifies!)
+  // STAGE 7: Cautious Authenticity & Consistency Screening (NEVER auto-verifies!)
   if (existingHashMatch) {
     needsManualReview = true;
     flags.duplicateOfId = existingHashMatch.id;
@@ -1030,14 +1455,21 @@ function validateUploadedDocument({
 
   qualityScore = Math.max(10, Math.min(100, Math.round(qualityScore)));
   const verificationStatus = needsManualReview ? 'needs_manual_review' : 'accepted_for_review';
+  const detectedContent = visionResult?.detectedContent || classified.label;
+  const ocrSummary = redactOcrSummary(extractedText);
+
   const userMessage =
     verificationStatus === 'needs_manual_review'
-      ? 'Uploaded and routed for manual QCYDO staff review. See the screening notes below.'
-      : `Document checks passed (${classified.label}). Accepted for authorized QCYDO staff verification.`;
+      ? `Uploaded (${detectedContent}) and routed for manual QCYDO staff review.`
+      : `Document checks passed (${detectedContent}). Accepted for authorized QCYDO staff verification.`;
 
   return {
     accepted: true,
     verificationStatus,
+    requiredDocument: expected.label,
+    detectedContent,
+    documentMatch,
+    visionProvider,
     detectedFormat,
     verifiedMimeType,
     safeFilename,
@@ -1046,11 +1478,82 @@ function validateUploadedDocument({
     detectedCategory: classified.label,
     detectionConfidence: classified.confidence,
     qualityScore,
-    ocrSummary: redactOcrSummary(extractedText),
+    ocrSummary,
+    checks: buildValidationChecks({
+      fileIntegrity: fileIntegrityCheck,
+      visualRecognition: visualCheck,
+      documentTypeRecognition: {
+        passed: classified.family !== 'uncertain',
+        status: classified.family !== 'uncertain' ? 'passed' : 'uncertain',
+        detectedFamily: classified.family,
+        detectedCategory: classified.label,
+        confidence: classified.confidence,
+      },
+      requirementMatching: {
+        passed: documentMatch === 'passed',
+        status: documentMatch,
+        requiredCategory: expected.label,
+        detectedCategory: classified.label,
+      },
+      ocrExtraction: {
+        passed: Boolean(extractedText),
+        status: extractedText ? 'passed' : 'no_text_layer',
+        hasText: Boolean(extractedText),
+        summary: ocrSummary,
+      },
+      imageQuality: {
+        passed: qualityScore >= 60,
+        status: qualityScore >= 75 ? 'passed' : 'borderline',
+        qualityScore,
+        resolution: flags.dimensions,
+      },
+      authenticityScreening: {
+        passed: !existingHashMatch && (!nameCheck.checked || nameCheck.matched),
+        status: existingHashMatch || (nameCheck.checked && !nameCheck.matched) ? 'flagged' : 'clear',
+        duplicateDetected: Boolean(existingHashMatch),
+        nameMatched: nameCheck.checked ? nameCheck.matched : null,
+        note: 'Automated screening assists staff review only and cannot prove document authenticity.',
+      },
+    }),
     issues,
     flags,
     userMessage,
   };
+}
+
+function validateUploadedDocument(options) {
+  return validateUploadedDocumentCore(options);
+}
+
+async function validateUploadedDocumentAsync(options) {
+  const { fileData, expectedCategory = '', allowedCategories = [], visionAnalyzer = null } = options || {};
+  const { buffer } = decodeBase64Payload(fileData);
+  const detectedFormat = detectMagicFormat(buffer);
+
+  let visionResult = options?.visionResult || null;
+  if (!visionResult && (detectedFormat === 'jpeg' || detectedFormat === 'png')) {
+    const mimeType = FORMAT_TO_MIME[detectedFormat];
+    if (typeof visionAnalyzer === 'function') {
+      visionResult = await visionAnalyzer({
+        buffer,
+        mimeType,
+        expectedCategory,
+        allowedCategories,
+      });
+    } else {
+      visionResult = await analyzeWithGeminiVision({
+        buffer,
+        mimeType,
+        expectedCategory,
+        allowedCategories,
+      });
+    }
+  }
+
+  return validateUploadedDocumentCore({
+    ...options,
+    visionResult,
+  });
 }
 
 function computeFileHashFromPayload(fileData) {
@@ -1062,6 +1565,7 @@ function computeFileHashFromPayload(fileData) {
 module.exports = {
   MAX_DOCUMENT_BYTES,
   validateUploadedDocument,
+  validateUploadedDocumentAsync,
   computeFileHashFromPayload,
   detectMagicFormat,
   inspectPdfBuffer,

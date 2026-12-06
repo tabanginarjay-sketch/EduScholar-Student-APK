@@ -2,10 +2,38 @@
 const documentModel = require('../models/documentModel');
 const pushService = require('../services/pushNotificationService');
 const {
-  validateUploadedDocument,
+  validateUploadedDocumentAsync,
   computeFileHashFromPayload,
 } = require('../services/documentValidationService');
 const { pool } = require('../config/db');
+
+let cachedReqCategories = null;
+let cachedReqCategoriesAt = 0;
+
+async function getConfiguredScholarshipCategories() {
+  if (cachedReqCategories && Date.now() - cachedReqCategoriesAt < 5 * 60 * 1000) {
+    return cachedReqCategories;
+  }
+  try {
+    const res = await pool.query('SELECT required_documents FROM scholarships');
+    const set = new Set();
+    for (const row of res.rows || []) {
+      const docs = Array.isArray(row.required_documents) ? row.required_documents : [];
+      for (const item of docs) {
+        const label =
+          typeof item === 'string'
+            ? item.trim()
+            : String(item?.label || item?.name || '').trim();
+        if (label) set.add(label);
+      }
+    }
+    cachedReqCategories = Array.from(set);
+    cachedReqCategoriesAt = Date.now();
+    return cachedReqCategories;
+  } catch {
+    return [];
+  }
+}
 
 function formatFileSize(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
@@ -136,15 +164,18 @@ const createDocument = async (req, res) => {
       const fileHash = computeFileHashFromPayload(fileData);
       const existingHashMatch = fileHash ? await documentModel.findDuplicateByHash(fileHash) : null;
       const studentProfile = await getStudentProfileForValidation(req.user);
+      const allowedCategories = await getConfiguredScholarshipCategories();
 
-      validation = validateUploadedDocument({
+      validation = await validateUploadedDocumentAsync({
         fileData,
         fileName: cleanName,
         declaredMimeType: mimeType || '',
         expectedCategory: cleanCategory,
+        allowedCategories,
         studentProfile,
         clientQuality: clientQuality || null,
         existingHashMatch,
+        visionAnalyzer: req._visionAnalyzer || null,
       });
 
       if (!validation.accepted) {
@@ -155,7 +186,7 @@ const createDocument = async (req, res) => {
             actorRole: req.user.role || 'student',
             action: 'DOCUMENT_VALIDATION_REJECTED',
             previousState: 'none',
-            newState: 'rejected',
+            newState: validation.verificationStatus || 'rejected',
             entityType: 'document',
             entityId: '0',
             rationale: `${cleanCategory}: ${(validation.issues || []).map((i) => i.code).join(', ') || 'rejected'}`,
@@ -172,9 +203,14 @@ const createDocument = async (req, res) => {
           validation: {
             accepted: false,
             verificationStatus: validation.verificationStatus,
+            requiredDocument: validation.requiredDocument || cleanCategory,
+            detectedContent: validation.detectedContent || validation.detectedCategory,
+            documentMatch: validation.documentMatch || 'failed',
+            visionProvider: validation.visionProvider || 'local-pixel-vision',
             detectedCategory: validation.detectedCategory,
             detectionConfidence: validation.detectionConfidence,
             qualityScore: validation.qualityScore,
+            checks: validation.checks || null,
             issues: validation.issues,
             flags: validation.flags,
             userMessage: validation.userMessage,
@@ -238,9 +274,14 @@ const createDocument = async (req, res) => {
         ? {
             accepted: true,
             verificationStatus: validation.verificationStatus,
+            requiredDocument: validation.requiredDocument || cleanCategory,
+            detectedContent: validation.detectedContent || validation.detectedCategory,
+            documentMatch: validation.documentMatch || 'passed',
+            visionProvider: validation.visionProvider || 'local-pixel-vision',
             detectedCategory: validation.detectedCategory,
             detectionConfidence: validation.detectionConfidence,
             qualityScore: validation.qualityScore,
+            checks: validation.checks || null,
             issues: validation.issues,
             flags: validation.flags,
             userMessage: validation.userMessage,
@@ -369,15 +410,18 @@ const resubmitVaultDocument = async (req, res) => {
       ? await documentModel.findDuplicateByHash(fileHash, original.id)
       : null;
     const studentProfile = await getStudentProfileForValidation(req.user);
+    const allowedCategories = await getConfiguredScholarshipCategories();
 
-    const validation = validateUploadedDocument({
+    const validation = await validateUploadedDocumentAsync({
       fileData,
       fileName: replacementName,
       declaredMimeType: mimeType || '',
       expectedCategory: replacementCategory,
+      allowedCategories,
       studentProfile,
       clientQuality: clientQuality || null,
       existingHashMatch,
+      visionAnalyzer: req._visionAnalyzer || null,
     });
 
     if (!validation.accepted) {
@@ -387,9 +431,14 @@ const resubmitVaultDocument = async (req, res) => {
         validation: {
           accepted: false,
           verificationStatus: validation.verificationStatus,
+          requiredDocument: validation.requiredDocument || replacementCategory,
+          detectedContent: validation.detectedContent || validation.detectedCategory,
+          documentMatch: validation.documentMatch || 'failed',
+          visionProvider: validation.visionProvider || 'local-pixel-vision',
           detectedCategory: validation.detectedCategory,
           detectionConfidence: validation.detectionConfidence,
           qualityScore: validation.qualityScore,
+          checks: validation.checks || null,
           issues: validation.issues,
           flags: validation.flags,
           userMessage: validation.userMessage,
@@ -462,9 +511,14 @@ const resubmitVaultDocument = async (req, res) => {
       validation: {
         accepted: true,
         verificationStatus: validation.verificationStatus,
+        requiredDocument: validation.requiredDocument || replacementCategory,
+        detectedContent: validation.detectedContent || validation.detectedCategory,
+        documentMatch: validation.documentMatch || 'passed',
+        visionProvider: validation.visionProvider || 'local-pixel-vision',
         detectedCategory: validation.detectedCategory,
         detectionConfidence: validation.detectionConfidence,
         qualityScore: validation.qualityScore,
+        checks: validation.checks || null,
         issues: validation.issues,
         flags: validation.flags,
         userMessage: validation.userMessage,
