@@ -83,6 +83,7 @@ const DocumentScannerModal = lazy(() =>
 const CATEGORIES = [
   'Certificate of Registration (COR)',
   'Valid School ID / Resident ID',
+  'Certificate of Grades (COG) / Transcript',
 ] as const;
 
 interface ChecklistSpec {
@@ -109,6 +110,14 @@ const DEFAULT_CHECKLIST: ChecklistSpec[] = [
     instruction:
       'Clear front photo of your valid School ID showing your full name, photo, and student ID number.',
     keywords: /school id|student id|valid id|qcitizen|resident id|qc id/i,
+  },
+  {
+    id: 'tor',
+    label: 'Transcript of Records (TOR)',
+    category: 'Certificate of Grades (COG) / Transcript',
+    instruction:
+      'Registrar-certified Transcript of Records (TOR) or Certificate of Grades (COG) showing your academic standing and GWA.',
+    keywords: /tor|transcript|grade|cog|form 137|form 138/i,
   },
 ];
 
