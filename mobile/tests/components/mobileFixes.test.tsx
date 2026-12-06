@@ -228,7 +228,7 @@ describe('Mobile Fixes: Header Cleanup, 3-Mode Theme, Pull-to-Refresh & Conditio
     });
   });
 
-  it('provides System Default, Light Mode, and Dark Mode in Settings, follows OS changes, and persists selection', async () => {
+  it('defaults to Light Mode on fresh install, persists Dark Mode, and supports System Default OS syncing', async () => {
     localStorage.setItem(TOKEN_KEY, 'valid-jwt');
     localStorage.setItem('eduscholar_mobile_user', JSON.stringify(SYNTHETIC_STUDENT));
 
@@ -243,13 +243,17 @@ describe('Mobile Fixes: Header Cleanup, 3-Mode Theme, Pull-to-Refresh & Conditio
       </ThemeProvider>
     );
 
-    const systemRadio = screen.getByRole('radio', { name: /System Default/i });
     const lightRadio = screen.getByRole('radio', { name: /Light Mode/i });
     const darkRadio = screen.getByRole('radio', { name: /Dark Mode/i });
+    const systemRadio = screen.getByRole('radio', { name: /System Default/i });
 
-    expect(systemRadio).toHaveAttribute('aria-checked', 'true');
+    // First-time install defaults to Light Mode even if OS toggles dark
+    expect(lightRadio).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
 
+    // Switch to System Default -> follows OS color-scheme changes
+    await user.click(systemRadio);
+    expect(systemRadio).toHaveAttribute('aria-checked', 'true');
     act(() => {
       darkMediaMatches = true;
       mediaListeners.forEach((cb) => cb({ matches: true }));
@@ -257,11 +261,13 @@ describe('Mobile Fixes: Header Cleanup, 3-Mode Theme, Pull-to-Refresh & Conditio
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(mockNativeBars.syncSystemBarsAppearance).toHaveBeenCalledWith('dark');
 
+    // Switch back to Light Mode
     await user.click(lightRadio);
     expect(lightRadio).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(localStorage.getItem('eduscholar_mobile_theme')).toBe('light');
 
+    // Switch to Dark Mode and verify persistence across restart
     await user.click(darkRadio);
     expect(darkRadio).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.classList.contains('dark')).toBe(true);

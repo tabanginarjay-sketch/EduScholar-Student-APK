@@ -116,12 +116,54 @@ export interface StudentApplication {
   updated_at?: string;
 }
 
+export interface ClientDocumentQuality {
+  width: number;
+  height: number;
+  blurScore: number;
+  brightness: number;
+  contrastStd: number;
+  blankRatio: number;
+  aspectRatio: number;
+}
+
+export interface DocumentValidationIssue {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+  fixHint?: string;
+}
+
+export interface DocumentValidationResult {
+  accepted: boolean;
+  verificationStatus: 'accepted_for_review' | 'needs_manual_review' | 'rejected' | 'verified';
+  detectedCategory: string;
+  detectionConfidence: number;
+  qualityScore: number;
+  issues: DocumentValidationIssue[];
+  flags?: {
+    pageCount?: number | null;
+    dimensions?: { width: number; height: number } | null;
+    duplicateOfId?: number | null;
+    nameConsistencyChecked?: boolean;
+    nameMatched?: boolean | null;
+    warnings?: string[];
+    issues?: DocumentValidationIssue[];
+  };
+  userMessage?: string;
+}
+
 export interface VaultDocument {
   id: string;
   name: string;
   category: string;
   uploadDate: string;
   status: 'verified' | 'pending' | 'rejected';
+  verification_status?: 'accepted_for_review' | 'needs_manual_review' | 'rejected' | 'verified' | null;
+  detected_category?: string | null;
+  detection_confidence?: number | null;
+  quality_score?: number | null;
+  ocr_summary?: string | null;
+  validation_flags?: DocumentValidationResult['flags'] | null;
   size: string;
   file_data?: string;
   file_path?: string;
@@ -139,6 +181,7 @@ export interface AppNotification {
   title: string;
   message: string;
   type: string;
+  category?: string;
   read: boolean;
   created_at: string;
   sender?: string;

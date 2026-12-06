@@ -274,6 +274,7 @@ export const uploadVaultDocument = (payload: {
   fileData?: string;
   mimeType?: string;
   applicationId?: string;
+  clientQuality?: import('../types').ClientDocumentQuality | null;
 }) => api.post<any>('/documents', payload);
 
 export const resubmitVaultDocument = (
@@ -284,23 +285,81 @@ export const resubmitVaultDocument = (
     size: string;
     fileData: string;
     mimeType: string;
+    clientQuality?: import('../types').ClientDocumentQuality | null;
   }
 ) =>
-  api.post<{ success: boolean; message: string; document: any; replacedDocumentId: number }>(
-    `/documents/${id}/resubmit`,
-    payload
-  );
+  api.post<{
+    success: boolean;
+    message: string;
+    document: any;
+    replacedDocumentId: number;
+    validation?: import('../types').DocumentValidationResult | null;
+  }>(`/documents/${id}/resubmit`, payload);
+
+export const getDocumentHistory = (id: string | number) =>
+  api.get<{
+    documentId: number;
+    verificationStatus: string;
+    history: Array<{
+      id: number;
+      actor_id: string;
+      actor_role: string;
+      action: string;
+      previous_state?: string;
+      new_state?: string;
+      rationale?: string;
+      timestamp: string;
+    }>;
+  }>(`/documents/${encodeURIComponent(String(id))}/history`);
 
 export const deleteVaultDocument = (id: string) => api.delete(`/documents/${id}`);
 
 // Digital Scholar ID & Registry
 export const getMyScholarRecord = () => api.get<ScholarRegistryRecord>('/registry/me');
 
-// Notifications
+// Notifications & Native Push Preferences
+export interface PushStatusResponse {
+  fcmConfigured: boolean;
+  provider: string;
+  activeDevices: number;
+  preferences: {
+    push_enabled: boolean;
+    scholarship_updates: boolean;
+    application_updates: boolean;
+    document_reminders: boolean;
+    announcements: boolean;
+    support_messages: boolean;
+    sound_enabled: boolean;
+    vibration_enabled: boolean;
+  };
+}
+
 export const getMyNotifications = () =>
   api.get<{ notifications: AppNotification[]; unreadCount?: number }>('/notifications');
 export const markNotificationRead = (id: string) => api.patch(`/notifications/${id}/read`);
 export const markAllNotificationsRead = () => api.patch('/notifications/read-all');
+export const getPushStatus = () => api.get<PushStatusResponse>('/notifications/push/status');
+export const registerPushToken = (payload: {
+  token: string;
+  platform?: 'android' | 'ios' | 'web';
+  deviceId?: string;
+  deviceName?: string;
+}) => api.post<{ success: boolean; fcmConfigured: boolean; activeDevices: number }>('/notifications/push/register', payload);
+export const unregisterPushToken = (token?: string) =>
+  api.delete<{ success: boolean; deactivated: number }>('/notifications/push/token', {
+    data: token ? { token } : {},
+  });
+export const getNotificationPreferences = () =>
+  api.get<{ success: boolean; fcmConfigured: boolean; preferences: PushStatusResponse['preferences'] }>(
+    '/notifications/preferences'
+  );
+export const updateNotificationPreferences = (
+  payload: Partial<PushStatusResponse['preferences']>
+) =>
+  api.put<{ success: boolean; fcmConfigured: boolean; preferences: PushStatusResponse['preferences'] }>(
+    '/notifications/preferences',
+    payload
+  );
 
 // Communication, Announcements & Support
 export const getAnnouncements = () =>
@@ -352,8 +411,11 @@ export interface AssistantAskResponse {
   timestamp: string;
 }
 
-export const getAssistantWelcome = () =>
-  api.get<AssistantWelcomeResponse>('/assistant/welcome');
+export const getAssistantWelcome = (route?: string) =>
+  api.get<AssistantWelcomeResponse>(
+    '/assistant/welcome',
+    route ? { params: { route } } : undefined
+  );
 
 export const askGovServeAssistant = (payload: {
   message: string;

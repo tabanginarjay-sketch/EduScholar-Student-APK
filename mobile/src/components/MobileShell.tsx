@@ -8,12 +8,13 @@ import { useRealtime } from '../context/RealtimeContext';
 import { useTheme } from '../context/ThemeContext';
 import { isNativeAndroid, tapHaptic, hapticSelection } from '../utils/serverConfig';
 import { playSound } from '../utils/soundManager';
-import { DURATION } from '../utils/motion';
+import { getScreenTransitionMotion } from '../utils/motion';
 import { getInitials } from '../utils/sixStage';
 import {
   OfflineBanner,
   NotificationBellButton,
   SPRING_GENTLE,
+  SPRING_SNAPPY,
   EASE_SMOOTH,
 } from './MotionPrimitives';
 import { AskGovServeAssistant } from './LiquidGlassPrimitives';
@@ -79,7 +80,6 @@ export const MobileShell: React.FC<{
   const nextIdx = TAB_INDEX[location.pathname];
   const routeChanged = prevPath !== location.pathname;
   const isTabSwitch = routeChanged && prevIdx !== undefined && nextIdx !== undefined;
-  const tabDir = isTabSwitch ? (nextIdx > prevIdx ? 1 : -1) : 0;
 
   let stackDir = 0; // 1 = push forward into sub-screen, -1 = pop back
   if (routeChanged && !isTabSwitch) {
@@ -397,41 +397,26 @@ export const MobileShell: React.FC<{
           })}
 
         {/* Sub-screens (or fallback routes when keepAliveTabs is omitted in unit tests) */}
-        {!isKeepAliveTab && (
-          <motion.div
-            key={location.pathname}
-            initial={
-              prefersReduced
-                ? false
-                : !hasNavigatedRef.current && !routeChanged
-                  ? { opacity: splashCovering ? 0.92 : 0.72, y: splashCovering ? 0 : 8 }
-                  : isTabSwitch
-                    ? { opacity: 0.45, x: tabDir * 16 }
-                    : stackDir !== 0
-                      ? { opacity: stackDir > 0 ? 0.25 : 0.48, x: stackDir > 0 ? 28 : -18 }
-                      : { opacity: 0.65 }
-            }
-            animate={
-              prefersReduced
-                ? { opacity: 1, x: 0, y: 0 }
-                : splashCovering && !hasNavigatedRef.current
-                  ? { opacity: 0.92, x: 0, y: 0 }
-                  : { opacity: 1, x: 0, y: 0 }
-            }
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : isTabSwitch
-                  ? { duration: DURATION.pageTab, ease: EASE_SMOOTH }
-                  : stackDir !== 0
-                    ? { duration: stackDir > 0 ? DURATION.pageStack : 0.2, ease: EASE_SMOOTH }
-                    : { duration: 0.22, ease: EASE_SMOOTH }
-            }
-            className="flex-1 flex flex-col"
-          >
-            <Outlet />
-          </motion.div>
-        )}
+        {!isKeepAliveTab && (() => {
+          const motionPreset = getScreenTransitionMotion({
+            prefersReduced,
+            stackDir,
+            isTabSwitch,
+            isInitial: !hasNavigatedRef.current && !routeChanged,
+            splashCovering,
+          });
+          return (
+            <motion.div
+              key={location.pathname}
+              initial={motionPreset.initial}
+              animate={motionPreset.animate}
+              transition={motionPreset.transition}
+              className="flex-1 flex flex-col"
+            >
+              <Outlet />
+            </motion.div>
+          );
+        })()}
       </main>
 
       {/* Floating Draggable 3D Toga Hat Ask GovServe Assistant (Active Across All Authenticated Pages) */}
@@ -494,10 +479,14 @@ export const MobileShell: React.FC<{
                       >
                         {active && (
                           <>
-                            <span
+                            <motion.span
+                              layoutId="eduscholarActiveNavPill"
+                              transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
                               className="absolute inset-0.5 rounded-[18px] bg-gradient-to-b from-blue-500/18 to-blue-600/10 dark:from-blue-400/25 dark:to-blue-500/12 border border-blue-400/40 dark:border-sky-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(191,219,254,0.28)]"
                             />
-                            <span
+                            <motion.span
+                              layoutId="eduscholarActiveNavBar"
+                              transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
                               className="absolute top-1 left-1/2 -translate-x-1/2 h-[2.5px] w-6 rounded-full bg-gradient-to-r from-[#2563EB] via-[#60A5FA] to-[#1D4ED8] z-10"
                             />
                           </>

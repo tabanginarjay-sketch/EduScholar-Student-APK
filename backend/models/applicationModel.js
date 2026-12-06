@@ -1,6 +1,7 @@
 // backend/models/applicationModel.js
 const { pool } = require('../config/db');
 const emailService = require('../services/emailService');
+const pushService = require('../services/pushNotificationService');
 
 const findAll = async (filters = {}) => {
   try {
@@ -321,17 +322,24 @@ const updateStatus = async (id, status, notes, remarks, extra = {}) => {
             console.warn('[applicationModel] Email dispatch note:', emailErr.message);
           }
 
-          // 5. Create in-app notification for the student
+          // 5. Create in-app notification + native push for the student
           try {
-            await pool.query(
+            const approveTitle = `Congratulations! Official Scholar Award Conferred`;
+            const approveMsg = `Your application for ${programName} has been approved. Your Official Certificate of Scholarship Award (${certNumber}) is ready to download.`;
+            const notifRes = await pool.query(
               `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
-               VALUES ($1, $2, $3, 'success', false, 'scholarship_award', '/applications')`,
-              [
-                user.id,
-                `🎓 Congratulations! Official Scholar Award Conferred`,
-                `Your application for ${programName} has been approved. Your Official Certificate of Scholarship Award (${certNumber}) is ready to download.`
-              ]
+               VALUES ($1, $2, $3, 'success', false, 'scholarship_award', '/applications')
+               RETURNING id`,
+              [user.id, `🎓 ${approveTitle}`, approveMsg]
             );
+            void pushService.sendPushToUser(user.id, {
+              notificationId: notifRes.rows[0]?.id,
+              title: approveTitle,
+              message: approveMsg,
+              category: 'application',
+              link: '/applications',
+              dedupKey: `app-approved:${updatedApp.id}`,
+            });
           } catch (notifErr) {
             console.warn('[applicationModel] Student notification note:', notifErr.message);
           }
@@ -351,16 +359,23 @@ const updateStatus = async (id, status, notes, remarks, extra = {}) => {
           const appCode = updatedApp.application_code || updatedApp.reference_id || `APP-QC-${updatedApp.id}`;
           const reasonText = remarks || notes || 'Documentary requirements, residency verification, or academic threshold criteria were not met.';
 
-          // 1. Create in-app notification for the student
-          await pool.query(
+          // 1. Create in-app notification + native push for the student
+          const rejectTitle = `Scholarship Application Status: ${programName}`;
+          const rejectMsg = `Your application for ${programName} (${appCode}) was evaluated and not approved. Remarks: ${reasonText}`;
+          const rejectNotifRes = await pool.query(
             `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
-             VALUES ($1, $2, $3, 'error', false, 'application_status', '/applications')`,
-            [
-              user.id,
-              `Scholarship Application Status: ${programName}`,
-              `Your application for ${programName} (${appCode}) was evaluated and not approved. Remarks: ${reasonText}`
-            ]
+             VALUES ($1, $2, $3, 'error', false, 'application_status', '/applications')
+             RETURNING id`,
+            [user.id, rejectTitle, rejectMsg]
           );
+          void pushService.sendPushToUser(user.id, {
+            notificationId: rejectNotifRes.rows[0]?.id,
+            title: rejectTitle,
+            message: rejectMsg,
+            category: 'application',
+            link: '/applications',
+            dedupKey: `app-rejected:${updatedApp.id}`,
+          });
 
           // 2. Dispatch rejection email
           try {

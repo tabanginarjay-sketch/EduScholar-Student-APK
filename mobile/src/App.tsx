@@ -5,13 +5,14 @@ import {
   Route,
   Navigate,
   useLocation,
+  useNavigate,
   useNavigationType,
 } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { RealtimeProvider } from './context/RealtimeContext';
+import { RealtimeProvider, useRealtime } from './context/RealtimeContext';
 import { MobileShell } from './components/MobileShell';
 import { DesktopShowcaseFrame } from './components/DesktopShowcaseFrame';
 import { MobileLoading } from './components/MobilePrimitives';
@@ -23,6 +24,12 @@ import {
   hasSeenLaunchSplash,
 } from './components/AppLaunchSplash';
 import { EASE_SMOOTH, DURATION } from './utils/motion';
+import {
+  bindNativePushListeners,
+  ensureNativePushRegistration,
+} from './utils/pushNotifications';
+import { playSound } from './utils/soundManager';
+import { hapticSelection } from './utils/serverConfig';
 
 // Eagerly loaded core startup & primary bottom-tab screens for instant 0ms tab switching
 import { LoginScreen, POST_LOGIN_TARGET_KEY } from './screens/LoginScreen';
@@ -206,11 +213,54 @@ const KEEP_ALIVE_TAB_PANELS: Record<string, React.ReactNode> = {
 };
 
 const AppStage: React.FC = () => {
-  const { isLoading, user } = useAuth();
+  const { isLoading, isAuthenticated, isSessionLocked, user } = useAuth();
+  const { refreshUnreadCount } = useRealtime();
   const location = useLocation();
+  const navigate = useNavigate();
   const navigationType = useNavigationType();
   const prevPathRef = useRef<string>(location.pathname);
   const [splashCovering, setSplashCovering] = useState<boolean>(() => !hasSeenLaunchSplash());
+
+  // Native Android FCM Push Registration & Foreground / Tap Deep-Link Handling
+  useEffect(() => {
+    if (!isAuthenticated || isSessionLocked) return;
+    let disposed = false;
+    let teardown: (() => void) | undefined;
+
+    void bindNativePushListeners({
+      onForegroundNotification: ({ title, body, route }) => {
+        if (disposed) return;
+        hapticSelection();
+        playSound('notificationPing');
+        void refreshUnreadCount();
+        toast.info(title, {
+          description: body || undefined,
+          action: route
+            ? {
+                label: 'Open',
+                onClick: () => navigate(route),
+              }
+            : undefined,
+        });
+      },
+      onNotificationTap: ({ route }) => {
+        if (disposed) return;
+        void refreshUnreadCount();
+        if (route) navigate(route);
+      },
+    }).then((cleanup) => {
+      if (disposed) cleanup();
+      else teardown = cleanup;
+    });
+
+    // Respects non-nagging rule: asks OS notification permission at most once on first sign-in
+    void ensureNativePushRegistration({ requestIfNeeded: true });
+
+    return () => {
+      disposed = true;
+      teardown?.();
+    };
+  }, [isAuthenticated, isSessionLocked, navigate, refreshUnreadCount]);
 
   const prevPath = prevPathRef.current;
   let topDir = 0;

@@ -32,9 +32,10 @@ import {
   resubmitVaultDocument,
   deleteVaultDocument,
 } from '../api/endpoints';
-import type { VaultDocument, ScholarshipProgram } from '../types';
+import type { VaultDocument, ScholarshipProgram, DocumentValidationResult } from '../types';
 import { formatShortDate, getInitials } from '../utils/sixStage';
 import { compressImageToDataUrl } from '../utils/imageCompress';
+import { analyzeImageQuality } from '../utils/documentQualityCheck';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import {
   tapHaptic,
@@ -200,7 +201,23 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const VERIFICATION_STAGES = [
+  'Checking file...',
+  'Reading document...',
+  'Identifying document type...',
+  'Matching scholarship requirement...',
+  'Checking readability...',
+  'Verification completed.',
+] as const;
+
 type ChecklistState = 'approved' | 'pending' | 'submitted' | 'rejected' | 'missing';
+
+interface UploadValidationFeedback {
+  expectedCategory: string;
+  fileName: string;
+  message: string;
+  validation?: DocumentValidationResult | null;
+}
 
 interface VaultCacheSnapshot {
   docs: VaultDocument[];
@@ -246,9 +263,14 @@ export const VaultScreen: React.FC = () => {
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [verificationStageIdx, setVerificationStageIdx] = useState<number>(-1);
+  const [validationFeedback, setValidationFeedback] = useState<UploadValidationFeedback | null>(
+    null
+  );
   const [uploadConfirmedName, setUploadConfirmedName] = useState<string | null>(null);
   const pickerRef = useRef<HTMLInputElement | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stageTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Built-in Document Scanner modal state
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -299,6 +321,13 @@ export const VaultScreen: React.FC = () => {
                 : d.status === 'rejected'
                   ? 'rejected'
                   : 'pending',
+            verification_status: d.verification_status || null,
+            detected_category: d.detected_category || null,
+            detection_confidence:
+              d.detection_confidence != null ? Number(d.detection_confidence) : null,
+            quality_score: d.quality_score != null ? Number(d.quality_score) : null,
+            ocr_summary: d.ocr_summary || null,
+            validation_flags: d.validation_flags || null,
             size: d.size || '—',
             file_data: d.file_data,
             file_path: d.file_path,
@@ -360,6 +389,13 @@ export const VaultScreen: React.FC = () => {
                 : d.status === 'rejected'
                   ? 'rejected'
                   : 'pending',
+            verification_status: d.verification_status || null,
+            detected_category: d.detected_category || null,
+            detection_confidence:
+              d.detection_confidence != null ? Number(d.detection_confidence) : null,
+            quality_score: d.quality_score != null ? Number(d.quality_score) : null,
+            ocr_summary: d.ocr_summary || null,
+            validation_flags: d.validation_flags || null,
             size: d.size || '—',
             file_data: d.fileData || d.file_data,
             mime_type: d.mimeType || d.mime_type,
@@ -403,8 +439,29 @@ export const VaultScreen: React.FC = () => {
   useEffect(() => {
     return () => {
       if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+      if (stageTimerRef.current) clearInterval(stageTimerRef.current);
     };
   }, []);
+
+  const stopStageTicker = useCallback(() => {
+    if (stageTimerRef.current) {
+      clearInterval(stageTimerRef.current);
+      stageTimerRef.current = null;
+    }
+  }, []);
+
+  const startStageTicker = useCallback(() => {
+    stopStageTicker();
+    setVerificationStageIdx(0);
+    setUploadProgress(18);
+    let idx = 0;
+    stageTimerRef.current = setInterval(() => {
+      idx = Math.min(idx + 1, 4);
+      setVerificationStageIdx(idx);
+      setUploadProgress(18 + idx * 17);
+      if (idx >= 4) stopStageTicker();
+    }, 340);
+  }, [stopStageTicker]);
 
   useEffect(() => {
     void load();
@@ -506,38 +563,56 @@ export const VaultScreen: React.FC = () => {
     setDocName('');
     setFile(null);
     setFilePreview(null);
+    setValidationFeedback(null);
     setUploadOpen(true);
   };
 
   const handleScannerConfirm = async (scan: ScannedDocumentResult) => {
     setScannerUploading(true);
+    setValidationFeedback(null);
+    startStageTicker();
     try {
+      const clientQuality = scan.mimeType.startsWith('image/')
+        ? await analyzeImageQuality(scan.dataUrl)
+        : null;
+
       if (resubmitTarget && resubmitTarget.source === 'vault') {
-        await resubmitVaultDocument(resubmitTarget.id, {
+        const res = await resubmitVaultDocument(resubmitTarget.id, {
           name: scan.name,
           category: scan.category,
           size: scan.sizeLabel,
           fileData: scan.dataUrl,
           mimeType: scan.mimeType,
+          clientQuality,
         });
+        stopStageTicker();
+        setVerificationStageIdx(5);
+        setUploadProgress(100);
         hapticSuccess();
         playSound('uploadComplete');
-        toast.success('Corrected document scan submitted for review!');
+        toast.success(
+          res.data?.validation?.userMessage || 'Corrected document scan submitted for review!'
+        );
       } else {
-        await uploadVaultDocument({
+        const res = await uploadVaultDocument({
           name: scan.name,
           category: scan.category,
           size: scan.sizeLabel,
           fileData: scan.dataUrl,
           mimeType: scan.mimeType,
           applicationId: activeAppId,
+          clientQuality,
         });
+        stopStageTicker();
+        setVerificationStageIdx(5);
+        setUploadProgress(100);
         hapticSuccess();
         playSound('uploadComplete');
         toast.success(
-          scan.mimeType === 'application/pdf'
-            ? 'Scanned PDF uploaded to your Document Vault!'
-            : 'Enhanced document image uploaded!'
+          res.data?.validation?.userMessage ||
+            (scan.mimeType === 'application/pdf'
+              ? 'Scanned PDF uploaded to your Document Vault!'
+              : 'Enhanced document image uploaded!')
         );
       }
       setUploadConfirmedName(scan.name);
@@ -548,18 +623,37 @@ export const VaultScreen: React.FC = () => {
       setPreview(null);
       await load();
     } catch (err: any) {
+      stopStageTicker();
       hapticError();
       playSound('error');
-      toast.error(
-        toFriendlyErrorMessage(err, 'Could not upload your scanned document right now.')
-      );
+      const serverValidation = err?.response?.data?.validation as
+        | DocumentValidationResult
+        | undefined;
+      const msg =
+        serverValidation?.userMessage ||
+        err?.response?.data?.message ||
+        toFriendlyErrorMessage(err, 'Could not upload your scanned document right now.');
+      if (serverValidation || err?.response?.status === 422) {
+        setValidationFeedback({
+          expectedCategory: scan.category,
+          fileName: scan.name,
+          message: msg,
+          validation: serverValidation || null,
+        });
+        setScannerOpen(false);
+      }
+      toast.error(msg);
     } finally {
+      stopStageTicker();
       setScannerUploading(false);
+      setVerificationStageIdx(-1);
+      setUploadProgress(0);
     }
   };
 
   const handleFileChosen = (chosen: File | null) => {
     setFile(chosen);
+    setValidationFeedback(null);
     if (!chosen) {
       setFilePreview(null);
       return;
@@ -587,23 +681,31 @@ export const VaultScreen: React.FC = () => {
       return;
     }
     setUploading(true);
-    setUploadProgress(28);
+    setValidationFeedback(null);
+    startStageTicker();
     try {
+      const clientQuality = file.type.startsWith('image/')
+        ? await analyzeImageQuality(file)
+        : null;
       const { dataUrl, approxBytes, mimeType } = await compressImageToDataUrl(file, 1200, 0.8);
-      setUploadProgress(68);
       const uploadedName = docName.trim() || file.name;
-      await uploadVaultDocument({
+      const res = await uploadVaultDocument({
         name: uploadedName,
         category,
         size: formatSize(approxBytes),
         fileData: dataUrl,
         mimeType,
         applicationId: activeAppId,
+        clientQuality,
       });
+      stopStageTicker();
+      setVerificationStageIdx(5);
       setUploadProgress(100);
       hapticSuccess();
       playSound('uploadComplete');
-      toast.success('Document uploaded for verification!');
+      toast.success(
+        res.data?.validation?.userMessage || 'Document uploaded for verification!'
+      );
       setUploadConfirmedName(uploadedName);
       if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
       confirmTimerRef.current = setTimeout(() => setUploadConfirmedName(null), 4000);
@@ -613,11 +715,29 @@ export const VaultScreen: React.FC = () => {
       setDocName('');
       await load();
     } catch (err: any) {
+      stopStageTicker();
       hapticError();
       playSound('error');
-      toast.error(toFriendlyErrorMessage(err, 'Could not upload your document right now.'));
+      const serverValidation = err?.response?.data?.validation as
+        | DocumentValidationResult
+        | undefined;
+      const msg =
+        serverValidation?.userMessage ||
+        err?.response?.data?.message ||
+        toFriendlyErrorMessage(err, 'Could not upload your document right now.');
+      if (serverValidation || err?.response?.status === 422) {
+        setValidationFeedback({
+          expectedCategory: category,
+          fileName: docName.trim() || file.name,
+          message: msg,
+          validation: serverValidation || null,
+        });
+      }
+      toast.error(msg);
     } finally {
+      stopStageTicker();
       setUploading(false);
+      setVerificationStageIdx(-1);
       setUploadProgress(0);
     }
   };
@@ -1217,6 +1337,53 @@ export const VaultScreen: React.FC = () => {
             </div>
           </div>
 
+          {/* Actionable Validation Feedback Banner (when a scanned upload is rejected) */}
+          {!uploadOpen && validationFeedback && (
+            <LiquidGlassCard className="p-3.5 border-rose-300/80 dark:border-rose-800/60 bg-rose-50/90 dark:bg-rose-950/35 space-y-2">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="h-4.5 w-4.5 text-rose-600 dark:text-rose-300 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-rose-800 dark:text-rose-200">
+                    Document Rejected During Screening
+                  </p>
+                  <p className="text-[11px] text-rose-700 dark:text-rose-200/90 leading-relaxed mt-0.5">
+                    {validationFeedback.message}
+                  </p>
+                  {validationFeedback.validation?.detectedCategory && (
+                    <p className="text-[10.5px] font-bold text-rose-800/90 dark:text-rose-200/80 mt-1">
+                      Detected: {validationFeedback.validation.detectedCategory} • Required:{' '}
+                      {validationFeedback.expectedCategory}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 pt-0.5">
+                <MobileButton
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => {
+                    const cat = validationFeedback.expectedCategory;
+                    setValidationFeedback(null);
+                    launchScanner(cat, cat.replace(/[^A-Za-z0-9]+/g, '_'));
+                  }}
+                >
+                  <Camera className="h-3.5 w-3.5" /> Scan Replacement
+                </MobileButton>
+                <MobileButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const cat = validationFeedback.expectedCategory;
+                    setValidationFeedback(null);
+                    openFileUploadFor(cat);
+                  }}
+                >
+                  Choose File
+                </MobileButton>
+              </div>
+            </LiquidGlassCard>
+          )}
+
           {/* 4. UPLOADED DOCUMENTS LIST WITH LIVE THUMBNAILS & VIEW PILL */}
           {loading ? (
             <MobileLoading label="Loading your documents..." cards={3} />
@@ -1311,6 +1478,20 @@ export const VaultScreen: React.FC = () => {
                             Uploaded {formatShortDate(doc.uploadDate)}
                             {doc.resubmission_of_id ? ' • Resubmitted' : ''}
                           </p>
+                          {(doc.detected_category || doc.quality_score != null) && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              {doc.detected_category && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[9.5px] font-bold text-[#1D4ED8] dark:text-sky-300 border border-blue-200/70 dark:border-blue-800/50 truncate max-w-[170px]">
+                                  {doc.detected_category}
+                                </span>
+                              )}
+                              {doc.quality_score != null && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-2 text-[9.5px] font-bold text-muted tabular-nums">
+                                  Quality {doc.quality_score}/100
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex flex-col items-end gap-1.5 shrink-0">
@@ -1319,10 +1500,14 @@ export const VaultScreen: React.FC = () => {
                               isSuperseded
                                 ? 'Replaced'
                                 : doc.status === 'verified'
-                                  ? 'Approved'
+                                  ? 'Verified'
                                   : doc.status === 'rejected'
                                     ? 'Rejected'
-                                    : 'Pending'
+                                    : doc.verification_status === 'needs_manual_review'
+                                      ? 'Manual Review'
+                                      : doc.verification_status === 'accepted_for_review'
+                                        ? 'For Review'
+                                        : 'Pending'
                             }
                             tone={
                               isSuperseded
@@ -1331,7 +1516,9 @@ export const VaultScreen: React.FC = () => {
                                   ? 'success'
                                   : doc.status === 'rejected'
                                     ? 'danger'
-                                    : 'warning'
+                                    : doc.verification_status === 'accepted_for_review'
+                                      ? 'info'
+                                      : 'warning'
                             }
                           />
                           <span
@@ -1356,6 +1543,16 @@ export const VaultScreen: React.FC = () => {
                           {doc.reviewer_feedback}
                         </div>
                       )}
+
+                      {!doc.reviewer_feedback &&
+                        doc.verification_status === 'needs_manual_review' &&
+                        Array.isArray(doc.validation_flags?.issues) &&
+                        doc.validation_flags!.issues!.length > 0 && (
+                          <div className="p-2.5 rounded-xl text-[11px] leading-relaxed bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border border-amber-200/70 dark:border-amber-800/50">
+                            <strong>Screening Note: </strong>
+                            {doc.validation_flags!.issues![0].message}
+                          </div>
+                        )}
                     </LiquidGlassCard>
                   </StaggerItem>
                 );
@@ -1470,11 +1667,77 @@ export const VaultScreen: React.FC = () => {
               />
             </div>
 
+            {validationFeedback && (
+              <div
+                data-testid="vault-validation-feedback"
+                className="p-3 rounded-2xl bg-rose-50/95 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/60 space-y-2"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-300 shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-extrabold text-rose-800 dark:text-rose-200">
+                      Document Could Not Be Accepted
+                    </p>
+                    <p className="text-[11px] text-rose-700 dark:text-rose-200/90 leading-relaxed mt-0.5">
+                      {validationFeedback.message}
+                    </p>
+                  </div>
+                </div>
+                {validationFeedback.validation?.detectedCategory && (
+                  <p className="text-[10.5px] font-bold text-rose-800/90 dark:text-rose-200/80">
+                    Detected: {validationFeedback.validation.detectedCategory} • Required:{' '}
+                    {validationFeedback.expectedCategory}
+                  </p>
+                )}
+                {validationFeedback.validation?.issues?.slice(0, 2).map((issue, idx) =>
+                  issue.fixHint ? (
+                    <p
+                      key={`${issue.code}-${idx}`}
+                      className="text-[10.5px] text-rose-700 dark:text-rose-200/90"
+                    >
+                      • {issue.fixHint}
+                    </p>
+                  ) : null
+                )}
+                <div className="flex items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadOpen(false);
+                      setValidationFeedback(null);
+                      launchScanner(
+                        validationFeedback.expectedCategory,
+                        validationFeedback.expectedCategory.replace(/[^A-Za-z0-9]+/g, '_')
+                      );
+                    }}
+                    className="flex-1 py-1.5 px-2.5 rounded-xl bg-rose-600 text-white text-[11px] font-extrabold cursor-pointer"
+                  >
+                    Scan Replacement
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValidationFeedback(null);
+                      pickerRef.current?.click();
+                    }}
+                    className="flex-1 py-1.5 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-[11px] font-extrabold cursor-pointer"
+                  >
+                    Choose Another File
+                  </button>
+                </div>
+              </div>
+            )}
+
             {uploading && uploadProgress > 0 && (
-              <div className="space-y-1">
+              <div
+                data-testid="vault-verification-progress"
+                className="p-2.5 rounded-2xl bg-blue-50/85 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/50 space-y-1.5"
+              >
                 <div className="flex items-center justify-between text-[11px] font-bold text-primary">
                   <span>
-                    {uploadProgress < 65 ? 'Optimizing file...' : 'Uploading to Vault...'}
+                    {VERIFICATION_STAGES[
+                      Math.max(0, Math.min(VERIFICATION_STAGES.length - 1, verificationStageIdx))
+                    ] || 'Checking file...'}
                   </span>
                   <span className="tabular-nums">{uploadProgress}%</span>
                 </div>

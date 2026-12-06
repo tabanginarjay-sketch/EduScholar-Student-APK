@@ -1,6 +1,39 @@
 // backend/controllers/documentController.js
 const documentModel = require('../models/documentModel');
+const pushService = require('../services/pushNotificationService');
+const {
+  validateUploadedDocument,
+  computeFileHashFromPayload,
+} = require('../services/documentValidationService');
 const { pool } = require('../config/db');
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+async function getStudentProfileForValidation(user) {
+  const fallback = {
+    name: user?.name || '',
+    studentId: user?.student_id || '',
+  };
+  if (!user?.id) return fallback;
+  try {
+    const res = await pool.query(
+      'SELECT name, student_id FROM users WHERE id = $1 LIMIT 1',
+      [user.id]
+    );
+    const row = res.rows[0];
+    if (!row) return fallback;
+    return {
+      name: row.name || fallback.name,
+      studentId: row.student_id || fallback.studentId,
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 // @desc   Get documents (role-aware: student gets own, admin can query all or by userId/applicationId)
 // @route  GET /api/documents
@@ -53,29 +86,167 @@ const getDocumentById = async (req, res) => {
   }
 };
 
-// @desc   Upload a document (metadata + optional fileData)
+// @desc   Upload a document (authoritative binary validation, classification & screening)
 // @route  POST /api/documents
 const createDocument = async (req, res) => {
   try {
-    const { name, category, size, expiryDate, applicationId, fileData, mimeType, filePath } = req.body;
+    const {
+      name,
+      category,
+      size,
+      expiryDate,
+      applicationId,
+      fileData,
+      mimeType,
+      filePath,
+      clientQuality,
+    } = req.body || {};
+
     if (!name || !category) {
       return res.status(400).json({ message: 'Document name and category are required.' });
     }
-    // Student uploads always enter as 'pending' for authorized reviewer verification
-    const initialStatus = req.user.role === 'student' ? 'pending' : (req.body.status || 'verified');
+
+    const cleanName = String(name).trim().slice(0, 240);
+    const cleanCategory = String(category).trim().slice(0, 95);
+
+    if (req.user.role === 'student' && !fileData) {
+      return res.status(422).json({
+        success: false,
+        message: 'Please attach or scan a valid PDF, JPEG, or PNG document before uploading.',
+        validation: {
+          accepted: false,
+          verificationStatus: 'rejected',
+          detectedCategory: 'Missing File',
+          detectionConfidence: 0,
+          qualityScore: 0,
+          issues: [
+            {
+              code: 'empty_file',
+              severity: 'error',
+              message: 'No file data was included in the upload request.',
+              fixHint: 'Choose a PDF, JPEG, or PNG file or capture one with the Document Scanner.',
+            },
+          ],
+        },
+      });
+    }
+
+    let validation = null;
+    if (fileData) {
+      const fileHash = computeFileHashFromPayload(fileData);
+      const existingHashMatch = fileHash ? await documentModel.findDuplicateByHash(fileHash) : null;
+      const studentProfile = await getStudentProfileForValidation(req.user);
+
+      validation = validateUploadedDocument({
+        fileData,
+        fileName: cleanName,
+        declaredMimeType: mimeType || '',
+        expectedCategory: cleanCategory,
+        studentProfile,
+        clientQuality: clientQuality || null,
+        existingHashMatch,
+      });
+
+      if (!validation.accepted) {
+        try {
+          const auditLogModel = require('../models/auditLogModel');
+          await auditLogModel.recordAuditLog({
+            actorId: req.user.email || String(req.user.id),
+            actorRole: req.user.role || 'student',
+            action: 'DOCUMENT_VALIDATION_REJECTED',
+            previousState: 'none',
+            newState: 'rejected',
+            entityType: 'document',
+            entityId: '0',
+            rationale: `${cleanCategory}: ${(validation.issues || []).map((i) => i.code).join(', ') || 'rejected'}`,
+            ipAddress: req.ip || req.headers['x-forwarded-for'],
+            userAgent: req.headers['user-agent'],
+          });
+        } catch (auditErr) {
+          console.warn('[documentController] Validation rejection audit warning:', auditErr.message);
+        }
+
+        return res.status(422).json({
+          success: false,
+          message: validation.userMessage,
+          validation: {
+            accepted: false,
+            verificationStatus: validation.verificationStatus,
+            detectedCategory: validation.detectedCategory,
+            detectionConfidence: validation.detectionConfidence,
+            qualityScore: validation.qualityScore,
+            issues: validation.issues,
+            flags: validation.flags,
+            userMessage: validation.userMessage,
+          },
+        });
+      }
+    }
+
+    // Student uploads ALWAYS enter as 'pending' — only authorized human staff can mark 'verified'
+    const initialStatus = req.user.role === 'student' ? 'pending' : (req.body.status || 'pending');
     const document = await documentModel.create({
       user_id: req.user.id,
       application_id: applicationId || null,
-      name: String(name).trim().slice(0, 240),
-      category: String(category).trim().slice(0, 95),
+      name: cleanName,
+      category: cleanCategory,
       status: initialStatus,
-      size: size || '1.2 MB',
+      size: validation ? formatFileSize(validation.byteSize) : (size || '1.2 MB'),
       file_data: fileData || null,
-      file_path: filePath || null,
-      mime_type: mimeType || 'application/pdf',
+      file_path: validation?.safeFilename ? `/uploads/${validation.safeFilename}` : (filePath || null),
+      mime_type: validation?.verifiedMimeType || mimeType || 'application/pdf',
       expiry_date: expiryDate || null,
+      file_hash: validation?.fileHash || null,
+      verification_status: validation
+        ? validation.verificationStatus
+        : initialStatus === 'verified'
+        ? 'verified'
+        : 'accepted_for_review',
+      detected_category: validation?.detectedCategory || null,
+      detection_confidence: validation?.detectionConfidence ?? null,
+      quality_score: validation?.qualityScore ?? null,
+      ocr_summary: validation?.ocrSummary || null,
+      validation_flags: validation
+        ? { ...validation.flags, issues: validation.issues }
+        : null,
+      safe_filename: validation?.safeFilename || null,
     });
-    res.status(201).json(document);
+
+    try {
+      const auditLogModel = require('../models/auditLogModel');
+      await auditLogModel.recordAuditLog({
+        actorId: req.user.email || String(req.user.id),
+        actorRole: req.user.role || 'student',
+        action: 'DOCUMENT_UPLOADED_SCREENED',
+        previousState: 'none',
+        newState: document.verification_status || 'accepted_for_review',
+        entityType: 'document',
+        entityId: String(document.id),
+        rationale: validation
+          ? `Screened as ${validation.detectedCategory} (quality ${validation.qualityScore}/100, status ${validation.verificationStatus})`
+          : `Uploaded metadata for ${cleanCategory}`,
+        ipAddress: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+      });
+    } catch (auditErr) {
+      console.warn('[documentController] Upload audit warning:', auditErr.message);
+    }
+
+    res.status(201).json({
+      ...document,
+      validation: validation
+        ? {
+            accepted: true,
+            verificationStatus: validation.verificationStatus,
+            detectedCategory: validation.detectedCategory,
+            detectionConfidence: validation.detectionConfidence,
+            qualityScore: validation.qualityScore,
+            issues: validation.issues,
+            flags: validation.flags,
+            userMessage: validation.userMessage,
+          }
+        : null,
+    });
   } catch (error) {
     console.error('[documentController] createDocument error:', error);
     res.status(500).json({ message: 'Server error uploading document' });
@@ -144,11 +315,20 @@ const reviewDocumentFeedback = async (req, res) => {
           ? `Reviewer feedback: ${feedbackText}. Open Document Vault to scan and resubmit a corrected copy.`
           : feedbackText || `Your ${existing.category} (${existing.name}) has been marked as ${status}.`;
 
-      await pool.query(
+      const notifRes = await pool.query(
         `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
-         VALUES ($1, $2, $3, $4, false, 'document_review', '/vault')`,
+         VALUES ($1, $2, $3, $4, false, 'document_review', '/vault')
+         RETURNING id`,
         [existing.user_id, notifTitle, notifMsg, status === 'rejected' ? 'warning' : 'success']
       );
+      void pushService.sendPushToUser(existing.user_id, {
+        notificationId: notifRes.rows[0]?.id,
+        title: notifTitle,
+        message: notifMsg,
+        category: 'document_review',
+        link: '/vault',
+        dedupKey: `doc-review:${existing.id}:${status}`,
+      });
     } catch (notifErr) {
       console.warn('[documentController] Notification warning:', notifErr.message);
     }
@@ -176,23 +356,67 @@ const resubmitVaultDocument = async (req, res) => {
       return res.status(400).json({ message: 'This document is already approved and does not need resubmission.' });
     }
 
-    const { name, size, fileData, mimeType, category } = req.body || {};
+    const { name, size, fileData, mimeType, category, clientQuality } = req.body || {};
     if (!fileData) {
       return res.status(400).json({ message: 'Please scan or attach a replacement file.' });
+    }
+
+    const replacementName = String(name || original.name).trim().slice(0, 240);
+    const replacementCategory = String(category || original.category).trim().slice(0, 95);
+
+    const fileHash = computeFileHashFromPayload(fileData);
+    const existingHashMatch = fileHash
+      ? await documentModel.findDuplicateByHash(fileHash, original.id)
+      : null;
+    const studentProfile = await getStudentProfileForValidation(req.user);
+
+    const validation = validateUploadedDocument({
+      fileData,
+      fileName: replacementName,
+      declaredMimeType: mimeType || '',
+      expectedCategory: replacementCategory,
+      studentProfile,
+      clientQuality: clientQuality || null,
+      existingHashMatch,
+    });
+
+    if (!validation.accepted) {
+      return res.status(422).json({
+        success: false,
+        message: validation.userMessage,
+        validation: {
+          accepted: false,
+          verificationStatus: validation.verificationStatus,
+          detectedCategory: validation.detectedCategory,
+          detectionConfidence: validation.detectionConfidence,
+          qualityScore: validation.qualityScore,
+          issues: validation.issues,
+          flags: validation.flags,
+          userMessage: validation.userMessage,
+        },
+      });
     }
 
     // Create a linked new pending submission while preserving historical original record
     const replacement = await documentModel.create({
       user_id: original.user_id,
       application_id: original.application_id,
-      name: String(name || original.name).trim().slice(0, 240),
-      category: String(category || original.category).trim().slice(0, 95),
+      name: replacementName,
+      category: replacementCategory,
       status: 'pending',
-      size: size || '1.0 MB',
+      size: formatFileSize(validation.byteSize) || size || '1.0 MB',
       file_data: fileData,
-      file_path: `/uploads/${String(name || original.name).trim()}`,
-      mime_type: mimeType || 'application/pdf',
+      file_path: `/uploads/${validation.safeFilename}`,
+      mime_type: validation.verifiedMimeType || mimeType || 'application/pdf',
       resubmission_of_id: original.id,
+      file_hash: validation.fileHash,
+      verification_status: validation.verificationStatus,
+      detected_category: validation.detectedCategory,
+      detection_confidence: validation.detectionConfidence,
+      quality_score: validation.qualityScore,
+      ocr_summary: validation.ocrSummary,
+      validation_flags: { ...validation.flags, issues: validation.issues },
+      safe_filename: validation.safeFilename,
     });
 
     // Record audit entry
@@ -232,13 +456,67 @@ const resubmitVaultDocument = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'Corrected document submitted for verification.',
+      message: validation.userMessage || 'Corrected document submitted for verification.',
       document: replacement,
       replacedDocumentId: original.id,
+      validation: {
+        accepted: true,
+        verificationStatus: validation.verificationStatus,
+        detectedCategory: validation.detectedCategory,
+        detectionConfidence: validation.detectionConfidence,
+        qualityScore: validation.qualityScore,
+        issues: validation.issues,
+        flags: validation.flags,
+        userMessage: validation.userMessage,
+      },
     });
   } catch (error) {
     console.error('[documentController] resubmitVaultDocument error:', error);
     res.status(500).json({ message: 'Server error resubmitting document' });
+  }
+};
+
+// @desc   Get verification & audit history for a document (owner or authorized staff only)
+// @route  GET /api/documents/:id/history
+const getDocumentHistory = async (req, res) => {
+  try {
+    await documentModel.ensureDocumentFeedbackColumns();
+    const doc = await documentModel.findById(req.params.id);
+    if (!doc) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+    if (req.user.role === 'student' && doc.user_id !== req.user.id) {
+      return res.status(403).json({ message: 'Unauthorized to access this document history.' });
+    }
+
+    const entityIds = [String(doc.id)];
+    if (doc.resubmission_of_id) {
+      entityIds.push(String(doc.resubmission_of_id));
+    }
+
+    let history = [];
+    try {
+      const result = await pool.query(
+        `SELECT id, actor_id, actor_role, action, previous_state, new_state, entity_id, rationale, timestamp
+         FROM audit_logs
+         WHERE entity_type = 'document' AND entity_id = ANY($1::text[])
+         ORDER BY timestamp DESC
+         LIMIT 50`,
+        [entityIds]
+      );
+      history = result.rows;
+    } catch (err) {
+      console.warn('[documentController] getDocumentHistory query warning:', err.message);
+    }
+
+    res.json({
+      documentId: doc.id,
+      verificationStatus: doc.verification_status || doc.status,
+      history,
+    });
+  } catch (error) {
+    console.error('[documentController] getDocumentHistory error:', error);
+    res.status(500).json({ message: 'Server error fetching document history' });
   }
 };
 
@@ -263,6 +541,7 @@ const deleteDocument = async (req, res) => {
 module.exports = {
   getMyDocuments,
   getDocumentById,
+  getDocumentHistory,
   createDocument,
   reviewDocumentFeedback,
   resubmitVaultDocument,

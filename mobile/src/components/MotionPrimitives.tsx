@@ -544,7 +544,7 @@ export const ExpandableSection: React.FC<{
           transition={
             prefersReduced
               ? { duration: 0 }
-              : { duration: DURATION.small, ease: EASE_SMOOTH }
+              : { duration: DURATION.expand, ease: EASE_SMOOTH }
           }
           className={`overflow-hidden ${className}`}
         >

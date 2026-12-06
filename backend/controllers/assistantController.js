@@ -76,7 +76,7 @@ async function loadStudentLiveContext(userId) {
        FROM applications WHERE user_id = $1 ORDER BY id DESC LIMIT 5`,
       [userId]
     ),
-    documentModel.findByUser(userId),
+    documentModel.findByUserSummary(userId),
     scholarshipModel.findAll({}),
     pool.query(
       `SELECT title, message, priority, created_at FROM announcements WHERE status = 'active' ORDER BY id DESC LIMIT 3`
@@ -129,21 +129,49 @@ async function loadStudentLiveContext(userId) {
   };
 }
 
-function buildStarterSuggestions(ctx) {
+function buildStarterSuggestions(ctx, currentRoute = '/home') {
   const list = [];
-  if (ctx.rejectedDocs.length > 0) {
+  const route = String(currentRoute || '/home').toLowerCase();
+
+  // Route-contextual top suggestion so opening Ask GovServe from a screen feels directly helpful
+  if (route.startsWith('/vault')) {
+    if (ctx.rejectedDocs.length > 0) list.push('Why was my document rejected?');
+    list.push('What documents am I missing?');
+    list.push('How do I scan and upload a clear PDF?');
+  } else if (route.startsWith('/applications') || route.startsWith('/tracker')) {
+    list.push('What is my application status?');
+    list.push('When is my grant payout or renewal?');
+  } else if (route.startsWith('/opportunities')) {
+    list.push('What scholarships can I apply for?');
+    list.push('What documents am I missing?');
+  } else if (route.startsWith('/scholar-id')) {
+    list.push('How do I download my Scholar ID QR?');
+    list.push('Is my Scholar ID verified?');
+  } else if (route.startsWith('/renewal')) {
+    list.push('What do I need for scholarship renewal?');
+    list.push('What documents am I missing?');
+  } else if (route.startsWith('/notifications') || route.startsWith('/announcements')) {
+    list.push('Do I have any urgent updates or deadlines?');
+    list.push('What is my application status?');
+  }
+
+  if (ctx.rejectedDocs.length > 0 && !list.includes('Why was my document rejected?')) {
     list.push('Why was my document rejected?');
   }
-  if (ctx.latestApp) {
+  if (ctx.latestApp && !list.includes('What is my application status?')) {
     list.push('What is my application status?');
-  } else {
+  } else if (!ctx.latestApp && !list.includes('What scholarships can I apply for?')) {
     list.push('What scholarships can I apply for?');
   }
-  if (ctx.missingRequirements.length > 0) {
+  if (ctx.missingRequirements.length > 0 && !list.includes('What documents am I missing?')) {
     list.push('What documents am I missing?');
   }
-  list.push('How do I download my Scholar ID QR?');
-  list.push('When is my grant payout or renewal?');
+  if (!list.includes('How do I download my Scholar ID QR?')) {
+    list.push('How do I download my Scholar ID QR?');
+  }
+  if (!list.includes('When is my grant payout or renewal?')) {
+    list.push('When is my grant payout or renewal?');
+  }
   return list.slice(0, 4);
 }
 
@@ -468,6 +496,7 @@ async function tryGeminiGroundedReply(message, history, ctx, currentRoute) {
 // @route  GET /api/assistant/welcome
 const getWelcome = async (req, res) => {
   try {
+    const currentRoute = String(req.query?.route || '/home');
     const ctx = await loadStudentLiveContext(req.user.id);
     const firstName = (ctx.user?.name || ctx.registry?.full_name || 'Scholar').split(' ')[0];
     const hasApp = Boolean(ctx.latestApp && ctx.stageInfo);
@@ -477,7 +506,7 @@ const getWelcome = async (req, res) => {
 
     res.json({
       greeting: `Hi ${firstName}! ${summaryLine} Ask me anything in English or Taglish.`,
-      suggestions: buildStarterSuggestions(ctx),
+      suggestions: buildStarterSuggestions(ctx, currentRoute),
       hasLiveAi: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
       unreadCount: ctx.unreadNotifs.length,
       missingDocsCount: ctx.missingRequirements.length,

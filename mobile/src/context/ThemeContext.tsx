@@ -74,7 +74,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const saved = localStorage.getItem(THEME_KEY);
       if (saved === 'system' || saved === 'dark' || saved === 'light') return saved;
     } catch {}
-    return 'system';
+    // Fresh installations default to GovServe Light Mode; existing user choices are preserved.
+    return 'light';
   });
 
   const [systemTheme, setSystemTheme] = useState<ThemeMode>(() => detectSystemTheme());

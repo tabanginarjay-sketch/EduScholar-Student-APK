@@ -10,6 +10,12 @@ import { formatCurrency } from '../../utils/cn';
 import { DocumentAttachmentViewerModal } from '../../components/admin/DocumentAttachmentViewerModal';
 import { SendScholarshipNoticeModal, type NoticeRecipient } from '../../components/admin/SendScholarshipNoticeModal';
 import { getMyApplications, updateApplicationStatus } from '../../api/applications';
+import {
+  getDocumentsForApplicant,
+  reviewDocumentFeedback,
+  getDocumentHistory,
+  type StaffVaultDocument,
+} from '../../api/documents';
 import { ALL_SCHOLARSHIP_PROGRAMS, getProgramTermGrant } from '../../utils/scholarshipPrograms';
 import type { Application } from '../../types';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
@@ -27,6 +33,7 @@ export interface ReviewDocItem {
 export interface ReviewApplication {
   id: string;
   dbId?: string | number;
+  userId?: number;
   studentName: string;
   studentId: string;
   email: string;
@@ -112,6 +119,7 @@ function mapDbApplicationToReview(app: Application): ReviewApplication {
   return {
     id: app.reference_id || app.application_code || String(app.id),
     dbId: app.id,
+    userId: (app as any).user_id ? Number((app as any).user_id) : undefined,
     studentName: app.applicant_name || (formData.firstName ? `${formData.firstName} ${formData.lastName || ''}`.trim() : 'Applicant'),
     studentId: app.student_id || formData.studentId || `QC-${app.id}`,
     email: app.applicant_email || formData.email || '',
@@ -209,13 +217,109 @@ export const ApplicationReviewQueuePage: React.FC<ApplicationReviewQueuePageProp
   const [selectedApp, setSelectedApp] = useState<ReviewApplication | null>(null);
   const [reviewNotes, setReviewNotes] = useState('');
   const [assignedProgramId, setAssignedProgramId] = useState<string>('');
+  const [vaultDocs, setVaultDocs] = useState<StaffVaultDocument[]>([]);
+  const [vaultDocsLoading, setVaultDocsLoading] = useState(false);
+  const [docFeedbackDrafts, setDocFeedbackDrafts] = useState<Record<number, string>>({});
+  const [docActionBusyId, setDocActionBusyId] = useState<number | null>(null);
+  const [docHistoryMap, setDocHistoryMap] = useState<
+    Record<
+      number,
+      Array<{
+        id: number;
+        actor_id: string;
+        actor_role: string;
+        action: string;
+        rationale?: string;
+        timestamp: string;
+      }>
+    >
+  >({});
 
-  // Whenever an applicant is selected for evaluation, initialize their assigned track to their current program
+  // Whenever an applicant is selected for evaluation, initialize their assigned track & fetch screened vault documents
   useEffect(() => {
-    if (selectedApp) {
-      setAssignedProgramId(selectedApp.programId || '');
+    if (!selectedApp) {
+      setVaultDocs([]);
+      return;
     }
+    setAssignedProgramId(selectedApp.programId || '');
+    let active = true;
+    setVaultDocsLoading(true);
+    const queryParams = selectedApp.userId
+      ? { userId: selectedApp.userId }
+      : selectedApp.dbId
+      ? { applicationId: selectedApp.dbId }
+      : null;
+    if (!queryParams) {
+      setVaultDocs([]);
+      setVaultDocsLoading(false);
+      return;
+    }
+    getDocumentsForApplicant(queryParams)
+      .then((res) => {
+        if (!active) return;
+        setVaultDocs(Array.isArray(res.data) ? res.data : []);
+      })
+      .catch(() => {
+        if (active) setVaultDocs([]);
+      })
+      .finally(() => {
+        if (active) setVaultDocsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [selectedApp?.id]);
+
+  const handleStaffDocDecision = async (
+    doc: StaffVaultDocument,
+    status: 'verified' | 'rejected'
+  ) => {
+    const feedback = (docFeedbackDrafts[doc.id] || '').trim();
+    if (status === 'rejected' && !feedback) {
+      toast.error('Please enter a specific correction reason before rejecting this document.');
+      return;
+    }
+    setDocActionBusyId(doc.id);
+    try {
+      const res = await reviewDocumentFeedback(doc.id, {
+        status,
+        reviewerFeedback: feedback || (status === 'verified' ? 'Verified by authorized QCYDO staff.' : ''),
+      });
+      const updated = res.data?.document;
+      if (updated) {
+        setVaultDocs((prev) => prev.map((item) => (item.id === doc.id ? { ...item, ...updated } : item)));
+      }
+      toast.success(
+        status === 'verified'
+          ? `${doc.name} marked Verified by staff.`
+          : `${doc.name} rejected with resubmission notice sent to student.`
+      );
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to save document review decision.');
+    } finally {
+      setDocActionBusyId(null);
+    }
+  };
+
+  const handleToggleDocHistory = async (docId: number) => {
+    if (docHistoryMap[docId]) {
+      setDocHistoryMap((prev) => {
+        const next = { ...prev };
+        delete next[docId];
+        return next;
+      });
+      return;
+    }
+    try {
+      const res = await getDocumentHistory(docId);
+      setDocHistoryMap((prev) => ({
+        ...prev,
+        [docId]: Array.isArray(res.data?.history) ? res.data.history : [],
+      }));
+    } catch {
+      toast.error('Unable to load document verification history.');
+    }
+  };
 
   // 5-Day Revision Request Modal State (Phase 4)
   const [showRevisionModal, setShowRevisionModal] = useState(false);
@@ -855,6 +959,167 @@ export const ApplicationReviewQueuePage: React.FC<ApplicationReviewQueuePageProp
                     ))
                   )}
                 </div>
+
+                {/* Automated Screening & Staff Document Verification Dossier */}
+                {(vaultDocsLoading || vaultDocs.length > 0) && (
+                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        Vault Screening &amp; Staff Verification ({vaultDocs.length})
+                      </h4>
+                      <span className="text-[10px] text-slate-400">
+                        Automated screening assists review only
+                      </span>
+                    </div>
+                    {vaultDocsLoading ? (
+                      <p className="text-xs text-slate-400">Loading screened vault documents...</p>
+                    ) : (
+                      vaultDocs.map((vdoc) => {
+                        const issues = vdoc.validation_flags?.issues || [];
+                        const historyEntries = docHistoryMap[vdoc.id];
+                        return (
+                          <div
+                            key={vdoc.id}
+                            className="p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {vdoc.name}
+                                </p>
+                                <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                                  Required: {vdoc.category}
+                                  {vdoc.detected_category
+                                    ? ` • Detected: ${vdoc.detected_category}${
+                                        vdoc.detection_confidence != null
+                                          ? ` (${Math.round(Number(vdoc.detection_confidence) * 100)}%)`
+                                          : ''
+                                      }`
+                                    : ''}
+                                  {vdoc.quality_score != null ? ` • Quality: ${vdoc.quality_score}/100` : ''}
+                                </p>
+                              </div>
+                              <Badge
+                                variant={
+                                  vdoc.status === 'verified'
+                                    ? 'success'
+                                    : vdoc.status === 'rejected'
+                                    ? 'destructive'
+                                    : vdoc.verification_status === 'needs_manual_review'
+                                    ? 'warning'
+                                    : 'info'
+                                }
+                                className="text-[10px] shrink-0"
+                              >
+                                {vdoc.status === 'verified'
+                                  ? 'Verified by Staff'
+                                  : vdoc.status === 'rejected'
+                                  ? 'Rejected'
+                                  : vdoc.verification_status === 'needs_manual_review'
+                                  ? 'Needs Manual Review'
+                                  : 'Accepted for Review'}
+                              </Badge>
+                            </div>
+
+                            {issues.length > 0 && (
+                              <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 space-y-1">
+                                {issues.map((issue, i) => (
+                                  <p
+                                    key={`${issue.code}-${i}`}
+                                    className="text-[10.5px] text-amber-900 dark:text-amber-200"
+                                  >
+                                    <strong>Flag ({issue.code}):</strong> {issue.message}
+                                  </p>
+                                ))}
+                              </div>
+                            )}
+
+                            {vdoc.ocr_summary && (
+                              <p className="text-[10.5px] text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-slate-900/60 p-2 rounded-lg border border-slate-200/70 dark:border-slate-700/60">
+                                <span className="font-bold">Redacted Text Summary: </span>
+                                {vdoc.ocr_summary}
+                              </p>
+                            )}
+
+                            {vdoc.reviewer_name && (
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                                Last reviewed by <strong>{vdoc.reviewer_name}</strong>
+                                {vdoc.reviewed_at
+                                  ? ` on ${new Date(vdoc.reviewed_at).toLocaleString()}`
+                                  : ''}
+                                {vdoc.reviewer_feedback ? ` — "${vdoc.reviewer_feedback}"` : ''}
+                              </p>
+                            )}
+
+                            <div className="space-y-1.5 pt-1">
+                              <input
+                                type="text"
+                                value={docFeedbackDrafts[vdoc.id] || ''}
+                                onChange={(e) =>
+                                  setDocFeedbackDrafts((prev) => ({
+                                    ...prev,
+                                    [vdoc.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Reviewer note or rejection/resubmission instruction..."
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500"
+                              />
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={docActionBusyId === vdoc.id}
+                                  onClick={() => handleStaffDocDecision(vdoc, 'verified')}
+                                  className="text-[10.5px] h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                >
+                                  Approve
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={docActionBusyId === vdoc.id}
+                                  onClick={() => handleStaffDocDecision(vdoc, 'rejected')}
+                                  className="text-[10.5px] h-7 px-2.5 text-rose-600 border-rose-300 hover:bg-rose-50 font-bold"
+                                >
+                                  Reject / Resubmit
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleToggleDocHistory(vdoc.id)}
+                                  className="text-[10.5px] h-7 px-2 text-slate-600 dark:text-slate-300 font-bold ml-auto"
+                                >
+                                  {historyEntries ? 'Hide History' : 'Audit History'}
+                                </Button>
+                              </div>
+                            </div>
+
+                            {historyEntries && (
+                              <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1">
+                                {historyEntries.length === 0 ? (
+                                  <p className="text-[10px] text-slate-400">
+                                    No audit entries recorded yet.
+                                  </p>
+                                ) : (
+                                  historyEntries.map((entry) => (
+                                    <p
+                                      key={entry.id}
+                                      className="text-[10px] text-slate-600 dark:text-slate-300"
+                                    >
+                                      <strong>{entry.action}</strong> by {entry.actor_id} ({entry.actor_role})
+                                      {entry.rationale ? ` — ${entry.rationale}` : ''} •{' '}
+                                      {new Date(entry.timestamp).toLocaleString()}
+                                    </p>
+                                  ))
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
 

@@ -20,6 +20,7 @@ import {
 import { tapHaptic, hapticSelection } from '../utils/serverConfig';
 import { playSound } from '../utils/soundManager';
 import { EASE_SMOOTH, SPRING_GENTLE, DURATION } from './MotionPrimitives';
+import { SPRING_ASSISTANT } from '../utils/motion';
 import { TogaOrb3D, TogaHat3DIcon } from './TogaMascot3D';
 
 /**
@@ -356,7 +357,7 @@ export const AskGovServeAssistant: React.FC<{
     (pos: SavedOrbPos) => {
       const m = getContainerMetrics(portalTarget);
       const minY = m.safeTop + 56;
-      const bottomClearance = isTabRoute ? (navContracted ? 76 : 94) : 22;
+      const bottomClearance = isTabRoute ? (navContracted ? 82 : 98) : 24;
       const maxY = Math.max(minY + 20, m.height - m.safeBottom - bottomClearance - ORB_H);
       const x = pos.side === 'left' ? EDGE_MARGIN : Math.max(EDGE_MARGIN, m.width - ORB_W - EDGE_MARGIN);
       const y = Math.round(minY + pos.yRatio * (maxY - minY));
@@ -364,6 +365,57 @@ export const AskGovServeAssistant: React.FC<{
     },
     [portalTarget, isTabRoute, navContracted]
   );
+
+  const [hasLiveGeminiAi, setHasLiveGeminiAi] = useState(false);
+
+  const getContextualSuggestions = useCallback((pathname: string): string[] => {
+    const p = pathname.toLowerCase();
+    if (p.startsWith('/vault')) {
+      return [
+        'What documents am I missing?',
+        'Why was my document rejected?',
+        'How do I scan a clear PDF?',
+        'What is my application status?',
+      ];
+    }
+    if (p.startsWith('/applications') || p.startsWith('/tracker')) {
+      return [
+        'What is my application status?',
+        'When is my grant payout or renewal?',
+        'What documents am I missing?',
+        'How do I contact QCYDO?',
+      ];
+    }
+    if (p.startsWith('/opportunities')) {
+      return [
+        'What scholarships can I apply for?',
+        'What documents am I missing?',
+        'How do I apply for bursaries?',
+        'What is my application status?',
+      ];
+    }
+    if (p.startsWith('/scholar-id')) {
+      return [
+        'How do I download my Scholar ID QR?',
+        'Is my Scholar ID verified?',
+        'What is my application status?',
+        'How do I update my profile photo?',
+      ];
+    }
+    if (p.startsWith('/renewal')) {
+      return [
+        'What do I need for scholarship renewal?',
+        'What documents am I missing?',
+        'What is my application status?',
+      ];
+    }
+    return [
+      'What is my application status?',
+      'What documents am I missing?',
+      'How do I download my Scholar ID QR?',
+      'What scholarships can I apply for?',
+    ];
+  }, []);
 
   useEffect(() => {
     if (dragging) return;
@@ -382,43 +434,45 @@ export const AskGovServeAssistant: React.FC<{
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Load personalized live welcome greeting & suggestions on first open
+  // Load personalized live welcome greeting & screen-contextual suggestions on open
   useEffect(() => {
     if (!open || welcomeLoaded) return;
     setWelcomeLoaded(true);
 
+    const routeSuggestions = getContextualSuggestions(location.pathname);
     const fallbackMsg: ChatBubbleItem = {
       id: 'welcome-init',
       role: 'assistant',
       content: `Hi **${firstName}**! I'm your **Ask GovServe** student assistant. Ask me about your scholarship status, missing vault documents, Scholar ID QR download, grant payouts, or renewal — in English or Taglish!`,
-      suggestions: [
-        'What is my application status?',
-        'What documents am I missing?',
-        'How do I download my Scholar ID QR?',
-        'What scholarships can I apply for?',
-      ],
+      suggestions: routeSuggestions,
     };
     setMessages([fallbackMsg]);
 
-    getAssistantWelcome()
+    getAssistantWelcome(location.pathname)
       .then((res) => {
         const d = res.data;
+        const liveAi = Boolean(d?.hasLiveAi);
+        setHasLiveGeminiAi(liveAi);
         if (d?.greeting) {
           setMessages([
             {
               id: 'welcome-live',
               role: 'assistant',
               content: d.greeting,
-              suggestions: Array.isArray(d.suggestions) && d.suggestions.length > 0 ? d.suggestions : fallbackMsg.suggestions,
-              mode: d.hasLiveAi ? 'gemini-live' : 'live-govserve',
+              suggestions:
+                Array.isArray(d.suggestions) && d.suggestions.length > 0
+                  ? d.suggestions
+                  : routeSuggestions,
+              mode: liveAi ? 'gemini-live' : 'live-govserve',
             },
           ]);
         }
       })
       .catch(() => {
+        setHasLiveGeminiAi(false);
         // Keep clean fallback welcome when offline
       });
-  }, [open, welcomeLoaded, firstName]);
+  }, [open, welcomeLoaded, firstName, location.pathname, getContextualSuggestions]);
 
   // Auto-scroll chat log when new messages arrive
   useEffect(() => {
@@ -474,6 +528,9 @@ export const AskGovServeAssistant: React.FC<{
         currentRoute: location.pathname,
       });
       const data = res.data;
+      if (data?.mode === 'gemini-live') {
+        setHasLiveGeminiAi(true);
+      }
       setMessages((prev) => [
         ...prev,
         {
@@ -665,10 +722,15 @@ export const AskGovServeAssistant: React.FC<{
                 handleOpenDrawer();
               }}
               style={{ touchAction: 'none' }}
-              className={`pointer-events-auto relative p-0 bg-transparent border-0 outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded-full ${
+              className={`pointer-events-auto relative p-0 bg-transparent border-0 outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded-full transition-transform duration-150 active:scale-95 ${
                 dragging ? 'cursor-grabbing' : 'cursor-grab active:cursor-grabbing'
               }`}
             >
+              {/* Gentle blue ambient light halo behind the floating button */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-2.5 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.34)_0%,rgba(29,78,216,0.14)_52%,transparent_74%)]"
+              />
               <TogaOrb3D
                 animate={!prefersReduced}
                 dragging={dragging}
@@ -688,6 +750,10 @@ export const AskGovServeAssistant: React.FC<{
       ? lastAssistantMsg.suggestions
       : [];
 
+  const panelOrigin = `${isLeftSide ? 'left' : 'right'} ${
+    savedPos.yRatio > 0.55 ? 'bottom' : savedPos.yRatio < 0.3 ? 'top' : 'center'
+  }`;
+
   const chatSheetNode = (
     <AnimatePresence>
       {open && (
@@ -695,27 +761,42 @@ export const AskGovServeAssistant: React.FC<{
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: prefersReduced ? 0 : DURATION.modal * 0.7 }}
+          transition={{ duration: prefersReduced ? 0 : DURATION.modalClose, ease: EASE_SMOOTH }}
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-[125] flex items-end justify-center bg-[#06122A]/50 backdrop-blur-[5px] px-2.5 pb-[calc(10px+var(--app-safe-bottom))] pt-[calc(var(--app-safe-top)+12px)]"
+          className="fixed inset-0 z-[125] flex items-end justify-center bg-[#06122A]/55 backdrop-blur-[4px] px-2.5 pb-[calc(14px+var(--app-safe-bottom))] pt-[calc(var(--app-safe-top)+12px)]"
         >
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-label="Ask GovServe Assistant"
             data-testid="ask-govserve-dialog"
-            initial={prefersReduced ? false : { y: 36, opacity: 0.75, scale: 0.96 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={prefersReduced ? { opacity: 0 } : { y: 30, opacity: 0, scale: 0.96 }}
-            transition={prefersReduced ? { duration: 0 } : { duration: DURATION.modal, ease: EASE_SMOOTH }}
+            style={{ transformOrigin: panelOrigin }}
+            initial={
+              prefersReduced
+                ? false
+                : { opacity: 0, scale: 0.8, y: 24, x: isLeftSide ? -18 : 18 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
+            exit={
+              prefersReduced
+                ? { opacity: 0 }
+                : {
+                    opacity: 0,
+                    scale: 0.86,
+                    y: 18,
+                    x: isLeftSide ? -12 : 12,
+                    transition: { duration: DURATION.modalClose, ease: EASE_SMOOTH },
+                  }
+            }
+            transition={prefersReduced ? { duration: 0 } : SPRING_ASSISTANT}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[412px] max-h-[82%] flex flex-col rounded-[28px] glass-hero-card overflow-hidden"
+            className="w-full max-w-[412px] max-h-[calc(100dvh-var(--app-safe-top)-var(--app-safe-bottom)-28px)] flex flex-col rounded-[28px] glass-hero-card ring-1 ring-sky-400/40 shadow-[0_18px_42px_-12px_rgba(29,78,216,0.42),0_0_24px_-8px_rgba(56,189,248,0.32)] overflow-hidden"
           >
-            {/* Luminous Royal-to-Gold Hairline Accent */}
+            {/* Luminous Royal-to-Gold Hairline Accent + Soft Blue Header Light Bloom */}
             <div className="h-[3px] w-full bg-gradient-to-r from-[#1D4ED8] via-[#38BDF8] to-[#F59E0B] shrink-0" />
 
             {/* Assistant Header */}
-            <div className="px-4 py-3 border-b border-blue-200/45 dark:border-blue-400/15 flex items-center justify-between gap-2 shrink-0">
+            <div className="relative px-4 py-3 border-b border-blue-200/45 dark:border-blue-400/15 flex items-center justify-between gap-2 shrink-0 bg-[radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.14)_0%,transparent_64%)]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <TogaOrb3D size="sm" animate={false} />
                 <div className="min-w-0">
@@ -723,9 +804,16 @@ export const AskGovServeAssistant: React.FC<{
                     <h3 className="font-heading font-extrabold text-[15px] text-foreground leading-none">
                       Ask GovServe
                     </h3>
-                    <LiquidGlassPill tone="emerald" className="!py-0.5 !px-2 !text-[9.5px]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>Live Scholar AI</span>
+                    <LiquidGlassPill
+                      tone={hasLiveGeminiAi ? 'emerald' : 'blue'}
+                      className="!py-0.5 !px-2 !text-[9.5px]"
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          hasLiveGeminiAi ? 'bg-emerald-500' : 'bg-[#2563EB] dark:bg-sky-300'
+                        }`}
+                      />
+                      <span>{hasLiveGeminiAi ? 'Live Gemini AI' : 'GovServe Assistant'}</span>
                     </LiquidGlassPill>
                   </div>
                   <p className="text-[10.5px] text-muted mt-1 truncate">

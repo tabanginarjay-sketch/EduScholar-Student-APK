@@ -29,6 +29,8 @@ import {
   Lock,
   Smartphone,
   Check,
+  Bell,
+  BellOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme, type FontScale, type ThemePreference } from '../context/ThemeContext';
@@ -48,9 +50,19 @@ import {
   revokeMyPasskey,
   setupMpin,
   disableMpin,
+  getPushStatus,
+  updateNotificationPreferences,
   type TrustedDeviceRecord,
   type PasskeyRecord,
 } from '../api/endpoints';
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  checkNativePushPermission,
+  ensureNativePushRegistration,
+  unregisterCurrentDevicePush,
+  type NotificationPreferences,
+  type PushPermissionState,
+} from '../utils/pushNotifications';
 import {
   getQuickProfile,
   saveQuickProfile,
@@ -160,6 +172,103 @@ export const SettingsScreen: React.FC = () => {
   const [loadingDevices, setLoadingDevices] = useState(true);
   const [enrollingDevice, setEnrollingDevice] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  // Native Android Push & Notification Preferences state (reflects real backend & OS capability)
+  const [pushLoading, setPushLoading] = useState(true);
+  const [fcmConfigured, setFcmConfigured] = useState(false);
+  const [activePushDevices, setActivePushDevices] = useState(0);
+  const [pushPermission, setPushPermission] = useState<PushPermissionState>('unsupported');
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFERENCES
+  );
+  const [savingNotifKey, setSavingNotifKey] = useState<string | null>(null);
+
+  const loadNotificationSettings = useCallback(async () => {
+    setPushLoading(true);
+    try {
+      const [perm, statusRes] = await Promise.all([
+        checkNativePushPermission(),
+        getPushStatus().catch(() => null),
+      ]);
+      setPushPermission(perm);
+      if (statusRes?.data) {
+        setFcmConfigured(Boolean(statusRes.data.fcmConfigured));
+        setActivePushDevices(Number(statusRes.data.activeDevices || 0));
+        if (statusRes.data.preferences) {
+          setNotifPrefs({
+            ...DEFAULT_NOTIFICATION_PREFERENCES,
+            ...statusRes.data.preferences,
+          });
+        }
+      }
+    } finally {
+      setPushLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNotificationSettings();
+  }, [loadNotificationSettings]);
+
+  const handleToggleNotificationPref = async (
+    key: keyof NotificationPreferences,
+    nextVal: boolean
+  ) => {
+    hapticSelection();
+    playSound('buttonPress', { fromUserGesture: true });
+
+    if (key === 'push_enabled') {
+      if (!nativeAndroid) {
+        toast.info('System push notifications are available in the EduScholar Android APK.');
+        return;
+      }
+      if (!fcmConfigured) {
+        toast.info('Firebase Cloud Messaging (FCM) is not configured on the server yet.');
+        return;
+      }
+      if (nextVal) {
+        setSavingNotifKey(key);
+        const reg = await ensureNativePushRegistration({ forcePrompt: true });
+        const freshPerm = await checkNativePushPermission();
+        setPushPermission(freshPerm);
+        if (reg.status !== 'registered') {
+          setSavingNotifKey(null);
+          toast.error(
+            freshPerm === 'denied'
+              ? 'Notification permission is blocked in Android Settings. Enable it under App Info > Notifications.'
+              : 'Could not enable Android push notifications right now.'
+          );
+          return;
+        }
+      } else {
+        await unregisterCurrentDevicePush();
+        setActivePushDevices((c) => Math.max(0, c - 1));
+      }
+    }
+
+    const prevPrefs = notifPrefs;
+    const optimistic = { ...notifPrefs, [key]: nextVal };
+    setNotifPrefs(optimistic);
+    setSavingNotifKey(key);
+
+    if (key === 'sound_enabled') setSoundEnabled(nextVal);
+    if (key === 'vibration_enabled') setHapticsEnabled(nextVal);
+
+    try {
+      const res = await updateNotificationPreferences({ [key]: nextVal });
+      if (res.data?.preferences) {
+        setNotifPrefs({ ...DEFAULT_NOTIFICATION_PREFERENCES, ...res.data.preferences });
+      }
+      if (key === 'push_enabled' && nextVal) {
+        void loadNotificationSettings();
+      }
+    } catch {
+      setNotifPrefs(prevPrefs);
+      toast.error('Could not save notification preference. Please try again.');
+    } finally {
+      setSavingNotifKey(null);
+    }
+  };
 
   const loadSecurityState = useCallback(async () => {
     setLoadingDevices(true);
@@ -885,15 +994,9 @@ export const SettingsScreen: React.FC = () => {
             <div role="radiogroup" aria-label="App Theme" className="grid grid-cols-1 gap-2">
               {([
                 {
-                  id: 'system' as ThemePreference,
-                  label: 'System Default',
-                  desc: `Automatically matches your device (${systemTheme === 'dark' ? 'Dark' : 'Light'} right now)`,
-                  icon: Smartphone,
-                },
-                {
                   id: 'light' as ThemePreference,
                   label: 'Light Mode',
-                  desc: 'Bright GovServe Blue Liquid Glass interface',
+                  desc: 'Default GovServe Blue Liquid Glass interface',
                   icon: Sun,
                 },
                 {
@@ -901,6 +1004,12 @@ export const SettingsScreen: React.FC = () => {
                   label: 'Dark Mode',
                   desc: 'Deep midnight sapphire theme for low-light comfort',
                   icon: Moon,
+                },
+                {
+                  id: 'system' as ThemePreference,
+                  label: 'System Default',
+                  desc: `Automatically matches your device (${systemTheme === 'dark' ? 'Dark' : 'Light'} right now)`,
+                  icon: Smartphone,
                 },
               ]).map((opt) => {
                 const Icon = opt.icon;
@@ -1000,6 +1109,183 @@ export const SettingsScreen: React.FC = () => {
               <ChevronRight className="h-4 w-4 text-muted" />
             </button>
           </div>
+        </MobileCard>
+
+        {/* Notification & Push Preferences */}
+        <MobileCard className="p-4 space-y-3.5">
+          {(() => {
+            const pushCapable = nativeAndroid && fcmConfigured;
+            const pushActuallyActive =
+              pushCapable && pushPermission === 'granted' && notifPrefs.push_enabled;
+            const badgeText = pushLoading
+              ? 'Checking...'
+              : pushActuallyActive
+              ? 'Android Push Active'
+              : !nativeAndroid
+              ? 'In-App Alerts Only'
+              : !fcmConfigured
+              ? 'FCM Setup Required'
+              : pushPermission === 'denied'
+              ? 'Permission Blocked'
+              : 'Push Paused';
+            const badgeTone = pushActuallyActive
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              : !nativeAndroid || !fcmConfigured
+              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+              : pushPermission === 'denied'
+              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+              : 'bg-blue-500/12 text-[#1D4ED8] dark:text-sky-300';
+
+            return (
+              <>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-9 w-9 rounded-xl bg-blue-500/12 border border-blue-500/25 text-[#1D4ED8] dark:text-sky-300 flex items-center justify-center shrink-0">
+                      {pushActuallyActive ? (
+                        <Bell className="h-4.5 w-4.5" />
+                      ) : (
+                        <BellOff className="h-4.5 w-4.5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="font-heading font-extrabold text-sm text-foreground">
+                        Notifications &amp; Alerts
+                      </h2>
+                      <p className="text-[11px] text-muted leading-snug">
+                        {pushActuallyActive
+                          ? `System alerts active${activePushDevices > 0 ? ` • ${activePushDevices} device${activePushDevices === 1 ? '' : 's'}` : ''}`
+                          : 'Choose which scholarship alerts you want to receive'}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-extrabold text-[10px] shrink-0 whitespace-nowrap ${badgeTone}`}
+                  >
+                    {badgeText}
+                  </span>
+                </div>
+
+                {/* Honest capability / OS permission notice */}
+                {!pushLoading && !pushActuallyActive && (
+                  <p className="text-[11px] text-muted bg-background border border-border/80 rounded-xl p-2.5 leading-relaxed">
+                    {!nativeAndroid
+                      ? 'Android system push notifications work inside the EduScholar Android APK. Your category preferences below still apply to your account.'
+                      : !fcmConfigured
+                      ? 'Firebase Cloud Messaging (FCM) is not configured on the server yet, so system push notifications cannot be enabled. In-app Notification Center alerts remain active.'
+                      : pushPermission === 'denied'
+                      ? 'Android notification permission is currently denied. Enable notifications in Android Settings > Apps > EduScholar > Notifications.'
+                      : 'Android system push notifications are paused. Turn on the switch below to receive system tray alerts.'}
+                  </p>
+                )}
+
+                {/* Master Native Android Push Switch */}
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-foreground">
+                      Android Push Notifications
+                    </p>
+                    <p className="text-[11px] text-muted leading-snug">
+                      System shade alerts with lock-screen privacy
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={pushActuallyActive}
+                    aria-label="Android Push Notifications"
+                    disabled={!pushCapable || savingNotifKey === 'push_enabled'}
+                    data-compact-touch="true"
+                    onClick={() =>
+                      void handleToggleNotificationPref('push_enabled', !pushActuallyActive)
+                    }
+                    className={`relative h-7 w-12 rounded-full transition-colors shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
+                      pushActuallyActive
+                        ? 'bg-primary cursor-pointer'
+                        : 'bg-surface-2 border border-border cursor-pointer'
+                    }`}
+                  >
+                    <span
+                      className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                        pushActuallyActive ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Category & Alert Channel Toggles */}
+                <div className="pt-2.5 border-t border-border/70 space-y-3">
+                  {([
+                    {
+                      key: 'scholarship_updates' as const,
+                      label: 'Scholarship Updates',
+                      desc: 'New opportunities, bursaries & renewal deadlines',
+                    },
+                    {
+                      key: 'application_updates' as const,
+                      label: 'Application Status Updates',
+                      desc: '6-stage progress, approvals & payout notices',
+                    },
+                    {
+                      key: 'document_reminders' as const,
+                      label: 'Document Reminders',
+                      desc: 'Vault verification results & resubmission requests',
+                    },
+                    {
+                      key: 'announcements' as const,
+                      label: 'Announcements',
+                      desc: 'Official QCYDO advisories & schedule bulletins',
+                    },
+                    {
+                      key: 'support_messages' as const,
+                      label: 'Support Messages',
+                      desc: 'Financial Aid Desk replies & ticket updates',
+                    },
+                    {
+                      key: 'sound_enabled' as const,
+                      label: 'Notification Sounds',
+                      desc: 'Play sound cues when new alerts arrive',
+                    },
+                    {
+                      key: 'vibration_enabled' as const,
+                      label: 'Notification Vibration',
+                      desc: 'Vibrate device for priority scholarship alerts',
+                    },
+                  ]).map((item) => {
+                    const checked = Boolean(notifPrefs[item.key]);
+                    return (
+                      <div
+                        key={item.key}
+                        className="flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-foreground">{item.label}</p>
+                          <p className="text-[10.5px] text-muted leading-snug">{item.desc}</p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={checked}
+                          aria-label={item.label}
+                          disabled={savingNotifKey === item.key}
+                          data-compact-touch="true"
+                          onClick={() => void handleToggleNotificationPref(item.key, !checked)}
+                          className={`relative h-7 w-12 rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
+                            checked ? 'bg-primary' : 'bg-surface-2 border border-border'
+                          }`}
+                        >
+                          <span
+                            className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                              checked ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
         </MobileCard>
 
         {/* Sound, Haptics & Motion Preferences */}
@@ -1246,7 +1532,7 @@ export const SettingsScreen: React.FC = () => {
             </div>
             <div className="flex items-center justify-between gap-2">
               <span>App Version</span>
-              <span className="font-bold text-foreground">1.0</span>
+              <span className="font-bold text-foreground">1.3.0</span>
             </div>
           </div>
 

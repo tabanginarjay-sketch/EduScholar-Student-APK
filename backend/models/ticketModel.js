@@ -1,5 +1,6 @@
 // backend/models/ticketModel.js
 const { pool } = require('../config/db');
+const pushService = require('../services/pushNotificationService');
 
 const findAll = async (filters = {}) => {
   try {
@@ -223,20 +224,26 @@ const updateStatus = async (id, { status, adminNotes, resolutionRemarks, adminUs
     const ticket = res.rows[0];
     if (!ticket) return null;
 
-    // Send in-app notification to the applicant
+    // Send in-app notification + native push to the applicant
     try {
-      await pool.query(
+      const ticketTitle = `Support Ticket Update: ${ticket.ticket_code}`;
+      const ticketMsg = isClosed
+        ? `Your ticket #${ticket.ticket_code} has been marked as ${status} by Support Officer ${adminUser?.name || 'Admin'}. Remarks: ${resolutionRemarks || 'Inquiry addressed.'}`
+        : `Your ticket #${ticket.ticket_code} status was updated to "${status}".`;
+      const ticketNotif = await pool.query(
         `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
-         VALUES ($1, $2, $3, $4, false, 'support_ticket', '/messages')`,
-        [
-          ticket.user_id,
-          `🎫 Support Ticket Update: ${ticket.ticket_code}`,
-          isClosed
-            ? `Your ticket #${ticket.ticket_code} has been marked as ${status} by Support Officer ${adminUser?.name || 'Admin'}. Remarks: ${resolutionRemarks || 'Inquiry addressed.'}`
-            : `Your ticket #${ticket.ticket_code} status was updated to "${status}".`,
-          isClosed ? 'success' : 'info',
-        ]
+         VALUES ($1, $2, $3, $4, false, 'support_ticket', '/messages')
+         RETURNING id`,
+        [ticket.user_id, `🎫 ${ticketTitle}`, ticketMsg, isClosed ? 'success' : 'info']
       );
+      void pushService.sendPushToUser(ticket.user_id, {
+        notificationId: ticketNotif.rows[0]?.id,
+        title: ticketTitle,
+        message: ticketMsg,
+        category: 'support',
+        link: '/messages',
+        dedupKey: `ticket:${ticket.id}:${status}`,
+      });
     } catch (notifErr) {
       console.warn('[ticketModel.updateStatus] Student notification note:', notifErr.message);
     }

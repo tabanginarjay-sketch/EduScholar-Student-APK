@@ -175,7 +175,7 @@ describe('Mobile Components: Navigation, Pull-to-Refresh, Loading, Error & Offli
     await user.click(trigger);
 
     expect(await screen.findByRole('dialog', { name: /Ask GovServe Assistant/i })).toBeInTheDocument();
-    expect(screen.getByText(/Live Scholar AI/i)).toBeInTheDocument();
+    expect(screen.getByText(/GovServe Assistant|Live Gemini AI/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Ask GovServe a question/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Close Ask GovServe/i }));

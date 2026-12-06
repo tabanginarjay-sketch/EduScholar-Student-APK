@@ -1,5 +1,6 @@
 // backend/services/communicationService.js
 const { pool } = require('../config/db');
+const pushService = require('./pushNotificationService');
 const { broadcast } = require('../realtime/socketServer');
 
 /**
@@ -95,22 +96,29 @@ class CommunicationService {
 
       const createdAnnouncement = res.rows[0];
 
-      // Dispatch in-app notifications to targeted students
+      // Dispatch in-app notifications + native push to targeted students
       try {
-        let studentQuery = `SELECT id FROM users WHERE role = 'student'`;
-        const studentRes = await pool.query(studentQuery);
+        const studentRes = await pool.query(`SELECT id FROM users WHERE role = 'student'`);
+        const previewMsg = message.length > 200 ? `${message.substring(0, 197)}...` : message;
+        const notifType = priority === 'urgent' ? 'error' : priority === 'high' ? 'warning' : 'info';
 
-        for (const student of studentRes.rows) {
-          await pool.query(
-            `INSERT INTO notifications (user_id, title, message, type, is_read, category)
-             VALUES ($1, $2, $3, $4, FALSE, 'announcement')`,
-            [
-              student.id,
-              `📢 ${title}`,
-              message.length > 200 ? `${message.substring(0, 197)}...` : message,
-              priority === 'urgent' ? 'error' : priority === 'high' ? 'warning' : 'info',
-            ]
-          );
+        await pool.query(
+          `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
+           SELECT id, $1, $2, $3, FALSE, 'announcement', '/announcements'
+           FROM users WHERE role = 'student'`,
+          [`📢 ${title}`, previewMsg, notifType]
+        );
+
+        if (pushService.isFcmConfigured()) {
+          for (const student of studentRes.rows) {
+            void pushService.sendPushToUser(student.id, {
+              title,
+              message: previewMsg,
+              category: 'announcement',
+              link: '/announcements',
+              dedupKey: `ann:${createdAnnouncement.id}:${student.id}`,
+            });
+          }
         }
       } catch (notifErr) {
         console.warn('[CommunicationService.createAnnouncement] Notification dispatch warning:', notifErr.message);
@@ -800,15 +808,21 @@ class CommunicationService {
           }
 
           if (targetStudentId) {
-            await pool.query(
+            const replyPreview = message.length > 150 ? `${message.substring(0, 147)}...` : message;
+            const chatNotif = await pool.query(
               `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
-               VALUES ($1, $2, $3, 'success', FALSE, 'chat_response', '/messages')`,
-              [
-                targetStudentId,
-                '📩 New Message from Financial Aid Desk',
-                message.length > 150 ? `${message.substring(0, 147)}...` : message,
-              ]
+               VALUES ($1, $2, $3, 'success', FALSE, 'chat_response', '/messages')
+               RETURNING id`,
+              [targetStudentId, '📩 New Message from Financial Aid Desk', replyPreview]
             );
+            void pushService.sendPushToUser(targetStudentId, {
+              notificationId: chatNotif.rows[0]?.id,
+              title: 'New Message from Financial Aid Desk',
+              message: replyPreview,
+              category: 'support',
+              link: '/messages',
+              dedupKey: `chat:${conversationId}:${savedMessage?.id || Date.now()}`,
+            });
           }
         }
       } catch (notifErr) {

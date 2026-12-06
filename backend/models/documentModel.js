@@ -14,7 +14,18 @@ async function ensureDocumentFeedbackColumns() {
           ADD COLUMN IF NOT EXISTS reviewed_by INTEGER,
           ADD COLUMN IF NOT EXISTS reviewer_name VARCHAR(160),
           ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ,
-          ADD COLUMN IF NOT EXISTS resubmission_of_id INTEGER;
+          ADD COLUMN IF NOT EXISTS resubmission_of_id INTEGER,
+          ADD COLUMN IF NOT EXISTS file_hash VARCHAR(64),
+          ADD COLUMN IF NOT EXISTS verification_status VARCHAR(32),
+          ADD COLUMN IF NOT EXISTS detected_category VARCHAR(120),
+          ADD COLUMN IF NOT EXISTS detection_confidence NUMERIC(4,2),
+          ADD COLUMN IF NOT EXISTS quality_score INTEGER,
+          ADD COLUMN IF NOT EXISTS ocr_summary TEXT,
+          ADD COLUMN IF NOT EXISTS validation_flags JSONB,
+          ADD COLUMN IF NOT EXISTS safe_filename VARCHAR(255);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_documents_file_hash ON documents (file_hash);
       `);
       feedbackColsReady = true;
     } catch (err) {
@@ -83,6 +94,8 @@ const findByUserSummary = async (userId) => {
       `SELECT id, user_id, application_id, name, category, upload_date, status, size,
               file_path, mime_type, expiry_date, reviewer_feedback, reviewed_by,
               reviewer_name, reviewed_at, resubmission_of_id,
+              file_hash, verification_status, detected_category, detection_confidence,
+              quality_score, ocr_summary, validation_flags, safe_filename,
               (file_data IS NOT NULL) AS has_file_data
        FROM documents
        WHERE user_id = $1
@@ -119,12 +132,45 @@ const findById = async (id) => {
   }
 };
 
-const create = async (data) => {
+const findDuplicateByHash = async (fileHash, excludeId = null) => {
+  if (!fileHash) return null;
   try {
     await ensureDocumentFeedbackColumns();
     const result = await pool.query(
-      `INSERT INTO documents (user_id, application_id, name, category, upload_date, status, size, file_path, file_data, mime_type, expiry_date, resubmission_of_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      `SELECT id, user_id, name, category, status, upload_date
+       FROM documents
+       WHERE file_hash = $1
+         AND status <> 'rejected'
+         AND ($2::integer IS NULL OR id <> $2)
+       ORDER BY id DESC
+       LIMIT 1`,
+      [fileHash, excludeId ? Number(excludeId) : null]
+    );
+    return result.rows[0] || null;
+  } catch (err) {
+    console.error('[documentModel] findDuplicateByHash error:', err.message);
+    return null;
+  }
+};
+
+const create = async (data) => {
+  try {
+    await ensureDocumentFeedbackColumns();
+    const serializedFlags =
+      data.validation_flags == null
+        ? null
+        : typeof data.validation_flags === 'string'
+        ? data.validation_flags
+        : JSON.stringify(data.validation_flags);
+
+    const result = await pool.query(
+      `INSERT INTO documents (
+         user_id, application_id, name, category, upload_date, status, size,
+         file_path, file_data, mime_type, expiry_date, resubmission_of_id,
+         file_hash, verification_status, detected_category, detection_confidence,
+         quality_score, ocr_summary, validation_flags, safe_filename
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20)
        RETURNING *`,
       [
         data.user_id,
@@ -139,6 +185,14 @@ const create = async (data) => {
         data.mime_type || 'application/pdf',
         data.expiry_date || null,
         data.resubmission_of_id || null,
+        data.file_hash || null,
+        data.verification_status || (data.status === 'verified' ? 'verified' : 'accepted_for_review'),
+        data.detected_category || null,
+        data.detection_confidence != null ? Number(data.detection_confidence) : null,
+        data.quality_score != null ? Number(data.quality_score) : null,
+        data.ocr_summary || null,
+        serializedFlags,
+        data.safe_filename || null,
       ]
     );
     return result.rows[0];
@@ -151,16 +205,23 @@ const create = async (data) => {
 const updateReviewFeedback = async (id, { status, reviewerFeedback, reviewedBy, reviewerName }) => {
   await ensureDocumentFeedbackColumns();
   const safeStatus = ['verified', 'pending', 'rejected'].includes(status) ? status : 'pending';
+  const nextVerificationStatus =
+    safeStatus === 'verified'
+      ? 'verified'
+      : safeStatus === 'rejected'
+      ? 'rejected'
+      : 'needs_manual_review';
   const result = await pool.query(
     `UPDATE documents
      SET status = $2,
-         reviewer_feedback = $3,
-         reviewed_by = $4,
-         reviewer_name = $5,
+         verification_status = $3,
+         reviewer_feedback = $4,
+         reviewed_by = $5,
+         reviewer_name = $6,
          reviewed_at = NOW()
      WHERE id = $1
      RETURNING *`,
-    [id, safeStatus, reviewerFeedback || null, reviewedBy || null, reviewerName || null]
+    [id, safeStatus, nextVerificationStatus, reviewerFeedback || null, reviewedBy || null, reviewerName || null]
   );
   return result.rows[0] || null;
 };
@@ -182,6 +243,7 @@ module.exports = {
   findByUserSummary,
   findByApplication,
   findById,
+  findDuplicateByHash,
   create,
   updateReviewFeedback,
   remove,

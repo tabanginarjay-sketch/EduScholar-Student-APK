@@ -33,6 +33,7 @@ import {
   setSessionLockedStored,
 } from '../utils/sessionTimeout';
 import { clearScreenCache } from '../utils/screenCache';
+import { unregisterCurrentDevicePush } from '../utils/pushNotifications';
 import type { StudentUser } from '../types';
 
 const USER_KEY = 'eduscholar_mobile_user';
@@ -160,6 +161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = useCallback(() => {
+    void unregisterCurrentDevicePush();
     try {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);

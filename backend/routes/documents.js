@@ -33,6 +33,7 @@ const authMiddleware = require('../middleware/auth');
  *       200: { description: Document deleted }
  */
 router.get('/', authMiddleware, documentController.getMyDocuments);
+router.get('/:id/history', authMiddleware, documentController.getDocumentHistory);
 router.get('/:id', authMiddleware, documentController.getDocumentById);
 router.post('/', authMiddleware, documentController.createDocument);
 router.patch('/:id/feedback', authMiddleware, documentController.reviewDocumentFeedback);

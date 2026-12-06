@@ -32,6 +32,10 @@ const mockEndpoints = vi.hoisted(() => ({
   revokeTrustedDevice: vi.fn(),
   getMyPasskeys: vi.fn(),
   revokeMyPasskey: vi.fn(),
+  getPushStatus: vi.fn().mockResolvedValue({ data: { fcmConfigured: false, activeDevices: 0, preferences: {} } }),
+  updateNotificationPreferences: vi.fn().mockResolvedValue({ data: { success: true } }),
+  registerPushToken: vi.fn().mockResolvedValue({ data: { success: true } }),
+  unregisterPushToken: vi.fn().mockResolvedValue({ data: { success: true } }),
 }));
 
 const mockPasskeyUtils = vi.hoisted(() => ({

@@ -34,6 +34,11 @@ const authMiddleware = require('../middleware/auth');
  *       200: { description: Notification marked read }
  */
 router.get('/', authMiddleware, notificationController.getMyNotifications);
+router.get('/push/status', authMiddleware, notificationController.getPushStatus);
+router.post('/push/register', authMiddleware, notificationController.registerPushToken);
+router.delete('/push/token', authMiddleware, notificationController.unregisterPushToken);
+router.get('/preferences', authMiddleware, notificationController.getNotificationPreferences);
+router.put('/preferences', authMiddleware, notificationController.updateNotificationPreferences);
 router.patch('/read-all', authMiddleware, notificationController.markAllRead);
 router.patch('/:id/read', authMiddleware, notificationController.markRead);
 

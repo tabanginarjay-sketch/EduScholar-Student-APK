@@ -1,5 +1,6 @@
 // backend/models/notificationModel.js
 const { pool } = require('../config/db');
+const pushService = require('../services/pushNotificationService');
 
 const findByUser = async (userId) => {
   const result = await pool.query(
@@ -19,12 +20,30 @@ const unreadCount = async (userId) => {
 
 const create = async (data) => {
   const result = await pool.query(
-    `INSERT INTO notifications (user_id, title, message, type, is_read, category)
-     VALUES ($1,$2,$3,$4,$5,$6)
+    `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)
      RETURNING *`,
-    [data.user_id, data.title, data.message, data.type || 'info', data.is_read || false, data.category || null]
+    [
+      data.user_id,
+      data.title,
+      data.message,
+      data.type || 'info',
+      data.is_read || false,
+      data.category || null,
+      data.link || null,
+    ]
   );
-  return result.rows[0];
+  const created = result.rows[0];
+  if (created && created.user_id && !created.is_read) {
+    void pushService.sendPushToUser(created.user_id, {
+      notificationId: created.id,
+      title: created.title,
+      message: created.message,
+      category: created.category || created.type || 'general',
+      link: created.link || null,
+    });
+  }
+  return created;
 };
 
 const markRead = async (id, userId) => {

@@ -6,7 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import type { StatusTone } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
 import { playSound } from '../utils/soundManager';
-import { SPRING_SHEET } from '../utils/motion';
+import { SPRING_SHEET, DURATION, EASE_SMOOTH } from '../utils/motion';
 import { GovServeRibbonAccent, ShakeOnError } from './MotionPrimitives';
 
 export const StatusPill: React.FC<{
@@ -360,9 +360,18 @@ export const BottomSheet: React.FC<{
           onClick={onClose}
         >
           <motion.div
-            initial={prefersReduced ? false : { y: '100%' }}
-            animate={{ y: 0 }}
-            exit={prefersReduced ? { opacity: 0 } : { y: '100%' }}
+            initial={prefersReduced ? false : { y: '100%', scale: 0.98, opacity: 0.9 }}
+            animate={{ y: 0, scale: 1, opacity: 1 }}
+            exit={
+              prefersReduced
+                ? { opacity: 0 }
+                : {
+                    y: '100%',
+                    scale: 0.97,
+                    opacity: 0.72,
+                    transition: { duration: DURATION.modalClose, ease: EASE_SMOOTH },
+                  }
+            }
             transition={prefersReduced ? { duration: 0 } : SPRING_SHEET}
             drag={prefersReduced ? false : 'y'}
             dragConstraints={{ top: 0, bottom: 0 }}

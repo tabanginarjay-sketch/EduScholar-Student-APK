@@ -31,6 +31,10 @@ vi.mock('../../src/api/endpoints', () => ({
   revokeMyPasskey: vi.fn(),
   setupMpin: vi.fn(),
   disableMpin: vi.fn(),
+  getPushStatus: vi.fn().mockResolvedValue({ data: { fcmConfigured: false, activeDevices: 0, preferences: {} } }),
+  updateNotificationPreferences: vi.fn().mockResolvedValue({ data: { success: true } }),
+  registerPushToken: vi.fn().mockResolvedValue({ data: { success: true } }),
+  unregisterPushToken: vi.fn().mockResolvedValue({ data: { success: true } }),
   getScholarships: vi.fn().mockResolvedValue({ data: [] }),
   getOpportunities: vi.fn().mockResolvedValue({ data: [] }),
   getBursaries: vi.fn().mockResolvedValue({ data: [] }),
@@ -291,7 +295,7 @@ describe('Mobile Components: Motion, Sound Settings, Tracker, Scanner & Pull-to-
 
     await user.click(screen.getByRole('button', { name: /Open Ask GovServe Assistant/i }));
     expect(playSpy).toHaveBeenCalledWith('modalOpen', { fromUserGesture: true });
-    expect(await screen.findByText(/Live Scholar AI/i)).toBeInTheDocument();
+    expect(await screen.findByText(/GovServe Assistant|Live Gemini AI/i)).toBeInTheDocument();
     expect(await screen.findByText(/Stage 5\/6/i)).toBeInTheDocument();
 
     const input = screen.getByLabelText(/Ask GovServe a question/i);
