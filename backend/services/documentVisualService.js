@@ -457,9 +457,53 @@ async function analyzeWithGeminiVision({
   }
 }
 
+/**
+ * Computes a 64-bit perceptual difference hash (dHash, 16-char hex) from RGBA
+ * pixels to detect visually similar / re-compressed duplicate image uploads.
+ */
+function computePerceptualDHash(rgba, width, height) {
+  if (!rgba || width < 9 || height < 8) return null;
+  const gw = 9;
+  const gh = 8;
+  const gray = new Float32Array(gw * gh);
+  for (let y = 0; y < gh; y++) {
+    const sy = Math.min(height - 1, Math.floor((y * height) / gh));
+    for (let x = 0; x < gw; x++) {
+      const sx = Math.min(width - 1, Math.floor((x * width) / gw));
+      const idx = (sy * width + sx) * 4;
+      gray[y * gw + x] = 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
+    }
+  }
+  let hex = '';
+  for (let y = 0; y < gh; y++) {
+    let byte = 0;
+    for (let x = 0; x < 8; x++) {
+      const bit = gray[y * gw + x] > gray[y * gw + x + 1] ? 1 : 0;
+      byte = (byte << 1) | bit;
+    }
+    hex += byte.toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+function hammingDistanceHex(a, b) {
+  if (!a || !b || a.length !== b.length) return 64;
+  let dist = 0;
+  for (let i = 0; i < a.length; i++) {
+    let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    while (x > 0) {
+      dist += x & 1;
+      x >>= 1;
+    }
+  }
+  return dist;
+}
+
 module.exports = {
   VISION_CONFIDENCE_THRESHOLD,
   decodeImageToRgba,
   analyzeImagePixels,
   analyzeWithGeminiVision,
+  computePerceptualDHash,
+  hammingDistanceHex,
 };

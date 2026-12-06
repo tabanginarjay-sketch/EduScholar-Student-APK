@@ -95,7 +95,13 @@ function extractStructuredFields(text, expectedFamily = 'general') {
     /\b((?:Bachelor\s+of\s+(?:Science|Arts|Secondary\s+Education|Elementary\s+Education)\s+in\s+[A-Za-z\s&]{3,55}|BS(?:CS|IT|IS|BA|EE|CE|ME|CpE|N|A|Ed|Psych|Bio|Chem|Math|Arch|HM|TM)|AB\s+[A-Za-z\s]{3,35}|BEEd|BSEd|Senior\s+High\s+School\s*(?:-\s*)?(?:STEM|ABM|HUMSS|GAS|TVL)?))\b/i.exec(
       raw
     );
-  const course = courseMatch ? courseMatch[1].replace(/\s+/g, ' ').trim().slice(0, 80) : null;
+  const course = courseMatch
+    ? courseMatch[1]
+        .replace(/\b(?:Year\s+Level|Section|Semester|Academic\s+Year|Student\s+No).*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80)
+    : null;
 
   // Document reference / control / registry / OR number (prefer explicit Ref/Control/Registry over Student ID)
   const refMatch =
@@ -405,9 +411,326 @@ function inspectDocumentQrCode({ rgba = null, width = 0, height = 0, extractedTe
   };
 }
 
+const NAME_SUFFIXES = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v']);
+
+function normalizeTextToken(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function levenshtein1(a, b) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 1) return 2;
+  const la = a.length;
+  const lb = b.length;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < la && j < lb) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+    } else {
+      edits++;
+      if (edits > 1) return 2;
+      if (la > lb) i++;
+      else if (lb > la) j++;
+      else {
+        i++;
+        j++;
+      }
+    }
+  }
+  if (i < la || j < lb) edits++;
+  return edits;
+}
+
+/**
+ * Normalizes and compares the student's registered name & student number
+ * against extracted document text (tolerating middle names, initials,
+ * Last/First inversions, suffixes, and minor 1-character OCR typos).
+ * NEVER overwrites student account data and NEVER exposes another student's info.
+ */
+function matchStudentIdentity(text, extractedFields, studentProfile) {
+  const cleanText = normalizeTextToken(text);
+  const result = {
+    status: 'not_detected',
+    nameMatch: 'not_detected',
+    studentNumberMatch: 'not_detected',
+    feedback: 'Student identity could not be verified automatically; routed for staff review.',
+  };
+  if (!studentProfile || cleanText.length < 30) return result;
+
+  const textWords = cleanText.split(' ').filter(Boolean);
+  const fullName = normalizeTextToken(studentProfile.name || '');
+  const nameTokens = fullName
+    .split(' ')
+    .filter((t) => t.length >= 2 && !NAME_SUFFIXES.has(t));
+
+  let nameMatched = null;
+  if (nameTokens.length >= 2) {
+    let matchedCount = 0;
+    for (const token of nameTokens) {
+      if (cleanText.includes(token)) {
+        matchedCount++;
+      } else if (token.length >= 5 && textWords.some((w) => levenshtein1(w, token) <= 1)) {
+        matchedCount++;
+      }
+    }
+    const lastToken = nameTokens[nameTokens.length - 1];
+    const firstToken = nameTokens[0];
+    const hasLast =
+      cleanText.includes(lastToken) ||
+      (lastToken.length >= 5 && textWords.some((w) => levenshtein1(w, lastToken) <= 1));
+    const hasFirst =
+      cleanText.includes(firstToken) ||
+      (firstToken.length >= 5 && textWords.some((w) => levenshtein1(w, firstToken) <= 1));
+
+    if (matchedCount >= 2 || (hasFirst && hasLast)) {
+      nameMatched = true;
+      result.nameMatch = 'matched';
+    } else {
+      nameMatched = false;
+      result.nameMatch = 'mismatch';
+    }
+  }
+
+  // Student number comparison (checks both profile studentId and any explicit Student No in document)
+  const expectedSid = String(studentProfile.studentId || studentProfile.student_id || '')
+    .replace(/[^a-z0-9]/gi, '')
+    .toLowerCase();
+  const docSidMatch =
+    /(?:Student\s*(?:No\.?|Number|ID)|ID\s*(?:No\.?|Number))\s*[:#-]?\s*([A-Z0-9-]{5,24})/i.exec(
+      String(text || '')
+    );
+  const detectedSid = docSidMatch
+    ? docSidMatch[1].replace(/[^a-z0-9]/gi, '').toLowerCase()
+    : '';
+
+  if (expectedSid.length >= 5) {
+    if (cleanText.replace(/[^a-z0-9]/g, '').includes(expectedSid)) {
+      result.studentNumberMatch = 'matched';
+    } else if (detectedSid.length >= 5 && detectedSid !== expectedSid) {
+      result.studentNumberMatch = 'mismatch';
+    }
+  }
+
+  if (result.nameMatch === 'mismatch' || result.studentNumberMatch === 'mismatch') {
+    result.status = 'mismatch';
+    result.feedback =
+      result.nameMatch === 'mismatch'
+        ? 'The name on this document does not appear to match your registered account. Please review your uploaded document or contact the scholarship office.'
+        : 'The student number on this document differs from your registered student number. Flagged for staff review.';
+  } else if (result.nameMatch === 'matched' && result.studentNumberMatch !== 'mismatch') {
+    result.status = 'matched';
+    result.feedback = 'Document identity details align with your registered student account.';
+  } else if (nameMatched === null && result.studentNumberMatch === 'matched') {
+    result.status = 'partial_match';
+    result.feedback = 'Student number matched; full name will be confirmed by staff.';
+  }
+
+  return result;
+}
+
+/**
+ * Evaluates school, course, academic year, and cross-document consistency
+ * against the student's profile and previously uploaded TOR/COR/School ID docs.
+ */
+function evaluateAcademicConsistency(
+  extractedFields,
+  text,
+  studentProfile,
+  existingUserDocs = [],
+  expectedFamily = 'general'
+) {
+  const notes = [];
+  const profileComp = compareWithStudentProfile(extractedFields, text, studentProfile);
+  let schoolMatch = profileComp.schoolChecked
+    ? profileComp.schoolMatched
+      ? 'matched'
+      : 'mismatch'
+    : 'not_detected';
+
+  let courseMatch = 'not_detected';
+  const expectedCourse = normalizeTextToken(studentProfile?.course || studentProfile?.major || '');
+  const detectedCourse = normalizeTextToken(extractedFields?.course || '');
+  if (expectedCourse && detectedCourse) {
+    const expTokens = expectedCourse.split(' ').filter((t) => t.length >= 2 && !['of', 'in', 'the', 'bs', 'ba'].includes(t));
+    const hits = expTokens.filter((t) => detectedCourse.includes(t) || normalizeTextToken(text).includes(t)).length;
+    courseMatch = expTokens.length === 0 || hits >= 1 ? 'matched' : 'mismatch';
+    if (courseMatch === 'mismatch') {
+      notes.push(`Course on document (${extractedFields.course}) differs from your profile course.`);
+    }
+  }
+
+  // Cross-document consistency (strictly within the same student's own non-rejected docs)
+  let crossDocConsistent = true;
+  for (const prev of existingUserDocs || []) {
+    const prevFields = prev?.validation_flags?.extractedFields;
+    if (!prevFields) continue;
+    if (
+      extractedFields?.schoolName &&
+      prevFields.schoolName &&
+      normalizeTextToken(extractedFields.schoolName) !== normalizeTextToken(prevFields.schoolName) &&
+      !normalizeTextToken(extractedFields.schoolName).includes(normalizeTextToken(prevFields.schoolName).slice(0, 10))
+    ) {
+      crossDocConsistent = false;
+      notes.push(`School differs from previously uploaded ${prev.category || 'document'} (${prevFields.schoolName}).`);
+      break;
+    }
+  }
+
+  if (schoolMatch === 'mismatch') {
+    notes.push(`School on document (${extractedFields?.schoolName}) differs from your registered school.`);
+  }
+
+  let status = 'consistent';
+  if (schoolMatch === 'mismatch' || courseMatch === 'mismatch' || !crossDocConsistent) {
+    status = 'discrepancy';
+  } else if (expectedFamily === 'school_id') {
+    status = schoolMatch === 'matched' ? 'consistent' : 'not_applicable';
+  } else if (schoolMatch === 'not_detected' && !extractedFields?.academicYear) {
+    status = 'partially_matched';
+  }
+
+  return {
+    status,
+    schoolMatch,
+    courseMatch,
+    crossDocConsistent,
+    notes,
+  };
+}
+
+/**
+ * Separate fraud & manipulation risk assessment.
+ * Always produces review risk indicators — NEVER definitive proof of fraud or authenticity.
+ */
+function computeFraudRiskAssessment({
+  identityMatch,
+  academicConsistency,
+  forensics,
+  qrVerification,
+  duplicateInfo,
+  dateIssue,
+  qualityScore,
+  ocrHasText,
+}) {
+  const riskIndicators = [];
+  let riskPoints = 0;
+
+  if (identityMatch?.nameMatch === 'mismatch') {
+    riskPoints += 35;
+    riskIndicators.push({
+      code: 'identity_name_mismatch',
+      weight: 'high',
+      title: 'Student Name Mismatch',
+      detail: 'Extracted document name does not match the registered student account.',
+    });
+  }
+  if (identityMatch?.studentNumberMatch === 'mismatch') {
+    riskPoints += 30;
+    riskIndicators.push({
+      code: 'student_number_mismatch',
+      weight: 'high',
+      title: 'Student Number Discrepancy',
+      detail: 'Student number on the document differs from the registered account.',
+    });
+  }
+  if (academicConsistency?.status === 'discrepancy') {
+    riskPoints += 20;
+    riskIndicators.push({
+      code: 'academic_info_conflict',
+      weight: 'moderate',
+      title: 'Academic Information Conflict',
+      detail: academicConsistency.notes[0] || 'School or course details conflict with profile/prior uploads.',
+    });
+  }
+  if (forensics?.editorSoftware) {
+    riskPoints += 25;
+    riskIndicators.push({
+      code: 'editing_software_metadata',
+      weight: 'moderate',
+      title: 'Editing Software Trace',
+      detail: `File metadata references ${forensics.editorSoftware} (review indicator, not proof of forgery).`,
+    });
+  }
+  if (forensics?.modifiedAfterCreation) {
+    riskPoints += 15;
+    riskIndicators.push({
+      code: 'modified_after_creation',
+      weight: 'low',
+      title: 'Modified After Initial Creation',
+      detail: 'PDF ModDate is later than CreationDate.',
+    });
+  }
+  if (forensics?.distinctFontCount && forensics.distinctFontCount >= 9) {
+    riskPoints += 15;
+    riskIndicators.push({
+      code: 'mixed_font_anomaly',
+      weight: 'low',
+      title: 'Unusual Font Diversity',
+      detail: `${forensics.distinctFontCount} distinct fonts detected on a short document.`,
+    });
+  }
+  if (dateIssue) {
+    riskPoints += 20;
+    riskIndicators.push({
+      code: 'inconsistent_date',
+      weight: 'moderate',
+      title: 'Date Anomaly',
+      detail: dateIssue.message,
+    });
+  }
+  if (qrVerification?.found && !qrVerification.issuerDomainVerified) {
+    riskPoints += 15;
+    riskIndicators.push({
+      code: 'unverified_qr_domain',
+      weight: 'low',
+      title: 'Unverified QR Destination',
+      detail: `QR URL points to ${qrVerification.issuerDomain} (not on the official .gov.ph/.edu.ph allowlist).`,
+    });
+  }
+  if (duplicateInfo?.exactMatch || duplicateInfo?.perceptualMatch) {
+    riskPoints += duplicateInfo.crossStudent ? 40 : 12;
+    riskIndicators.push({
+      code: duplicateInfo.crossStudent ? 'cross_student_duplicate' : 'duplicate_reuse',
+      weight: duplicateInfo.crossStudent ? 'high' : 'low',
+      title: duplicateInfo.crossStudent ? 'Duplicate File Across Accounts' : 'Previously Uploaded File',
+      detail: duplicateInfo.crossStudent
+        ? 'An identical or visually matching file hash exists under another account. Restricted to staff review.'
+        : 'This file matches an earlier upload on your account.',
+    });
+  }
+
+  let fraudRiskLevel = 'Low Risk';
+  if (!ocrHasText && qualityScore < 50) {
+    fraudRiskLevel = 'Unable to Assess';
+  } else if (riskPoints >= 50) {
+    fraudRiskLevel = 'High Risk';
+  } else if (riskPoints >= 20) {
+    fraudRiskLevel = 'Moderate Risk';
+  }
+
+  return {
+    fraudRiskLevel,
+    riskIndicators,
+    disclaimer:
+      'Automated risk indicators assist authorized QCYDO staff review and are not definitive proof of fraud or authenticity.',
+  };
+}
+
 module.exports = {
   extractStructuredFields,
   compareWithStudentProfile,
+  matchStudentIdentity,
+  evaluateAcademicConsistency,
+  computeFraudRiskAssessment,
   inspectDocumentForensics,
   inspectDocumentQrCode,
   isOfficialDomain,

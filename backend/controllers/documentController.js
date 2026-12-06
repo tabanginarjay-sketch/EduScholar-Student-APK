@@ -47,11 +47,12 @@ async function getStudentProfileForValidation(user) {
     name: user?.name || '',
     studentId: user?.student_id || '',
     school: user?.department || '',
+    course: user?.major || '',
   };
   if (!user?.id) return fallback;
   try {
     const res = await pool.query(
-      'SELECT id, name, student_id, department FROM users WHERE id = $1 LIMIT 1',
+      'SELECT id, name, student_id, department, major FROM users WHERE id = $1 LIMIT 1',
       [user.id]
     );
     const row = res.rows[0];
@@ -61,6 +62,7 @@ async function getStudentProfileForValidation(user) {
       name: row.name || fallback.name,
       studentId: row.student_id || fallback.studentId,
       school: row.department || fallback.school,
+      course: row.major || fallback.course,
     };
   } catch {
     return fallback;
@@ -169,6 +171,12 @@ const createDocument = async (req, res) => {
       const existingHashMatch = fileHash ? await documentModel.findDuplicateByHash(fileHash) : null;
       const studentProfile = await getStudentProfileForValidation(req.user);
       const allowedCategories = await getConfiguredScholarshipCategories();
+      let existingUserDocs = [];
+      try {
+        existingUserDocs = await documentModel.findByUserSummary(req.user.id);
+      } catch {
+        existingUserDocs = [];
+      }
 
       validation = await validateUploadedDocumentAsync({
         fileData,
@@ -179,6 +187,7 @@ const createDocument = async (req, res) => {
         studentProfile,
         clientQuality: clientQuality || null,
         existingHashMatch,
+        existingUserDocs,
         visionAnalyzer: req._visionAnalyzer || null,
         ocrRunner: req._ocrRunner || null,
       });
@@ -269,6 +278,7 @@ const createDocument = async (req, res) => {
         ? { ...validation.flags, issues: validation.issues }
         : null,
       safe_filename: validation?.safeFilename || null,
+      perceptual_hash: validation?.perceptualHash || null,
     });
 
     try {
@@ -297,17 +307,28 @@ const createDocument = async (req, res) => {
         ? {
             accepted: true,
             verificationStatus: validation.verificationStatus,
+            validationStatus: validation.validationStatus,
             statusLabel: validation.statusLabel,
             contentRecognition: validation.contentRecognition,
             readability: validation.readability,
             ocrEngine: validation.ocrEngine,
             requiredDocument: validation.requiredDocument || cleanCategory,
             detectedContent: validation.detectedContent || validation.detectedCategory,
+            detectedDocumentType: validation.detectedDocumentType || validation.detectedCategory,
+            recognitionConfidence: validation.recognitionConfidence ?? validation.detectionConfidence,
             documentMatch: validation.documentMatch || 'passed',
+            requirementMatch: validation.requirementMatch || validation.documentMatch || 'passed',
             visionProvider: validation.visionProvider || 'local-pixel-vision',
             detectedCategory: validation.detectedCategory,
             detectionConfidence: validation.detectionConfidence,
             qualityScore: validation.qualityScore,
+            qualityAssessment: validation.qualityAssessment || null,
+            extractedFields: validation.extractedFields || null,
+            identityMatch: validation.identityMatch || null,
+            academicConsistency: validation.academicConsistency || null,
+            fraudRiskLevel: validation.fraudRiskLevel || 'Low Risk',
+            riskIndicators: validation.riskIndicators || [],
+            recommendedAction: validation.recommendedAction || 'accept_for_staff_review',
             checks: validation.checks || null,
             issues: validation.issues,
             flags: validation.flags,
@@ -335,17 +356,32 @@ const reviewDocumentFeedback = async (req, res) => {
     }
 
     const { status, feedback, reviewerFeedback } = req.body || {};
-    if (!['verified', 'pending', 'rejected'].includes(status)) {
-      return res.status(400).json({ message: 'Status must be verified, pending, or rejected.' });
+    const allowedStatuses = ['verified', 'pending', 'rejected', 'needs_clarification', 'resubmission_requested'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ message: 'Status must be verified, pending, rejected, needs_clarification, or resubmission_requested.' });
     }
 
+    const mappedStatus =
+      status === 'resubmission_requested'
+        ? 'rejected'
+        : status === 'needs_clarification'
+        ? 'pending'
+        : status;
+    const mappedVerificationStatus =
+      status === 'resubmission_requested'
+        ? 'needs_resubmission'
+        : status === 'needs_clarification'
+        ? 'needs_clarification'
+        : undefined;
+
     const feedbackText = String(reviewerFeedback ?? feedback ?? '').trim();
-    if (status === 'rejected' && !feedbackText) {
-      return res.status(400).json({ message: 'Please provide specific correction feedback when rejecting a document.' });
+    if ((mappedStatus === 'rejected' || status === 'needs_clarification') && !feedbackText) {
+      return res.status(400).json({ message: 'Please provide specific correction or clarification feedback.' });
     }
 
     const updated = await documentModel.updateReviewFeedback(existing.id, {
-      status,
+      status: mappedStatus,
+      verificationStatus: mappedVerificationStatus,
       reviewerFeedback: feedbackText || null,
       reviewedBy: req.user.id,
       reviewerName: req.user.name || req.user.role,

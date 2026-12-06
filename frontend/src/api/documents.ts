@@ -40,6 +40,7 @@ export interface StaffVaultDocument {
     nameMatched?: boolean | null;
     extractedFields?: {
       schoolName?: string | null;
+      course?: string | null;
       academicYear?: string | null;
       semester?: string | null;
       documentReferenceNumber?: string | null;
@@ -47,6 +48,21 @@ export interface StaffVaultDocument {
       hasDateOfBirth?: boolean;
       missingFields?: string[];
     };
+    identityMatch?: {
+      status?: string;
+      nameMatch?: string;
+      studentNumberMatch?: string;
+      feedback?: string;
+    };
+    academicConsistency?: {
+      status?: string;
+      schoolMatch?: string;
+      courseMatch?: string;
+      crossDocConsistent?: boolean;
+      notes?: string[];
+    };
+    fraudRiskLevel?: string;
+    riskIndicators?: Array<{ code: string; weight: string; title: string; detail: string }>;
     forensics?: {
       editorSoftware?: string | null;
       modifiedAfterCreation?: boolean;
@@ -96,7 +112,10 @@ export const getDocumentsForApplicant = (params: {
 
 export const reviewDocumentFeedback = (
   id: number | string,
-  payload: { status: 'verified' | 'pending' | 'rejected'; reviewerFeedback?: string }
+  payload: {
+    status: 'verified' | 'pending' | 'rejected' | 'needs_clarification' | 'resubmission_requested';
+    reviewerFeedback?: string;
+  }
 ) => {
   return api.patch<{ success: boolean; document: StaffVaultDocument }>(
     `/documents/${id}/feedback`,

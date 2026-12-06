@@ -147,11 +147,30 @@ export interface DocumentValidationResult {
   ocrEngine?: string;
   requiredDocument?: string;
   detectedContent?: string;
+  detectedDocumentType?: string;
+  recognitionConfidence?: number;
   documentMatch?: 'passed' | 'failed' | 'uncertain';
+  requirementMatch?: 'passed' | 'failed' | 'uncertain';
   visionProvider?: string;
   detectedCategory: string;
   detectionConfidence: number;
   qualityScore: number;
+  identityMatch?: {
+    status: 'matched' | 'partial_match' | 'mismatch' | 'not_detected';
+    nameMatch: string;
+    studentNumberMatch: string;
+    feedback?: string;
+  } | null;
+  academicConsistency?: {
+    status: 'consistent' | 'partially_matched' | 'discrepancy' | 'not_applicable';
+    schoolMatch: string;
+    courseMatch: string;
+    crossDocConsistent: boolean;
+    notes?: string[];
+  } | null;
+  fraudRiskLevel?: 'Low Risk' | 'Moderate Risk' | 'High Risk' | 'Unable to Assess';
+  riskIndicators?: Array<{ code: string; weight: string; title: string; detail: string }>;
+  recommendedAction?: string;
   checks?: Record<string, any> | null;
   issues: DocumentValidationIssue[];
   flags?: {

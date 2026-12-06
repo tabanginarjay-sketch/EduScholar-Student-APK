@@ -16,7 +16,82 @@ try {
 }
 
 const MAX_SCANNED_PDF_PAGES_TO_OCR = 5;
+const MAX_PDF_TEXT_PAGES = 15;
 const DEFAULT_OCR_TIMEOUT_MS = Number(process.env.DOCUMENT_OCR_TIMEOUT_MS || 6500);
+
+let pdfJsModulePromise = null;
+async function loadPdfJs() {
+  if (!pdfJsModulePromise) {
+    pdfJsModulePromise = import('pdfjs-dist/legacy/build/pdf.mjs').catch(() => null);
+  }
+  return pdfJsModulePromise;
+}
+
+/**
+ * Full-spec PDF text extraction using Mozilla pdfjs-dist (handles Chrome/Word
+ * Print-to-PDF Type0 CID fonts, /ToUnicode CMaps, multi-page streams, etc.).
+ * Enforces strict page and timeout limits.
+ */
+async function extractPdfTextWithPdfJs(pdfBuffer, { maxPages = MAX_PDF_TEXT_PAGES, timeoutMs = 5000 } = {}) {
+  if (!pdfBuffer || pdfBuffer.length < 32) {
+    return { ok: false, text: '', pageCount: 0, engine: 'unavailable' };
+  }
+  const pdfjs = await loadPdfJs();
+  if (!pdfjs || typeof pdfjs.getDocument !== 'function') {
+    return { ok: false, text: '', pageCount: 0, engine: 'unavailable' };
+  }
+
+  let timer = null;
+  try {
+    const work = (async () => {
+      const loadingTask = pdfjs.getDocument({
+        data: new Uint8Array(pdfBuffer),
+        useSystemFonts: true,
+        isEvalSupported: false,
+        verbosity: 0,
+      });
+      const pdfDoc = await loadingTask.promise;
+      const totalPages = pdfDoc.numPages || 0;
+      const pagesToRead = Math.min(totalPages, maxPages);
+      const chunks = [];
+      for (let p = 1; p <= pagesToRead; p++) {
+        const page = await pdfDoc.getPage(p);
+        const content = await page.getTextContent();
+        const pageStr = (content.items || [])
+          .map((item) => (typeof item.str === 'string' ? item.str : ''))
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (pageStr) chunks.push(pageStr);
+      }
+      try {
+        await pdfDoc.destroy();
+      } catch {
+        // ignore cleanup error
+      }
+      return {
+        ok: true,
+        text: chunks.join('\n').trim(),
+        pageCount: totalPages,
+        pagesAnalyzed: pagesToRead,
+        engine: 'pdfjs-dist',
+      };
+    })();
+
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(
+        () => resolve({ ok: false, text: '', pageCount: 0, engine: 'pdfjs-timeout' }),
+        timeoutMs
+      );
+    });
+
+    return await Promise.race([work, timeout]);
+  } catch {
+    return { ok: false, text: '', pageCount: 0, engine: 'pdfjs-error' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 /**
  * Parses JPEG APP1 EXIF Orientation tag (0x0112).
@@ -201,5 +276,6 @@ module.exports = {
   parseJpegExifOrientation,
   orientJpegBufferIfNeeded,
   extractEmbeddedImagesFromPdf,
+  extractPdfTextWithPdfJs,
   runBackendOcr,
 };

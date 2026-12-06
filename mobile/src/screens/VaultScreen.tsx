@@ -1306,25 +1306,44 @@ export const VaultScreen: React.FC = () => {
                 <span className="text-emerald-950 dark:text-emerald-100 font-bold truncate">
                   {lastAcceptedResult.validation.requiredDocument || lastAcceptedResult.requiredDocument}
                 </span>
-                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Detected Document:</span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Document Recognition:</span>
                 <span className="text-emerald-950 dark:text-emerald-100 font-bold truncate">
-                  {lastAcceptedResult.validation.detectedCategory}
+                  {lastAcceptedResult.validation.detectedDocumentType || lastAcceptedResult.validation.detectedCategory}
                 </span>
-                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">File Type:</span>
-                <span className="text-emerald-950 dark:text-emerald-100 font-bold">{lastAcceptedResult.fileType}</span>
-                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Content Recognition:</span>
-                <span className="text-emerald-700 dark:text-emerald-300 font-extrabold">
-                  {lastAcceptedResult.validation.contentRecognition || 'Passed'}
-                </span>
-                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Requirement Match:</span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Requirement Matching:</span>
                 <span className="text-emerald-700 dark:text-emerald-300 font-extrabold uppercase">
-                  {lastAcceptedResult.validation.documentMatch || 'passed'}
+                  {lastAcceptedResult.validation.requirementMatch || lastAcceptedResult.validation.documentMatch || 'passed'}
+                </span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Student Identity:</span>
+                <span className="text-emerald-950 dark:text-emerald-100 font-bold">
+                  {lastAcceptedResult.validation.identityMatch?.status === 'matched'
+                    ? 'Matched'
+                    : lastAcceptedResult.validation.identityMatch?.status === 'mismatch'
+                    ? 'Mismatch Detected'
+                    : 'Needs Staff Check'}
+                </span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">School &amp; Academic:</span>
+                <span className="text-emerald-950 dark:text-emerald-100 font-bold">
+                  {lastAcceptedResult.validation.academicConsistency?.status === 'consistent'
+                    ? 'Consistent'
+                    : lastAcceptedResult.validation.academicConsistency?.status === 'discrepancy'
+                    ? 'Discrepancy Flagged'
+                    : 'Partially Matched'}
                 </span>
                 <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Readability:</span>
                 <span className="text-emerald-950 dark:text-emerald-100 font-bold">
-                  {lastAcceptedResult.validation.readability || 'Good'}
+                  {lastAcceptedResult.validation.readability || 'Good'} ({lastAcceptedResult.fileType})
+                </span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Fraud Risk:</span>
+                <span className="text-emerald-950 dark:text-emerald-100 font-bold">
+                  {lastAcceptedResult.validation.fraudRiskLevel || 'Low Risk'}
                 </span>
               </div>
+              {lastAcceptedResult.validation.identityMatch?.status === 'mismatch' && (
+                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 bg-amber-50/90 dark:bg-amber-950/40 p-2 rounded-xl border border-amber-200/80 dark:border-amber-800/50">
+                  {lastAcceptedResult.validation.identityMatch.feedback}
+                </p>
+              )}
             </LiquidGlassCard>
           )}
 

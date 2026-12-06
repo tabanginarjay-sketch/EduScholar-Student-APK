@@ -459,4 +459,52 @@ describe('Complete TOR, COR & School ID Document Recognition Suite (18 Real-Flow
     expect(res.body.validation.statusLabel).toBe('REJECTED — INVALID FILE');
     expect(res.body.validation.issues.some((i) => i.code === 'encrypted_pdf')).toBe(true);
   });
+
+  it('12. Identity mismatch: different student name -> flags identityMatch.status=mismatch & routes to MANUAL REVIEW', async () => {
+    const res = createMockRes();
+    await documentController.createDocument(
+      {
+        user: studentUser,
+        body: {
+          name: 'Maria_TOR.pdf',
+          category: 'Certificate of Grades (COG) / Transcript',
+          mimeType: 'application/pdf',
+          fileData: makeTextPdf({
+            text: 'QUEZON CITY UNIVERSITY\nOFFICIAL TRANSCRIPT OF RECORDS\nStudent Name: Maria Clara Santos\nStudent Number: 2026-0001\nGeneral Weighted Average (GWA): 1.25\nFinal Grade: Passed\nRegistrar',
+          }),
+        },
+        headers: {},
+      },
+      res
+    );
+    expect(res.statusCode).toBe(201);
+    expect(res.body.validation.identityMatch.status).toBe('mismatch');
+    expect(res.body.validation.identityMatch.nameMatch).toBe('mismatch');
+    expect(res.body.validation.statusLabel).toBe('MANUAL REVIEW');
+    expect(['Moderate Risk', 'High Risk']).toContain(res.body.validation.fraudRiskLevel);
+  });
+
+  it('13. Matching student name + different student number -> flags studentNumberMatch=mismatch & MANUAL REVIEW', async () => {
+    const res = createMockRes();
+    await documentController.createDocument(
+      {
+        user: studentUser,
+        body: {
+          name: 'COR_WrongStudentNo.pdf',
+          category: 'Certificate of Registration (COR)',
+          mimeType: 'application/pdf',
+          fileData: makeTextPdf({
+            text: 'QUEZON CITY UNIVERSITY\nCERTIFICATE OF REGISTRATION (COR)\nStudent Name: Dela Cruz, Juan M.\nStudent Number: 2025-9999\nAcademic Year: 2026-2027 1st Semester\nEnrolled Subjects: CS101\nUnits Enrolled: 21',
+          }),
+        },
+        headers: {},
+      },
+      res
+    );
+    expect(res.statusCode).toBe(201);
+    expect(res.body.validation.identityMatch.nameMatch).toBe('matched');
+    expect(res.body.validation.identityMatch.studentNumberMatch).toBe('mismatch');
+    expect(res.body.validation.statusLabel).toBe('MANUAL REVIEW');
+    expect(res.body.validation.riskIndicators.some((r) => r.code === 'student_number_mismatch')).toBe(true);
+  });
 });

@@ -31,10 +31,14 @@ async function ensureDocumentFeedbackColumns() {
           ADD COLUMN IF NOT EXISTS quality_score INTEGER,
           ADD COLUMN IF NOT EXISTS ocr_summary TEXT,
           ADD COLUMN IF NOT EXISTS validation_flags JSONB,
-          ADD COLUMN IF NOT EXISTS safe_filename VARCHAR(255);
+          ADD COLUMN IF NOT EXISTS safe_filename VARCHAR(255),
+          ADD COLUMN IF NOT EXISTS perceptual_hash VARCHAR(32);
       `);
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_documents_file_hash ON documents (file_hash);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_documents_perceptual_hash ON documents (perceptual_hash);
       `);
       feedbackColsReady = true;
     } catch (err) {
@@ -162,6 +166,33 @@ const findDuplicateByHash = async (fileHash, excludeId = null) => {
   }
 };
 
+const findSimilarByPerceptualHash = async (perceptualHash, excludeId = null) => {
+  if (!perceptualHash) return null;
+  try {
+    const { hammingDistanceHex } = require('../services/documentVisualService');
+    await ensureDocumentFeedbackColumns();
+    const result = await pool.query(
+      `SELECT id, user_id, name, category, status, perceptual_hash
+       FROM documents
+       WHERE perceptual_hash IS NOT NULL
+         AND status <> 'rejected'
+         AND ($1::integer IS NULL OR id <> $1)
+       ORDER BY id DESC
+       LIMIT 200`,
+      [excludeId ? Number(excludeId) : null]
+    );
+    for (const row of result.rows) {
+      if (hammingDistanceHex(perceptualHash, row.perceptual_hash) <= 6) {
+        return row;
+      }
+    }
+    return null;
+  } catch (err) {
+    console.error('[documentModel] findSimilarByPerceptualHash error:', err.message);
+    return null;
+  }
+};
+
 const create = async (data) => {
   try {
     await ensureDocumentFeedbackColumns();
@@ -177,9 +208,9 @@ const create = async (data) => {
          user_id, application_id, name, category, upload_date, status, size,
          file_path, file_data, mime_type, expiry_date, resubmission_of_id,
          file_hash, verification_status, detected_category, detection_confidence,
-         quality_score, ocr_summary, validation_flags, safe_filename
+         quality_score, ocr_summary, validation_flags, safe_filename, perceptual_hash
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20,$21)
        RETURNING *`,
       [
         data.user_id,
@@ -202,6 +233,7 @@ const create = async (data) => {
         data.ocr_summary || null,
         serializedFlags,
         data.safe_filename || null,
+        data.perceptual_hash || null,
       ]
     );
     return hydrateDocumentRow(result.rows[0]);
@@ -211,15 +243,16 @@ const create = async (data) => {
   }
 };
 
-const updateReviewFeedback = async (id, { status, reviewerFeedback, reviewedBy, reviewerName }) => {
+const updateReviewFeedback = async (id, { status, verificationStatus, reviewerFeedback, reviewedBy, reviewerName }) => {
   await ensureDocumentFeedbackColumns();
   const safeStatus = ['verified', 'pending', 'rejected'].includes(status) ? status : 'pending';
   const nextVerificationStatus =
-    safeStatus === 'verified'
+    verificationStatus ||
+    (safeStatus === 'verified'
       ? 'verified'
       : safeStatus === 'rejected'
       ? 'rejected'
-      : 'needs_manual_review';
+      : 'needs_manual_review');
   const result = await pool.query(
     `UPDATE documents
      SET status = $2,
@@ -266,6 +299,7 @@ module.exports = {
   findByApplication,
   findById,
   findDuplicateByHash,
+  findSimilarByPerceptualHash,
   create,
   updateReviewFeedback,
   updateCategory,

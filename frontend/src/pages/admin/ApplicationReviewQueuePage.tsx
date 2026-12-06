@@ -272,11 +272,11 @@ export const ApplicationReviewQueuePage: React.FC<ApplicationReviewQueuePageProp
 
   const handleStaffDocDecision = async (
     doc: StaffVaultDocument,
-    status: 'verified' | 'rejected'
+    status: 'verified' | 'rejected' | 'resubmission_requested' | 'needs_clarification'
   ) => {
     const feedback = (docFeedbackDrafts[doc.id] || '').trim();
-    if (status === 'rejected' && !feedback) {
-      toast.error('Please enter a specific correction reason before rejecting this document.');
+    if (status !== 'verified' && !feedback) {
+      toast.error('Please enter a specific reason or clarification note first.');
       return;
     }
     setDocActionBusyId(doc.id);
@@ -292,7 +292,9 @@ export const ApplicationReviewQueuePage: React.FC<ApplicationReviewQueuePageProp
       toast.success(
         status === 'verified'
           ? `${doc.name} marked Verified by staff.`
-          : `${doc.name} rejected with resubmission notice sent to student.`
+          : status === 'needs_clarification'
+          ? `${doc.name} marked Needs Clarification.`
+          : `${doc.name} updated with resubmission/rejection notice sent to student.`
       );
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to save document review decision.');
@@ -1065,6 +1067,19 @@ export const ApplicationReviewQueuePage: React.FC<ApplicationReviewQueuePageProp
                                     )}
                                   </div>
                                 )}
+                                {vdoc.validation_flags?.identityMatch && (
+                                  <p>
+                                    <strong>Student Identity:</strong> {vdoc.validation_flags.identityMatch.status} (Name: {vdoc.validation_flags.identityMatch.nameMatch}, ID #: {vdoc.validation_flags.identityMatch.studentNumberMatch})
+                                  </p>
+                                )}
+                                {vdoc.validation_flags?.fraudRiskLevel && (
+                                  <p>
+                                    <strong>Fraud Risk Screening:</strong> {vdoc.validation_flags.fraudRiskLevel}
+                                    {Array.isArray(vdoc.validation_flags.riskIndicators) && vdoc.validation_flags.riskIndicators.length > 0
+                                      ? ` — ${vdoc.validation_flags.riskIndicators.map((r) => r.title).join(', ')}`
+                                      : ' (No obvious indicators detected)'}
+                                  </p>
+                                )}
                                 {vdoc.validation_flags?.qrVerification?.found && (
                                   <p>
                                     <strong>QR Check:</strong>{' '}
@@ -1123,10 +1138,28 @@ export const ApplicationReviewQueuePage: React.FC<ApplicationReviewQueuePageProp
                                   variant="outline"
                                   size="sm"
                                   disabled={docActionBusyId === vdoc.id}
+                                  onClick={() => handleStaffDocDecision(vdoc, 'resubmission_requested')}
+                                  className="text-[10.5px] h-7 px-2.5 text-amber-700 border-amber-300 hover:bg-amber-50 font-bold"
+                                >
+                                  Request Resubmission
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={docActionBusyId === vdoc.id}
+                                  onClick={() => handleStaffDocDecision(vdoc, 'needs_clarification')}
+                                  className="text-[10.5px] h-7 px-2.5 text-blue-700 border-blue-300 hover:bg-blue-50 font-bold"
+                                >
+                                  Needs Clarification
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={docActionBusyId === vdoc.id}
                                   onClick={() => handleStaffDocDecision(vdoc, 'rejected')}
                                   className="text-[10.5px] h-7 px-2.5 text-rose-600 border-rose-300 hover:bg-rose-50 font-bold"
                                 >
-                                  Reject / Resubmit
+                                  Reject
                                 </Button>
                                 <Button
                                   variant="ghost"

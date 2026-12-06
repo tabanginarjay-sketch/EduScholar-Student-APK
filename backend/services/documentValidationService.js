@@ -15,16 +15,21 @@ const {
   decodeImageToRgba,
   analyzeImagePixels,
   analyzeWithGeminiVision,
+  computePerceptualDHash,
 } = require('./documentVisualService');
 const {
   extractStructuredFields,
   compareWithStudentProfile,
+  matchStudentIdentity,
+  evaluateAcademicConsistency,
+  computeFraudRiskAssessment,
   inspectDocumentForensics,
   inspectDocumentQrCode,
 } = require('./documentForensicsService');
 const {
   orientJpegBufferIfNeeded,
   extractEmbeddedImagesFromPdf,
+  extractPdfTextWithPdfJs,
   runBackendOcr,
 } = require('./documentOcrService');
 
@@ -572,6 +577,9 @@ function validateUploadedDocumentCore({
   studentProfile = null,
   clientQuality = null,
   existingHashMatch = null,
+  existingPerceptualMatch = null,
+  existingUserDocs = [],
+  pdfExtractedTextOverride = null,
   visionResult = null,
 }) {
   const expected = mapExpectedCategoryToFamily(expectedCategory);
@@ -884,7 +892,10 @@ function validateUploadedDocumentCore({
     }
 
     flags.pageCount = pdfInfo.pageCount;
-    extractedText = pdfInfo.extractedText;
+    extractedText =
+      pdfExtractedTextOverride && String(pdfExtractedTextOverride).trim().length > (pdfInfo.extractedText || '').length
+        ? String(pdfExtractedTextOverride).trim()
+        : pdfInfo.extractedText;
 
     if (!extractedText && !pdfInfo.hasEmbeddedImage) {
       return {
@@ -1491,20 +1502,30 @@ function validateUploadedDocumentCore({
     flags.warnings.push('Document type confidence is moderate; routed for authorized staff visual verification.');
   }
 
-  // STAGE 7: Structured OCR Field Extraction, Forensics, QR/Signature & Authenticity Screening
+  // STAGE 7: Structured OCR Field Extraction, Identity Matching, Academic Consistency, Forensics, QR/Signature & Fraud-Risk Screening
   const extractedFields = extractStructuredFields(extractedText, expected.family);
   const profileComparison = compareWithStudentProfile(extractedFields, extractedText, studentProfile);
+  const identityMatch = matchStudentIdentity(extractedText, extractedFields, studentProfile);
+  const academicConsistency = evaluateAcademicConsistency(
+    extractedFields,
+    extractedText,
+    studentProfile,
+    existingUserDocs,
+    expected.family
+  );
   const forensics = inspectDocumentForensics(buffer, detectedFormat, flags.pageCount || 1);
 
   let qrRgba = null;
   let qrWidth = 0;
   let qrHeight = 0;
+  let perceptualHash = null;
   if (detectedFormat === 'jpeg' || detectedFormat === 'png') {
     const fullDecoded = decodeImageToRgba(buffer, detectedFormat);
     if (fullDecoded && fullDecoded.width * fullDecoded.height <= 4_000_000) {
       qrRgba = fullDecoded.data;
       qrWidth = fullDecoded.width;
       qrHeight = fullDecoded.height;
+      perceptualHash = computePerceptualDHash(fullDecoded.data, fullDecoded.width, fullDecoded.height);
     }
   }
   const qrVerification = inspectDocumentQrCode({
@@ -1558,6 +1579,7 @@ function validateUploadedDocumentCore({
 
   flags.extractedFields = {
     schoolName: extractedFields.schoolName,
+    course: extractedFields.course,
     academicYear: extractedFields.academicYear,
     semester: extractedFields.semester,
     documentReferenceNumber: extractedFields.documentReferenceNumber,
@@ -1566,7 +1588,10 @@ function validateUploadedDocumentCore({
     missingFields: extractedFields.missingFields,
   };
   flags.profileComparison = profileComparison;
+  flags.identityMatch = identityMatch;
+  flags.academicConsistency = academicConsistency;
   flags.forensics = forensics.metadata;
+  flags.perceptualHash = perceptualHash;
   flags.qrVerification = {
     found: qrVerification.found,
     url: qrVerification.url,
@@ -1577,16 +1602,41 @@ function validateUploadedDocumentCore({
     note: qrVerification.note,
   };
 
-  if (existingHashMatch) {
+  if (identityMatch.studentNumberMatch === 'mismatch') {
     needsManualReview = true;
-    flags.duplicateOfId = existingHashMatch.id;
-    const sameUser = studentProfile?.id && Number(existingHashMatch.user_id) === Number(studentProfile.id);
     issues.push({
-      code: 'duplicate_document',
+      code: 'student_number_mismatch',
+      severity: 'warning',
+      message: identityMatch.feedback,
+      fixHint: 'Verify that the student number on your document matches your registered account.',
+    });
+    qualityScore = Math.max(45, qualityScore - 12);
+  }
+
+  if (academicConsistency.status === 'discrepancy' && academicConsistency.notes.length > 0) {
+    needsManualReview = true;
+    if (!issues.some((i) => i.code === 'school_name_mismatch')) {
+      issues.push({
+        code: 'academic_info_conflict',
+        severity: 'warning',
+        message: academicConsistency.notes[0],
+        fixHint: 'Authorized staff will review the academic program discrepancy.',
+      });
+    }
+  }
+
+  const activeDupMatch = existingHashMatch || existingPerceptualMatch;
+  if (activeDupMatch) {
+    needsManualReview = true;
+    flags.duplicateOfId = activeDupMatch.id;
+    const sameUser = studentProfile?.id && Number(activeDupMatch.user_id) === Number(studentProfile.id);
+    const isPerceptualOnly = !existingHashMatch && Boolean(existingPerceptualMatch);
+    issues.push({
+      code: isPerceptualOnly ? 'perceptual_duplicate_document' : 'duplicate_document',
       severity: 'warning',
       message: sameUser
-        ? `This exact file was already uploaded earlier (${existingHashMatch.name || `#${existingHashMatch.id}`}).`
-        : 'An identical file hash already exists in the system. Flagged for staff review.',
+        ? `A matching file was already uploaded earlier (${activeDupMatch.name || `#${activeDupMatch.id}`}).`
+        : 'An identical or visually matching file already exists in the system. Flagged for staff review.',
       fixHint: sameUser
         ? 'If this is for a different requirement, please upload the specific document for that requirement.'
         : 'Authorized QCYDO staff will verify document ownership.',
@@ -1595,20 +1645,43 @@ function validateUploadedDocumentCore({
   }
 
   const nameCheck = checkStudentNameConsistency(extractedText, studentProfile);
-  flags.nameConsistencyChecked = nameCheck.checked;
-  flags.nameMatched = nameCheck.matched;
-  if (nameCheck.checked && !nameCheck.matched) {
+  const effectiveNameMismatch =
+    identityMatch.nameMatch === 'mismatch' || (nameCheck.checked && !nameCheck.matched && identityMatch.nameMatch !== 'matched');
+  flags.nameConsistencyChecked = nameCheck.checked || identityMatch.nameMatch !== 'not_detected';
+  flags.nameMatched = !effectiveNameMismatch;
+  if (effectiveNameMismatch) {
     needsManualReview = true;
     issues.push({
       code: 'student_name_mismatch',
       severity: 'warning',
-      message: nameCheck.flaggedReason,
+      message: identityMatch.feedback || nameCheck.flaggedReason,
       fixHint: 'Make sure the document belongs to your account and shows your full registered name clearly.',
     });
     qualityScore = Math.max(45, qualityScore - 15);
   }
 
   qualityScore = Math.max(10, Math.min(100, Math.round(qualityScore)));
+  const fraudRisk = computeFraudRiskAssessment({
+    identityMatch,
+    academicConsistency,
+    forensics: forensics.metadata,
+    qrVerification,
+    duplicateInfo: {
+      exactMatch: Boolean(existingHashMatch),
+      perceptualMatch: Boolean(existingPerceptualMatch),
+      crossStudent: Boolean(
+        activeDupMatch && studentProfile?.id && Number(activeDupMatch.user_id) !== Number(studentProfile.id)
+      ),
+    },
+    dateIssue: extractedFields.dateIssue,
+    qualityScore,
+    ocrHasText: Boolean(extractedText),
+  });
+  flags.fraudRiskLevel = fraudRisk.fraudRiskLevel;
+  flags.riskIndicators = fraudRisk.riskIndicators;
+  if (fraudRisk.fraudRiskLevel === 'High Risk') {
+    needsManualReview = true;
+  }
   const verificationStatus = needsManualReview ? 'needs_manual_review' : 'accepted_for_review';
   const detectedContent = visionResult?.detectedContent || classified.label;
   const ocrSummary = redactOcrSummary(extractedText);
@@ -1686,22 +1759,38 @@ function validateUploadedDocumentCore({
   return {
     accepted: true,
     verificationStatus,
+    validationStatus: verificationStatus,
     reviewBucket: 'NEEDS REVIEW',
     requiredDocument: expected.label,
     detectedContent,
+    detectedDocumentType: classified.label,
+    recognitionConfidence: classified.confidence,
     documentMatch,
+    requirementMatch: documentMatch,
     visionProvider,
     detectedFormat,
     verifiedMimeType,
     safeFilename,
     fileHash,
+    perceptualHash,
     byteSize,
     detectedCategory: classified.label,
     detectionConfidence: classified.confidence,
     qualityScore,
+    qualityAssessment: {
+      score: qualityScore,
+      resolution: flags.dimensions,
+    },
     ocrSummary,
     extractedFields: flags.extractedFields,
     profileComparison,
+    identityMatch,
+    academicConsistency,
+    fraudRiskLevel: fraudRisk.fraudRiskLevel,
+    riskIndicators: fraudRisk.riskIndicators,
+    fraudDisclaimer: fraudRisk.disclaimer,
+    recommendedAction:
+      verificationStatus === 'needs_manual_review' ? 'manual_review' : 'accept_for_staff_review',
     forensics: forensics.metadata,
     qrVerification: flags.qrVerification,
     checks,
@@ -1766,6 +1855,21 @@ function enrichResultSummary(result, extra = {}) {
       : 'Unreadable';
   return {
     ...result,
+    detectedDocumentType: result.detectedDocumentType || result.detectedCategory,
+    recognitionConfidence: result.recognitionConfidence ?? result.detectionConfidence ?? 0,
+    requirementMatch: result.requirementMatch || result.documentMatch || 'failed',
+    validationStatus: result.validationStatus || result.verificationStatus,
+    fraudRiskLevel: result.fraudRiskLevel || (result.accepted ? 'Low Risk' : 'Unable to Assess'),
+    riskIndicators: result.riskIndicators || [],
+    recommendedAction:
+      result.recommendedAction ||
+      (result.accepted
+        ? result.verificationStatus === 'needs_manual_review'
+          ? 'manual_review'
+          : 'accept_for_staff_review'
+        : result.verificationStatus === 'needs_resubmission'
+        ? 'request_resubmission'
+        : 'reject'),
     statusLabel,
     contentRecognition,
     readability,
@@ -1807,10 +1911,18 @@ async function validateUploadedDocumentAsync(options) {
     }
   }
 
-  // 2. Scanned PDF embedded image extraction + page-by-page pixel & OCR analysis
+  // 2. Full-spec PDF text extraction (pdfjs-dist for Chrome Type0/CMap PDFs) + Scanned PDF image extraction & OCR
+  let pdfExtractedTextOverride = null;
   if (detectedFormat === 'pdf') {
     const pdfPreview = inspectPdfBuffer(rawBuffer);
-    if (pdfPreview.valid && !pdfPreview.extractedText && pdfPreview.hasEmbeddedImage) {
+    if (pdfPreview.valid) {
+      const pdfJsRes = await extractPdfTextWithPdfJs(rawBuffer, { maxPages: 15, timeoutMs: 5000 });
+      if (pdfJsRes.ok && pdfJsRes.text && pdfJsRes.text.length > (pdfPreview.extractedText || '').length) {
+        pdfExtractedTextOverride = pdfJsRes.text;
+        ocrEngine = 'pdfjs-dist';
+      }
+      const effectivePdfText = pdfExtractedTextOverride || pdfPreview.extractedText || '';
+      if (!effectivePdfText && pdfPreview.hasEmbeddedImage) {
       const embeddedPages = extractEmbeddedImagesFromPdf(rawBuffer, 5);
       scannedPagesAnalyzed = embeddedPages.length;
       if (embeddedPages.length > 0) {
@@ -1886,6 +1998,7 @@ async function validateUploadedDocumentAsync(options) {
         }
       }
     }
+    }
   }
 
   // 3. Real Backend OCR (Tesseract 5) for document-like JPEG/PNG images without supplied OCR text
@@ -1952,6 +2065,7 @@ async function validateUploadedDocumentAsync(options) {
     ...options,
     fileData: effectiveFileData,
     clientQuality: effectiveClientQuality,
+    pdfExtractedTextOverride,
     visionResult,
   });
 
