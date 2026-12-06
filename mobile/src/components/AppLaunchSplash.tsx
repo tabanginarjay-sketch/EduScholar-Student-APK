@@ -51,14 +51,6 @@ const LaunchSplashArtwork: React.FC<LaunchSplashArtworkProps> = ({
       aria-hidden="true"
       className="hero-orb-gold pointer-events-none absolute -bottom-16 -left-14 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.3)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
     />
-    <div
-      aria-hidden="true"
-      className="hero-orb-cerulean pointer-events-none absolute top-1/3 left-1/4 h-44 w-64 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.22)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)]"
-    />
-    <div
-      aria-hidden="true"
-      className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/14 to-transparent"
-    />
 
     {/* Top subtle institutional badge */}
     <motion.div
@@ -67,7 +59,7 @@ const LaunchSplashArtwork: React.FC<LaunchSplashArtworkProps> = ({
       transition={prefersReduced ? { duration: 0 } : { duration: 0.36, delay: 0.08, ease: EASE_SMOOTH }}
       className="relative z-10 pt-2"
     >
-      <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/12 border border-white/20 text-[10.5px] font-extrabold tracking-wide text-sky-100 shadow-[0_8px_20px_-8px_rgba(0,0,0,0.45)] backdrop-blur-md">
+      <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/15 border border-white/22 text-[10.5px] font-extrabold tracking-wide text-sky-100 shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)]">
         <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
         <span>GovServe · Quezon City</span>
       </span>

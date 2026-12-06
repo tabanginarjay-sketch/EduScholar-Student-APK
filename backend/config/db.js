@@ -583,8 +583,29 @@ async function ensureTablesForPool(targetPool, label) {
         );
       }
       console.log(`[db] Accredited partner schools catalog synchronized on ${label}.`);
+
+      // Performance indexes for hot student queries (documents, applications, notifications, registry)
+      await ensurePerformanceIndexes(targetPool);
   } catch (err) {
     console.warn(`[db] ensureTablesForPool (${label}) warning:`, err.message);
+  }
+}
+
+let perfIndexesEnsured = false;
+async function ensurePerformanceIndexes(targetPool) {
+  if (!targetPool) return;
+  try {
+    await targetPool.query(`
+      CREATE INDEX IF NOT EXISTS idx_documents_user_upload ON documents (user_id, upload_date DESC, id DESC);
+      CREATE INDEX IF NOT EXISTS idx_documents_application ON documents (application_id);
+      CREATE INDEX IF NOT EXISTS idx_applications_user_created ON applications (user_id, created_at DESC, id DESC);
+      CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications (user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_student_registry_user ON student_registry (user_id);
+      CREATE INDEX IF NOT EXISTS idx_student_registry_email_lower ON student_registry (LOWER(email));
+    `);
+    perfIndexesEnsured = true;
+  } catch (err) {
+    console.warn('[db] Performance index setup warning:', err.message);
   }
 }
 
@@ -615,6 +636,10 @@ async function initDb() {
           );
           if (check.rows?.[0]?.ws_logs && check.rows?.[0]?.otps) {
             dbInitialized = true;
+            if (!perfIndexesEnsured) {
+              // Ensure indexes asynchronously without adding latency to Vercel cold start
+              void ensurePerformanceIndexes(cloudPool);
+            }
             return;
           }
         } catch (fastErr) {

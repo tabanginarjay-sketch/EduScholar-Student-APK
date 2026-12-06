@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
@@ -198,7 +198,7 @@ export const SubScreenHeader: React.FC<{
               onBack();
             }}
             aria-label="Go back"
-            className="h-9.5 w-9.5 rounded-xl bg-white/14 border border-white/22 text-white inline-flex items-center justify-center shrink-0 cursor-pointer active:bg-white/24 transition-colors backdrop-blur-sm"
+            className="h-9.5 w-9.5 rounded-xl bg-white/16 border border-white/24 text-white inline-flex items-center justify-center shrink-0 cursor-pointer active:bg-white/26 active:scale-95 transition-all"
           >
             <ArrowLeft className="h-4.5 w-4.5" />
           </button>
@@ -242,6 +242,7 @@ export const CollapsingTitle: React.FC<{
   const prefersReduced = Boolean(osReduced || reducedMotion);
   const scrollY = useMotionValue(0);
   const [collapsed, setCollapsed] = useState(false);
+  const collapsedRef = useRef(false);
 
   const largeOpacity = useTransform(scrollY, [0, 48], [1, 0]);
   const largeY = useTransform(scrollY, [0, 48], [0, -10]);
@@ -255,11 +256,15 @@ export const CollapsingTitle: React.FC<{
     const readScroll = () => {
       rafId = 0;
       const y = Math.max(window.scrollY || 0, innerEl?.scrollTop || 0);
-      scrollY.set(y);
-      setCollapsed((prev) => {
-        const next = y >= 48;
-        return prev === next ? prev : next;
-      });
+      const clampedY = y > 64 ? 64 : y;
+      if (scrollY.get() !== clampedY) {
+        scrollY.set(clampedY);
+      }
+      const next = y >= 48;
+      if (next !== collapsedRef.current) {
+        collapsedRef.current = next;
+        setCollapsed(next);
+      }
     };
 
     const onScroll = () => {
@@ -290,7 +295,7 @@ export const CollapsingTitle: React.FC<{
           collapsed ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
-        <div className="h-11 px-4 bg-[#F4F8FF]/92 dark:bg-[#08152E]/92 backdrop-blur-xl border-b border-blue-200/55 dark:border-blue-400/20 shadow-[0_8px_24px_-14px_rgba(11,27,56,0.28)] flex items-center justify-between gap-2">
+        <div className="h-11 px-4 bg-[#F4F8FF]/96 dark:bg-[#08152E]/96 border-b border-blue-200/60 dark:border-blue-400/22 shadow-[0_6px_16px_-10px_rgba(11,27,56,0.24)] flex items-center justify-between gap-2">
           <p className="font-heading font-extrabold text-sm text-foreground truncate">{title}</p>
           {rightSlot && <div className="shrink-0 scale-90 origin-right">{rightSlot}</div>}
         </div>

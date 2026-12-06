@@ -197,8 +197,16 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return <>{children}</>;
 };
 
+const KEEP_ALIVE_TAB_PANELS: Record<string, React.ReactNode> = {
+  '/home': <HomeScreen />,
+  '/applications': <ApplicationsScreen />,
+  '/vault': <VaultScreen />,
+  '/scholar-id': <ScholarIdScreen />,
+  '/more': <MoreScreen />,
+};
+
 const AppStage: React.FC = () => {
-  const { isLoading } = useAuth();
+  const { isLoading, user } = useAuth();
   const location = useLocation();
   const navigationType = useNavigationType();
   const prevPathRef = useRef<string>(location.pathname);
@@ -279,22 +287,26 @@ const AppStage: React.FC = () => {
           <Route
             element={
               <ProtectedMobileRoute>
-                <MobileShell splashCovering={splashCovering} />
+                <MobileShell
+                  key={user?.id || 'student'}
+                  splashCovering={splashCovering}
+                  keepAliveTabs={KEEP_ALIVE_TAB_PANELS}
+                />
               </ProtectedMobileRoute>
             }
           >
-            <Route path="/home" element={<HomeScreen />} />
+            <Route path="/home" element={null} />
             <Route path="/opportunities" element={<OpportunitiesScreen />} />
-            <Route path="/applications" element={<ApplicationsScreen />} />
+            <Route path="/applications" element={null} />
             <Route path="/tracker" element={<TrackerScreen />} />
-            <Route path="/vault" element={<VaultScreen />} />
-            <Route path="/scholar-id" element={<ScholarIdScreen />} />
+            <Route path="/vault" element={null} />
+            <Route path="/scholar-id" element={null} />
             <Route path="/notifications" element={<NotificationsScreen />} />
             <Route path="/messages" element={<MessagesSupportScreen />} />
             <Route path="/profile" element={<ProfileScreen />} />
             <Route path="/settings" element={<SettingsScreen />} />
             <Route path="/schedule" element={<ScheduleScreen />} />
-            <Route path="/more" element={<MoreScreen />} />
+            <Route path="/more" element={null} />
             <Route path="/announcements" element={<AnnouncementsScreen />} />
             <Route path="/accessibility" element={<AccessibilityScreen />} />
             <Route path="/renewal" element={<RenewalScreen />} />

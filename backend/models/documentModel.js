@@ -2,18 +2,28 @@
 const { pool } = require('../config/db');
 
 let feedbackColsReady = false;
+let feedbackColsPromise = null;
 async function ensureDocumentFeedbackColumns() {
   if (feedbackColsReady) return;
-  try {
-    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewer_feedback TEXT;`);
-    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewed_by INTEGER;`);
-    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewer_name VARCHAR(160);`);
-    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;`);
-    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS resubmission_of_id INTEGER;`);
-    feedbackColsReady = true;
-  } catch (err) {
-    console.warn('[documentModel] Feedback columns check warning:', err.message);
-  }
+  if (feedbackColsPromise) return feedbackColsPromise;
+  feedbackColsPromise = (async () => {
+    try {
+      await pool.query(`
+        ALTER TABLE documents
+          ADD COLUMN IF NOT EXISTS reviewer_feedback TEXT,
+          ADD COLUMN IF NOT EXISTS reviewed_by INTEGER,
+          ADD COLUMN IF NOT EXISTS reviewer_name VARCHAR(160),
+          ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ,
+          ADD COLUMN IF NOT EXISTS resubmission_of_id INTEGER;
+      `);
+      feedbackColsReady = true;
+    } catch (err) {
+      console.warn('[documentModel] Feedback columns check warning:', err.message);
+    } finally {
+      feedbackColsPromise = null;
+    }
+  })();
+  return feedbackColsPromise;
 }
 
 const findAll = async (filters = {}) => {
@@ -61,6 +71,27 @@ const findByUser = async (userId) => {
     return result.rows;
   } catch (err) {
     console.error('[documentModel] findByUser error:', err.message);
+    return [];
+  }
+};
+
+// Lightweight metadata projection omitting heavy base64 `file_data` blobs for list/dashboard views
+const findByUserSummary = async (userId) => {
+  try {
+    await ensureDocumentFeedbackColumns();
+    const result = await pool.query(
+      `SELECT id, user_id, application_id, name, category, upload_date, status, size,
+              file_path, mime_type, expiry_date, reviewer_feedback, reviewed_by,
+              reviewer_name, reviewed_at, resubmission_of_id,
+              (file_data IS NOT NULL) AS has_file_data
+       FROM documents
+       WHERE user_id = $1
+       ORDER BY upload_date DESC, id DESC`,
+      [userId]
+    );
+    return result.rows;
+  } catch (err) {
+    console.error('[documentModel] findByUserSummary error:', err.message);
     return [];
   }
 };
@@ -148,6 +179,7 @@ module.exports = {
   ensureDocumentFeedbackColumns,
   findAll,
   findByUser,
+  findByUserSummary,
   findByApplication,
   findById,
   create,

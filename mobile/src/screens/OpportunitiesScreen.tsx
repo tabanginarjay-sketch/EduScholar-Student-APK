@@ -170,7 +170,7 @@ export const OpportunitiesScreen: React.FC = () => {
         getWorkStudyJobs(),
         getPortalSettings(),
         getMyApplications(),
-        getMyDocuments(),
+        getMyDocuments({ summary: true }),
       ]);
 
       const prev = readScreenCache<any>(oppCacheKey);
@@ -476,11 +476,11 @@ export const OpportunitiesScreen: React.FC = () => {
                           heightClass="h-36"
                           topLeftSlot={
                             match.matched ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/95 text-white text-[10px] font-extrabold shadow-xs backdrop-blur-sm">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600/95 text-white text-[10px] font-extrabold shadow-xs">
                                 <Sparkles className="h-2.5 w-2.5" /> Best Match
                               </span>
                             ) : (
-                              <span className="px-2.5 py-1 rounded-full bg-[#09162F]/75 backdrop-blur-md text-blue-100 text-[10px] font-bold">
+                              <span className="px-2.5 py-1 rounded-full bg-[#09162F]/86 text-blue-100 text-[10px] font-bold">
                                 {prog.category_title || prog.category || 'QCYDO Track'}
                               </span>
                             )
@@ -488,10 +488,10 @@ export const OpportunitiesScreen: React.FC = () => {
                           topRightSlot={
                             deadline ? (
                               <span
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold backdrop-blur-md ${
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
                                   deadline.urgent
-                                    ? 'bg-rose-500/95 text-white'
-                                    : 'bg-white/90 text-navy'
+                                    ? 'bg-rose-600/95 text-white'
+                                    : 'bg-white/95 text-navy'
                                 }`}
                               >
                                 {deadline.label}

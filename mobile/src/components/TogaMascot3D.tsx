@@ -67,17 +67,13 @@ export const TogaHat3DIcon: React.FC<TogaHat3DIconProps> = ({
         <stop offset="55%" stopColor="#FBBF24" />
         <stop offset="100%" stopColor="#B45309" />
       </radialGradient>
-
-      <filter id="togaSoftDrop" x="-18%" y="-18%" width="136%" height="146%">
-        <feDropShadow dx="0" dy="3" stdDeviation="2.2" floodColor="#020612" floodOpacity="0.65" />
-      </filter>
     </defs>
 
-    {/* Contact shadow beneath skullcap */}
-    <ellipse cx="32" cy="52.5" rx="14.5" ry="3.4" fill="#040B1A" fillOpacity="0.34" />
+    {/* Contact shadow beneath skullcap (replaces GPU-heavy feDropShadow Gaussian filter) */}
+    <ellipse cx="32" cy="52.5" rx="15.5" ry="3.8" fill="#040B1A" fillOpacity="0.44" />
 
     {/* 3D Curved Skullcap Base */}
-    <g filter="url(#togaSoftDrop)">
+    <g>
       <path
         d="M17.5 32.5V43.8C17.5 47.4 24 50.6 32 50.6C40 50.6 46.5 47.4 46.5 43.8V32.5L32 39.2L17.5 32.5Z"
         fill="url(#togaSkullcap)"
@@ -125,8 +121,8 @@ export const TogaHat3DIcon: React.FC<TogaHat3DIconProps> = ({
       fill="url(#togaSpecular)"
     />
 
-    {/* Animated Swinging QC Gold Tassel Cord & Fringe */}
-    <g className={animate ? 'toga-tassel-sway' : undefined}>
+    {/* Sculpted QC Gold Tassel Cord & Fringe (static crisp vector for steady 60fps mobile) */}
+    <g>
       {/* Gold cord draped from center button over right corner */}
       <path
         d="M32 24.4C39.5 24.8 47.6 26.6 51.8 30.2C53 31.3 53.6 33.4 53.6 36.4"
@@ -157,7 +153,7 @@ export const TogaHat3DIcon: React.FC<TogaHat3DIconProps> = ({
     <ellipse cx="31.2" cy="23.9" rx="1.2" ry="0.7" fill="#FEFCE8" fillOpacity="0.85" />
 
     {/* Delicate Sparkle Glint off Left Mortarboard Tip */}
-    <g className={animate ? 'toga-glint-twinkle' : undefined}>
+    <g opacity={animate ? 0.92 : 0.7}>
       <path
         d="M14.5 14.2L15.3 16.4L17.5 17.2L15.3 18L14.5 20.2L13.7 18L11.5 17.2L13.7 16.4L14.5 14.2Z"
         fill="#FEF08A"
@@ -195,30 +191,26 @@ export const TogaOrb3D: React.FC<TogaOrb3DProps> = ({
       className={`relative flex flex-col items-center justify-center select-none ${
         isSmall ? 'w-11 h-11' : 'w-[62px] h-[68px]'
       }`}
-      style={{ perspective: '460px' }}
     >
-      {/* 3D Floating Sphere + Toga Hat Stage */}
+      {/* Floating Sphere + Toga Hat Stage (single pure-GPU 2D translate3d track) */}
       <div
         className={`relative ${dim} flex items-center justify-center ${
           animate && !dragging ? 'toga-3d-float' : ''
         }`}
         style={{
-          transformStyle: 'preserve-3d',
           transform: dragging
-            ? `scale(1.09) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`
+            ? `scale(1.08) translate3d(${Math.round(tiltY * 0.15)}px, ${Math.round(-tiltX * 0.15)}px, 0)`
             : undefined,
-          transition: dragging ? 'transform 60ms linear' : 'transform 260ms cubic-bezier(0.22,1,0.36,1)',
+          transition: dragging ? 'transform 60ms linear' : 'transform 220ms cubic-bezier(0.22,1,0.36,1)',
         }}
       >
-        {/* 3D Tilted Orbital Gold-Sky Halo Ring */}
+        {/* Tilted Orbital Gold-Sky Halo Ring (static tilted ellipse — eliminates continuous 3D rotation) */}
         {!isSmall && (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute -inset-1.5 rounded-full border-[1.75px] border-t-amber-300/90 border-r-sky-300/75 border-b-blue-400/25 border-l-sky-200/45 ${
-              animate ? 'toga-3d-orbit' : ''
-            }`}
+            className="pointer-events-none absolute -inset-1.5 rounded-full border-[1.75px] border-t-amber-300/90 border-r-sky-300/75 border-b-blue-400/25 border-l-sky-200/45"
             style={{
-              transform: animate ? undefined : 'rotateX(70deg) rotateZ(24deg)',
+              transform: 'rotate(-16deg) scaleY(0.42)',
             }}
           />
         )}
@@ -230,8 +222,8 @@ export const TogaOrb3D: React.FC<TogaOrb3DProps> = ({
             background:
               'radial-gradient(circle at 30% 22%, #E0F2FE 0%, #60A5FA 32%, #2563EB 66%, #1E3A8A 100%)',
             boxShadow: dragging
-              ? '0 20px 36px -8px rgba(15, 42, 110, 0.72), 0 0 26px -4px rgba(56, 189, 248, 0.7), inset 0 2px 3px rgba(255,255,255,0.78), inset 0 -6px 12px rgba(6, 15, 38, 0.55)'
-              : '0 14px 28px -8px rgba(15, 42, 110, 0.62), 0 0 20px -6px rgba(59, 130, 246, 0.55), inset 0 2px 3px rgba(255,255,255,0.72), inset 0 -5px 10px rgba(6, 15, 38, 0.52)',
+              ? '0 14px 26px -8px rgba(15, 42, 110, 0.68), inset 0 2px 3px rgba(255,255,255,0.78), inset 0 -5px 10px rgba(6, 15, 38, 0.52)'
+              : '0 10px 20px -6px rgba(15, 42, 110, 0.54), inset 0 2px 3px rgba(255,255,255,0.72), inset 0 -5px 10px rgba(6, 15, 38, 0.48)',
             border: '1.5px solid rgba(219, 234, 254, 0.85)',
           }}
         >
@@ -241,33 +233,33 @@ export const TogaOrb3D: React.FC<TogaOrb3DProps> = ({
             className="pointer-events-none absolute top-[3px] left-[7px] w-[62%] h-[36%] rounded-full bg-gradient-to-b from-white/55 via-white/18 to-transparent -rotate-12"
           />
 
-          {/* Bottom Rim Warm Gold-Sky Bounce Light */}
+          {/* Bottom Rim Warm Gold-Sky Bounce Light (feathered radial gradient, zero CSS blur filter) */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-[2px] inset-x-[16%] h-[22%] rounded-full bg-gradient-to-t from-amber-300/30 via-sky-300/20 to-transparent blur-[2px]"
+            className="pointer-events-none absolute bottom-0 inset-x-[12%] h-[28%] rounded-full bg-[radial-gradient(ellipse_at_bottom,rgba(252,211,77,0.34)_0%,rgba(125,211,252,0.18)_48%,transparent_75%)]"
           />
 
           {/* Sculpted 3D Graduation Toga Hat */}
-          <TogaHat3DIcon className={`relative z-10 ${iconDim} drop-shadow-[0_4px_6px_rgba(4,12,32,0.55)]`} animate={animate} />
+          <TogaHat3DIcon className={`relative z-10 ${iconDim}`} animate={animate} />
         </div>
 
-        {/* Live AI Pulse Dot */}
+        {/* Live AI Status Dot */}
         {!isSmall && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-[#081327] shadow-[0_0_10px_rgba(52,211,153,0.95)] flex items-center justify-center"
+            className="pointer-events-none absolute -top-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-[#081327] shadow-[0_0_6px_rgba(52,211,153,0.85)] flex items-center justify-center"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-white" />
           </span>
         )}
       </div>
 
-      {/* Synchronized Breathing Levitation Shadow under the Floating 3D Orb */}
+      {/* Soft Feathered Levitation Shadow (radial gradient replaces CSS blur-[3.5px]) */}
       {!isSmall && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none mt-1 h-[6px] w-[36px] rounded-full bg-[#071636]/45 dark:bg-sky-400/35 blur-[3.5px] ${
-            animate && !dragging ? 'toga-3d-shadow' : 'opacity-25 scale-75'
+          className={`pointer-events-none mt-1 h-[7px] w-[42px] rounded-full bg-[radial-gradient(ellipse,rgba(7,22,54,0.38)_0%,rgba(7,22,54,0.14)_52%,transparent_76%)] dark:bg-[radial-gradient(ellipse,rgba(56,189,248,0.32)_0%,transparent_75%)] ${
+            dragging ? 'opacity-25 scale-75' : 'opacity-85'
           }`}
         />
       )}

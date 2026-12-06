@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import {
   FileText,
   UploadCloud,
@@ -39,7 +39,6 @@ import {
   StaggerItem,
   AnimatedCurrency,
   GovServeLiquidWave,
-  EASE_SMOOTH,
 } from '../components/MotionPrimitives';
 import { LiquidGlassCard } from '../components/LiquidGlassPrimitives';
 import { PrestigeTabHeroHeader } from '../components/PrestigeAuroraHeader';
@@ -173,7 +172,7 @@ export const ApplicationsScreen: React.FC = () => {
                   tapHaptic();
                   navigate('/opportunities');
                 }}
-                className="verified-gold-shimmer h-8 px-3 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1.5 backdrop-blur-md active:scale-95 transition-transform cursor-pointer shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]"
+                className="verified-gold-shimmer h-8 px-3 rounded-full bg-amber-400/22 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer shadow-[0_4px_12px_-4px_rgba(245,158,11,0.38)]"
               >
                 <GraduationCap className="h-3.5 w-3.5 text-amber-300" /> Apply
               </button>
@@ -383,7 +382,7 @@ export const ApplicationsScreen: React.FC = () => {
                             {grantAmount ? (
                               <AnimatedCurrency
                                 amount={grantAmount}
-                                className="font-heading font-extrabold text-[26px] min-[380px]:text-[28px] leading-none tracking-tight text-foreground dark:text-white mt-1.5 block drop-shadow-[0_4px_14px_rgba(37,99,235,0.2)]"
+                                className="font-heading font-extrabold text-[26px] min-[380px]:text-[28px] leading-none tracking-tight text-foreground dark:text-white mt-1.5 block"
                               />
                             ) : (
                               <span className="font-heading font-extrabold text-[24px] leading-none text-muted mt-1.5 block">
@@ -402,10 +401,14 @@ export const ApplicationsScreen: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Modern 6-Segment Liquid Progress Track */}
+                        {/* Modern 6-Segment Liquid Progress Track (unified single-layer sweep) */}
                         <div className="space-y-2">
                           <div
-                            className="grid grid-cols-6 gap-1.5"
+                            className={`grid grid-cols-6 gap-1.5 ${
+                              !prefersReduced && !st.isRejected && progressPercent > 0
+                                ? 'stage-conduit-wave'
+                                : ''
+                            }`}
                             role="progressbar"
                             aria-valuenow={progressPercent}
                             aria-valuemin={0}
@@ -420,29 +423,11 @@ export const ApplicationsScreen: React.FC = () => {
                               const isWarn = st.needsAction && isCurrent;
 
                               return (
-                                <motion.span
+                                <span
                                   key={stage.key}
-                                  initial={
-                                    prefersReduced
-                                      ? false
-                                      : { opacity: 0.45, scaleX: 0.65 }
-                                  }
-                                  animate={{ opacity: 1, scaleX: 1 }}
-                                  transition={{
-                                    duration: prefersReduced ? 0 : 0.36,
-                                    delay: prefersReduced ? 0 : stage.stage * 0.04,
-                                    ease: EASE_SMOOTH,
-                                  }}
-                                  style={
-                                    isCompleted && !isCurrent
-                                      ? ({
-                                          '--stage-wave-delay': `${(stage.stage - 1) * 165}ms`,
-                                        } as React.CSSProperties)
-                                      : undefined
-                                  }
-                                  className={`h-[7px] rounded-full origin-left transition-all duration-300 ${
+                                  className={`h-[7px] rounded-full transition-colors duration-200 ${
                                     isErr
-                                      ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                                      ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.4)]'
                                       : isWarn
                                       ? 'stage-bar-warn'
                                       : isCurrent

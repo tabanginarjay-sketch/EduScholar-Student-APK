@@ -260,13 +260,9 @@ export const SessionLockScreen: React.FC = () => {
           aria-hidden="true"
           className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
         />
-        <div
-          aria-hidden="true"
-          className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
-        />
 
         <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/14 border border-white/20 backdrop-blur-md text-[11px] font-bold text-sky-200 shadow-xs">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/16 border border-white/22 text-[11px] font-bold text-sky-200 shadow-xs">
             <Lock className="h-3.5 w-3.5 text-amber-300" />
             <span>
               {lockReason === 'timeout'

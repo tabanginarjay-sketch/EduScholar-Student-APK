@@ -641,10 +641,6 @@ export const LoginScreen: React.FC = () => {
           aria-hidden="true"
           className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
         />
-        <div
-          aria-hidden="true"
-          className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
-        />
 
         <div className="relative z-10 space-y-[clamp(8px,1.5cqh,14px)]">
           {/* Compact Top Utility Row (No Theme Toggle, No Refresh Button) */}
@@ -656,7 +652,7 @@ export const LoginScreen: React.FC = () => {
                 setStatusSheetOpen(true);
               }}
               aria-label={`Service status: ${statusMeta.label}`}
-              className="h-7 px-2.5 rounded-full bg-white/12 hover:bg-white/18 active:scale-95 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-blue-100 inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[180px] shadow-xs"
+              className="h-7 px-2.5 rounded-full bg-white/16 hover:bg-white/22 active:scale-95 border border-white/22 text-[11px] font-semibold text-blue-100 inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[180px] shadow-xs"
             >
               <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusMeta.dotClass}`} />
               <span className="truncate">{statusMeta.label}</span>
@@ -668,7 +664,7 @@ export const LoginScreen: React.FC = () => {
                 tapHaptic();
                 navigate('/welcome');
               }}
-              className="verified-gold-shimmer h-7 px-2.5 rounded-full bg-amber-400/18 hover:bg-amber-400/26 active:scale-95 backdrop-blur-md border border-amber-300/45 text-[11px] font-extrabold text-amber-200 inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+              className="verified-gold-shimmer h-7 px-2.5 rounded-full bg-amber-400/22 hover:bg-amber-400/28 active:scale-95 border border-amber-300/45 text-[11px] font-extrabold text-amber-200 inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
             >
               <Sparkles className="h-3 w-3 text-amber-300" />
               <span>App Tour</span>

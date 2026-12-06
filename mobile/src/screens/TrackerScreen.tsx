@@ -189,10 +189,10 @@ export const TrackerScreen: React.FC = () => {
                         <span className="text-[10px] font-mono text-blue-200">
                           {currentApp.application_code || `#${currentApp.id}`}
                         </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[10px] font-bold text-white">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/18 text-[10px] font-bold text-white">
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
-                              isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'
+                              isConnected ? 'bg-emerald-400' : 'bg-amber-300'
                             }`}
                           />
                           {resolved.label}
@@ -214,7 +214,7 @@ export const TrackerScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-white/12 backdrop-blur-md border border-white/18 text-xs text-blue-50 leading-relaxed">
+                  <div className="p-3 rounded-2xl bg-white/14 border border-white/20 text-xs text-blue-50 leading-relaxed">
                     <span className="font-extrabold text-amber-300">Next Step: </span>
                     {resolved.nextAction}
                   </div>

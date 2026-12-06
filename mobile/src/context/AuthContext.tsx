@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
-import { TOKEN_KEY, SESSION_EXPIRED_EVENT } from '../api/client';
+import { TOKEN_KEY, SESSION_EXPIRED_EVENT, clearApiCache } from '../api/client';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { hapticSuccess, hapticError } from '../utils/serverConfig';
 import {
@@ -165,6 +165,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(USER_KEY);
     } catch { }
     clearScreenCache();
+    clearApiCache();
     setSessionLockedStored(false);
     clearSessionActivity();
     setToken(null);

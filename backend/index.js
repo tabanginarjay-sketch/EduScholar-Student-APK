@@ -105,12 +105,32 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Security Response Headers
+// Security Response Headers & Safe Public/Private Cache-Control Policy
+const PUBLIC_CACHEABLE_API_PREFIXES = [
+  '/api/scholarships',
+  '/api/bursaries',
+  '/api/opportunities',
+  '/api/work-study/jobs',
+  '/api/calendar/events',
+  '/api/portal-settings',
+];
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.startsWith('/api/')) {
+    const isPublicCatalog =
+      req.method === 'GET' &&
+      !req.headers.authorization &&
+      PUBLIC_CACHEABLE_API_PREFIXES.some((p) => req.path === p || req.path.startsWith(`${p}/`));
+    if (isPublicCatalog) {
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    } else {
+      // Strictly prevent shared proxy/CDN caching of authenticated or private student data
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
+  }
   next();
 });
 

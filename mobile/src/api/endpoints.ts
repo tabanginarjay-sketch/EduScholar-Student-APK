@@ -256,7 +256,16 @@ export const getWorkStudyJobs = () => api.get<{ success?: boolean; data?: WorkSt
 export const getPortalSettings = () => api.get<{ success?: boolean; data?: { isOpen: boolean; closedMessage?: string; academicYear?: string; term?: string } }>('/portal-settings');
 
 // Document Vault
-export const getMyDocuments = () => api.get<any[]>('/documents');
+export const getMyDocuments = (options?: { summary?: boolean; signal?: AbortSignal }) => {
+  if (!options) return api.get<any[]>('/documents');
+  return api.get<any[]>('/documents', {
+    ...(options.summary ? { params: { summary: '1' } } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+};
+
+export const getDocumentById = (id: string | number, signal?: AbortSignal) =>
+  api.get<any>(`/documents/${encodeURIComponent(String(id))}`, signal ? { signal } : undefined);
 
 export const uploadVaultDocument = (payload: {
   name: string;

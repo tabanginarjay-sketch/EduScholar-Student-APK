@@ -7,24 +7,49 @@ const { pool } = require('../config/db');
 const getMyDocuments = async (req, res) => {
   try {
     await documentModel.ensureDocumentFeedbackColumns();
+    const wantSummary = req.query.summary === '1' || req.query.summary === 'true';
+
     if (req.user.role !== 'student') {
       if (req.query.applicationId) {
         const docs = await documentModel.findByApplication(req.query.applicationId);
         return res.json(docs);
       }
       if (req.query.userId) {
-        const docs = await documentModel.findByUser(Number(req.query.userId));
+        const docs = wantSummary
+          ? await documentModel.findByUserSummary(Number(req.query.userId))
+          : await documentModel.findByUser(Number(req.query.userId));
         return res.json(docs);
       }
       const allDocs = await documentModel.findAll(req.query);
       return res.json(allDocs);
     }
 
-    const documents = await documentModel.findByUser(req.user.id);
+    const documents = wantSummary
+      ? await documentModel.findByUserSummary(req.user.id)
+      : await documentModel.findByUser(req.user.id);
     res.json(documents);
   } catch (error) {
     console.error('[documentController] getMyDocuments error:', error);
     res.status(500).json({ message: 'Server error fetching documents' });
+  }
+};
+
+// @desc   Get a single document including full file_data (strictly owner or authorized staff)
+// @route  GET /api/documents/:id
+const getDocumentById = async (req, res) => {
+  try {
+    await documentModel.ensureDocumentFeedbackColumns();
+    const doc = await documentModel.findById(req.params.id);
+    if (!doc) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+    if (req.user.role === 'student' && doc.user_id !== req.user.id) {
+      return res.status(403).json({ message: 'Unauthorized to access this document.' });
+    }
+    res.json(doc);
+  } catch (error) {
+    console.error('[documentController] getDocumentById error:', error);
+    res.status(500).json({ message: 'Server error fetching document' });
   }
 };
 
@@ -189,20 +214,18 @@ const resubmitVaultDocument = async (req, res) => {
       console.warn('[documentController] Resubmit audit warning:', auditErr.message);
     }
 
-    // Notify QCYDO reviewers
+    // Notify QCYDO reviewers in a single batch INSERT (eliminates N+1 per-staff loop)
     try {
-      const staff = await pool.query(`SELECT id FROM users WHERE role IN ('admin', 'system_admin', 'school_coordinator')`);
-      for (const s of staff.rows) {
-        await pool.query(
-          `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
-           VALUES ($1, $2, $3, 'info', false, 'document_review', '/admin/review-queue')`,
-          [
-            s.id,
-            `Document Resubmitted: ${replacement.category}`,
-            `${req.user.name || 'Student'} uploaded a corrected copy (${replacement.name}) replacing flagged file #${original.id}.`,
-          ]
-        );
-      }
+      await pool.query(
+        `INSERT INTO notifications (user_id, title, message, type, is_read, category, link)
+         SELECT id, $1, $2, 'info', false, 'document_review', '/admin/review-queue'
+         FROM users
+         WHERE role IN ('admin', 'system_admin', 'school_coordinator')`,
+        [
+          `Document Resubmitted: ${replacement.category}`,
+          `${req.user.name || 'Student'} uploaded a corrected copy (${replacement.name}) replacing flagged file #${original.id}.`,
+        ]
+      );
     } catch (notifErr) {
       console.warn('[documentController] Resubmit notify warning:', notifErr.message);
     }
@@ -239,6 +262,7 @@ const deleteDocument = async (req, res) => {
 
 module.exports = {
   getMyDocuments,
+  getDocumentById,
   createDocument,
   reviewDocumentFeedback,
   resubmitVaultDocument,

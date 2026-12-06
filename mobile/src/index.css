@@ -25,29 +25,29 @@
   --text-primary: #0A162E;
   --text-muted: #526583;
   --border-subtle: #D5E2F5;
-  --shadow-card: 0 4px 16px -4px rgba(13, 38, 88, 0.08), 0 1px 3px rgba(13, 38, 88, 0.04);
-  --shadow-elevated: 0 18px 42px -12px rgba(16, 48, 118, 0.2), 0 4px 14px -4px rgba(16, 48, 88, 0.08);
+  --shadow-card: 0 3px 12px -4px rgba(13, 38, 88, 0.08), 0 1px 2px rgba(13, 38, 88, 0.04);
+  --shadow-elevated: 0 12px 26px -10px rgba(16, 48, 118, 0.18), 0 2px 8px -2px rgba(16, 48, 88, 0.07);
 
   /* GovServe Blue Liquid Glass Tokens (Light Mode) */
   --gov-blue: #1D4ED8;
   --gov-blue-bright: #2563EB;
   --gov-blue-ice: #DBEAFE;
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-bg-strong: rgba(255, 255, 255, 0.86);
-  --glass-bg-blue: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(235, 243, 255, 0.72) 55%, rgba(219, 234, 254, 0.64) 100%);
-  --glass-bg-hero: linear-gradient(148deg, rgba(255, 255, 255, 0.88) 0%, rgba(239, 246, 255, 0.78) 54%, rgba(219, 234, 254, 0.74) 100%);
-  --glass-nav-bg: rgba(246, 250, 255, 0.78);
-  --glass-border: rgba(147, 197, 253, 0.52);
-  --glass-border-strong: rgba(59, 130, 246, 0.34);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.9);
+  --glass-bg-blue: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(235, 243, 255, 0.78) 55%, rgba(219, 234, 254, 0.7) 100%);
+  --glass-bg-hero: linear-gradient(148deg, rgba(255, 255, 255, 0.92) 0%, rgba(239, 246, 255, 0.84) 54%, rgba(219, 234, 254, 0.78) 100%);
+  --glass-nav-bg: rgba(246, 250, 255, 0.86);
+  --glass-border: rgba(147, 197, 253, 0.56);
+  --glass-border-strong: rgba(59, 130, 246, 0.36);
   --glass-specular: rgba(255, 255, 255, 0.92);
   --glass-shadow:
-    0 14px 36px -14px rgba(29, 78, 216, 0.2),
-    0 3px 10px -2px rgba(11, 27, 56, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(147, 197, 253, 0.25);
+    0 8px 22px -10px rgba(29, 78, 216, 0.17),
+    0 2px 6px -2px rgba(11, 27, 56, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1px 0 rgba(147, 197, 253, 0.24);
   --glass-nav-shadow:
-    0 18px 44px -12px rgba(15, 44, 108, 0.24),
-    0 4px 12px -4px rgba(11, 27, 56, 0.08),
+    0 12px 26px -10px rgba(15, 44, 108, 0.22),
+    0 2px 8px -3px rgba(11, 27, 56, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
@@ -58,26 +58,26 @@
   --text-primary: #F8FAFC;
   --text-muted: #94A8C7;
   --border-subtle: #1C3156;
-  --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.42);
-  --shadow-elevated: 0 20px 44px -12px rgba(0, 0, 0, 0.65);
+  --shadow-card: 0 3px 12px -4px rgba(0, 0, 0, 0.4);
+  --shadow-elevated: 0 12px 28px -10px rgba(0, 0, 0, 0.58);
 
   /* GovServe Blue Liquid Glass Tokens (Dark Mode) */
-  --glass-bg: rgba(13, 27, 54, 0.72);
-  --glass-bg-strong: rgba(15, 31, 63, 0.86);
-  --glass-bg-blue: linear-gradient(155deg, rgba(22, 44, 88, 0.76) 0%, rgba(13, 28, 56, 0.74) 55%, rgba(10, 21, 45, 0.82) 100%);
-  --glass-bg-hero: linear-gradient(148deg, rgba(24, 51, 104, 0.78) 0%, rgba(14, 31, 65, 0.8) 56%, rgba(10, 22, 48, 0.88) 100%);
-  --glass-nav-bg: rgba(11, 23, 48, 0.78);
-  --glass-border: rgba(96, 165, 250, 0.24);
+  --glass-bg: rgba(13, 27, 54, 0.8);
+  --glass-bg-strong: rgba(15, 31, 63, 0.9);
+  --glass-bg-blue: linear-gradient(155deg, rgba(22, 44, 88, 0.82) 0%, rgba(13, 28, 56, 0.82) 55%, rgba(10, 21, 45, 0.88) 100%);
+  --glass-bg-hero: linear-gradient(148deg, rgba(24, 51, 104, 0.84) 0%, rgba(14, 31, 65, 0.86) 56%, rgba(10, 22, 48, 0.92) 100%);
+  --glass-nav-bg: rgba(11, 23, 48, 0.86);
+  --glass-border: rgba(96, 165, 250, 0.26);
   --glass-border-strong: rgba(96, 165, 250, 0.42);
   --glass-specular: rgba(191, 219, 254, 0.24);
   --glass-shadow:
-    0 18px 42px -14px rgba(0, 0, 0, 0.62),
+    0 10px 24px -10px rgba(0, 0, 0, 0.52),
     0 0 0 1px rgba(96, 165, 250, 0.1),
     inset 0 1px 0 rgba(191, 219, 254, 0.24),
     inset 0 -1px 0 rgba(29, 78, 216, 0.18);
   --glass-nav-shadow:
-    0 20px 48px -10px rgba(0, 0, 0, 0.72),
-    0 0 28px -8px rgba(37, 99, 235, 0.3),
+    0 12px 28px -8px rgba(0, 0, 0, 0.62),
+    0 0 16px -6px rgba(37, 99, 235, 0.28),
     inset 0 1px 0 rgba(191, 219, 254, 0.28);
 }
 
@@ -169,9 +169,42 @@
   background: var(--glass-nav-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-nav-shadow);
-  backdrop-filter: blur(16px) saturate(155%);
-  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
   transform: translateZ(0);
+}
+
+/* Mid/low-tier Android adaptive Liquid Glass fallback: zero framebuffer readback blur */
+:root[data-perf-tier="lite"] .glass-dock {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: linear-gradient(180deg, rgba(248, 251, 255, 0.96) 0%, rgba(235, 244, 255, 0.94) 100%);
+}
+
+:root.dark[data-perf-tier="lite"] .glass-dock {
+  background: linear-gradient(180deg, rgba(14, 29, 60, 0.96) 0%, rgba(8, 19, 40, 0.95) 100%);
+}
+
+:root[data-perf-tier="lite"] .verified-gold-shimmer::after,
+:root[data-perf-tier="lite"] .id-holo-shimmer::after {
+  animation: none !important;
+  opacity: 0;
+}
+
+/* Automatically pause off-screen, backgrounded, or Keep-Alive hidden-tab animations */
+:root[data-app-hidden="true"] *,
+:root[data-app-hidden="true"] *::before,
+:root[data-app-hidden="true"] *::after,
+[data-tab-hidden="true"] *,
+[data-tab-hidden="true"] *::before,
+[data-tab-hidden="true"] *::after,
+[data-offscreen="true"] *,
+[data-offscreen="true"] *::before,
+[data-offscreen="true"] *::after,
+.wave-offscreen *,
+.wave-offscreen *::before,
+.wave-offscreen *::after {
+  animation-play-state: paused !important;
 }
 
 .glass-pill-blue {
@@ -279,31 +312,15 @@
   }
 }
 
-/* Signature GovServe Navy Ambient Hero Surface — Living Royal Aurora Motion */
-@keyframes heroAuroraFlow {
-  0% {
-    background-position: 0% 35%;
-  }
-  50% {
-    background-position: 100% 65%;
-  }
-  100% {
-    background-position: 0% 35%;
-  }
-}
-
+/* Signature GovServe Navy Ambient Hero Surface — Living Royal Aurora Motion (pure GPU transform/opacity) */
 @keyframes heroOrbDriftA {
   0%, 100% {
     transform: translate3d(0px, 0px, 0) scale(1);
     opacity: 0.92;
   }
-  33% {
-    transform: translate3d(-44px, 22px, 0) scale(1.18);
+  50% {
+    transform: translate3d(-36px, 18px, 0) scale(1.14);
     opacity: 1;
-  }
-  66% {
-    transform: translate3d(-16px, -12px, 0) scale(0.94);
-    opacity: 0.78;
   }
 }
 
@@ -312,99 +329,27 @@
     transform: translate3d(0px, 0px, 0) scale(1);
     opacity: 0.85;
   }
-  45% {
-    transform: translate3d(52px, -18px, 0) scale(1.22);
-    opacity: 1;
-  }
-  80% {
-    transform: translate3d(20px, 10px, 0) scale(0.96);
-    opacity: 0.75;
-  }
-}
-
-@keyframes heroOrbDriftC {
-  0%, 100% {
-    transform: translate3d(-24px, 0px, 0) scale(0.95);
-    opacity: 0.45;
-  }
   50% {
-    transform: translate3d(32px, -10px, 0) scale(1.16);
-    opacity: 0.82;
-  }
-}
-
-@keyframes heroPrismSweep {
-  0% {
-    transform: translate3d(-130%, 0, 0) skewX(-24deg);
-    opacity: 0;
-  }
-  18% {
-    opacity: 0.55;
-  }
-  52% {
-    transform: translate3d(240%, 0, 0) skewX(-24deg);
-    opacity: 0;
-  }
-  100% {
-    transform: translate3d(240%, 0, 0) skewX(-24deg);
-    opacity: 0;
-  }
-}
-
-@keyframes goldShimmerFlow {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 220% 50%;
-  }
-}
-
-@keyframes prestigeTrimFlow {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 240% 50%;
+    transform: translate3d(42px, -14px, 0) scale(1.16);
+    opacity: 1;
   }
 }
 
 @keyframes stageWaveSheen {
   0% {
-    transform: translate3d(-150%, 0, 0);
+    transform: translate3d(-120%, 0, 0);
     opacity: 0;
   }
-  20% {
-    opacity: 0.95;
+  18% {
+    opacity: 0.82;
   }
-  46% {
+  48% {
     transform: translate3d(260%, 0, 0);
     opacity: 0;
   }
   100% {
     transform: translate3d(260%, 0, 0);
     opacity: 0;
-  }
-}
-
-@keyframes stageActiveGradient {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-@keyframes stageActiveGlow {
-  0%, 100% {
-    box-shadow: 0 0 8px rgba(37, 99, 235, 0.42), 0 0 2px rgba(245, 158, 11, 0.25);
-  }
-  50% {
-    box-shadow: 0 0 15px rgba(56, 189, 248, 0.72), 0 0 8px rgba(245, 158, 11, 0.52);
   }
 }
 
@@ -414,36 +359,18 @@
     opacity: 0.42;
   }
   50% {
-    transform: scale(1.08);
-    opacity: 0.85;
-  }
-}
-
-@keyframes ringCometOrbit {
-  0% {
-    stroke-dashoffset: 18;
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.95;
-  }
-  74% {
-    stroke-dashoffset: -168;
-    opacity: 0.9;
-  }
-  84%, 100% {
-    stroke-dashoffset: -176;
-    opacity: 0;
+    transform: scale(1.06);
+    opacity: 0.78;
   }
 }
 
 @keyframes ringTipPulse {
   0%, 100% {
-    transform: scale(0.88);
+    transform: scale(0.9);
     opacity: 0.55;
   }
   50% {
-    transform: scale(1.45);
+    transform: scale(1.38);
     opacity: 0.95;
   }
 }
@@ -457,26 +384,14 @@
 }
 
 .hero-orb-sky {
-  animation: heroOrbDriftA 9.5s ease-in-out infinite;
-  will-change: transform, opacity;
+  animation: heroOrbDriftA 11s ease-in-out infinite;
+  will-change: transform;
   backface-visibility: hidden;
 }
 
 .hero-orb-gold {
-  animation: heroOrbDriftB 11.5s ease-in-out infinite;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-}
-
-.hero-orb-cerulean {
-  animation: heroOrbDriftC 8.5s ease-in-out infinite;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-}
-
-.hero-prism-sheen {
-  animation: heroPrismSweep 8.2s cubic-bezier(0.35, 0, 0.2, 1) infinite;
-  will-change: transform, opacity;
+  animation: heroOrbDriftB 13s ease-in-out infinite;
+  will-change: transform;
   backface-visibility: hidden;
 }
 
@@ -544,18 +459,14 @@
 }
 
 .ring-halo-breathe {
-  animation: ringHaloBreathe 3.4s ease-in-out infinite;
+  animation: ringHaloBreathe 3.8s ease-in-out infinite;
   will-change: transform, opacity;
-}
-
-.ring-comet-arc {
-  animation: ringCometOrbit 3.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .ring-tip-pulse {
   transform-box: fill-box;
   transform-origin: center;
-  animation: ringTipPulse 2.2s ease-in-out infinite;
+  animation: ringTipPulse 2.6s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
@@ -581,132 +492,68 @@
   background-image: linear-gradient(105deg, #6EE7B7 0%, #34D399 45%, #A7F3D0 75%, #38BDF8 100%);
 }
 
-.stage-bar-verified {
+/* Unified single-layer GPU light sweep over segmented stage conduits (6 layers -> 1 layer) */
+.stage-conduit-wave {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(90deg, #059669 0%, #10B981 55%, #34D399 100%);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+  border-radius: 9999px;
   contain: layout paint;
 }
 
-.stage-bar-verified::after {
+.stage-conduit-wave::after {
   content: '';
   position: absolute;
   inset: 0;
-  width: 65%;
+  width: 38%;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(209, 250, 229, 0.78) 50%,
+    rgba(255, 255, 255, 0.62) 50%,
     transparent 100%
   );
-  animation: stageWaveSheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  animation-delay: var(--stage-wave-delay, 0ms);
-  will-change: transform, opacity;
+  animation: stageWaveSheen 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
   pointer-events: none;
+}
+
+.stage-bar-verified {
+  background: linear-gradient(90deg, #059669 0%, #10B981 55%, #34D399 100%);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.28);
 }
 
 .stage-bar-submitted {
-  position: relative;
-  overflow: hidden;
   background: linear-gradient(90deg, #1D4ED8 0%, #2563EB 55%, #38BDF8 100%);
-  box-shadow: 0 0 8px rgba(37, 99, 235, 0.26);
-  contain: layout paint;
-}
-
-.stage-bar-submitted::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 65%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(224, 242, 254, 0.78) 50%,
-    transparent 100%
-  );
-  animation: stageWaveSheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  animation-delay: var(--stage-wave-delay, 0ms);
-  will-change: transform, opacity;
-  pointer-events: none;
+  box-shadow: 0 0 6px rgba(37, 99, 235, 0.24);
 }
 
 .stage-bar-completed {
-  position: relative;
-  overflow: hidden;
   background: linear-gradient(90deg, #1D4ED8 0%, #2563EB 55%, #3B82F6 100%);
-  contain: layout paint;
-}
-
-.stage-bar-completed::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 65%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(186, 230, 253, 0.72) 50%,
-    transparent 100%
-  );
-  animation: stageWaveSheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  animation-delay: var(--stage-wave-delay, 0ms);
-  will-change: transform, opacity;
-  pointer-events: none;
 }
 
 .stage-bar-active {
-  position: relative;
-  overflow: hidden;
   background: linear-gradient(90deg, #1D4ED8 0%, #38BDF8 45%, #FBBF24 100%);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.48), 0 0 4px rgba(245, 158, 11, 0.35);
-  contain: layout paint;
-}
-
-.stage-bar-active::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 55%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.85) 50%,
-    transparent 100%
-  );
-  animation: stageWaveSheen 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform, opacity;
-  pointer-events: none;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.42), 0 0 3px rgba(245, 158, 11, 0.3);
 }
 
 .stage-bar-warn {
-  position: relative;
-  overflow: hidden;
   background: linear-gradient(90deg, #D97706 0%, #FBBF24 55%, #F59E0B 100%);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
-  contain: layout paint;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-navy-mesh,
   .hero-orb-sky,
   .hero-orb-gold,
-  .hero-orb-cerulean,
-  .hero-prism-sheen,
   .gold-text-shimmer,
   .verified-gold-shimmer::after,
   .prestige-trim-flow::before,
   .ring-halo-breathe,
-  .ring-comet-arc,
   .ring-tip-pulse,
   .ring-percent-flow,
   .ring-percent-emerald,
-  .stage-bar-verified::after,
-  .stage-bar-submitted::after,
-  .stage-bar-completed::after,
-  .stage-bar-active,
-  .stage-bar-active::after,
-  .stage-bar-warn {
+  .stage-conduit-wave::after,
+  .id-holo-shimmer::after,
+  .skeleton-shimmer {
     animation: none !important;
   }
 }
@@ -780,89 +627,19 @@
   animation: none !important;
 }
 
-/* Sculptural 3D Animated Toga Hat Floating Assistant Keyframes */
+/* Sculptural Floating 3D Toga Hat Assistant — Single pure-GPU 2D levitation track */
 @keyframes toga3dFloat {
   0%, 100% {
-    transform: translate3d(0, 0px, 0) rotateX(6deg) rotateY(-10deg) rotateZ(-2deg);
-  }
-  25% {
-    transform: translate3d(0, -4.5px, 6px) rotateX(-5deg) rotateY(8deg) rotateZ(2deg);
+    transform: translate3d(0, 0px, 0);
   }
   50% {
-    transform: translate3d(0, -6px, 10px) rotateX(-7deg) rotateY(12deg) rotateZ(2.5deg);
-  }
-  75% {
-    transform: translate3d(0, -2.5px, 4px) rotateX(4deg) rotateY(-6deg) rotateZ(-1.5deg);
+    transform: translate3d(0, -4.5px, 0);
   }
 }
 
 .toga-3d-float {
-  transform-style: preserve-3d;
   will-change: transform;
   animation: toga3dFloat 4.2s ease-in-out infinite;
-}
-
-@keyframes toga3dShadowPulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.42;
-  }
-  50% {
-    transform: scale(0.78);
-    opacity: 0.24;
-  }
-}
-
-.toga-3d-shadow {
-  will-change: transform, opacity;
-  animation: toga3dShadowPulse 4.2s ease-in-out infinite;
-}
-
-@keyframes toga3dOrbitSpin {
-  0% {
-    transform: rotateX(70deg) rotateZ(0deg);
-  }
-  100% {
-    transform: rotateX(70deg) rotateZ(360deg);
-  }
-}
-
-.toga-3d-orbit {
-  will-change: transform;
-  animation: toga3dOrbitSpin 9s linear infinite;
-}
-
-@keyframes togaTasselSway {
-  0%, 100% {
-    transform: rotate(-7deg);
-  }
-  50% {
-    transform: rotate(9deg);
-  }
-}
-
-.toga-tassel-sway {
-  transform-box: fill-box;
-  transform-origin: top center;
-  will-change: transform;
-  animation: togaTasselSway 2.6s ease-in-out infinite;
-}
-
-@keyframes togaGlintTwinkle {
-  0%, 100% {
-    opacity: 0.25;
-    transform: scale(0.75) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.15) rotate(22deg);
-  }
-}
-
-.toga-glint-twinkle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: togaGlintTwinkle 2.8s ease-in-out infinite;
 }
 
 /* Very subtle GPU-composited hero ambient light movement (low contrast so text stays crisp) */
@@ -1071,25 +848,39 @@
   animation: sheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Subtle Shimmer for Skeleton Loaders */
-@keyframes shimmer {
-  0% {
-    background-position: -200% 0;
+/* GPU-composited pulse for Skeleton Loaders (zero background-position repaint) */
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 0.55;
   }
-  100% {
-    background-position: 200% 0;
+  50% {
+    opacity: 1;
   }
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--bg-surface-2) 25%,
-    rgba(148, 163, 184, 0.18) 50%,
-    var(--bg-surface-2) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  background-color: var(--bg-surface-2);
+  animation: skeletonPulse 1.35s ease-in-out infinite;
+}
+
+/* Crisp GPU-composited Keep-Alive tab switch & list entrance */
+@keyframes tabPanelFade {
+  from {
+    opacity: 0.72;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tab-panel-enter {
+  animation: tabPanelFade 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stagger-list-enter {
+  animation: tabPanelFade 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* 3D Flip for Official Digital Scholar ID */

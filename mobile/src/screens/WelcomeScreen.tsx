@@ -143,17 +143,17 @@ export const WelcomeScreen: React.FC = () => {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#09162F]/90 via-[#09162F]/20 to-transparent" />
 
-              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#09162F]/75 backdrop-blur-md border border-white/20 text-[10px] font-extrabold text-amber-300 inline-flex items-center gap-1.5">
+              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#09162F]/85 border border-white/22 text-[10px] font-extrabold text-amber-300 inline-flex items-center gap-1.5">
                 <Icon className="h-3 w-3" />
                 <span>{current.badge}</span>
               </div>
 
               <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-left">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/14 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#09162F]/78 border border-white/22 text-[11px] font-bold text-white">
                   <FooterIcon className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
                   <span className="truncate">{current.pill}</span>
                 </div>
-                <div className="h-8 w-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0">
+                <div className="h-8 w-8 rounded-full bg-[#09162F]/78 border border-white/22 flex items-center justify-center shrink-0">
                   <ShieldCheck className="h-4 w-4 text-amber-300" />
                 </div>
               </div>
@@ -191,7 +191,7 @@ export const WelcomeScreen: React.FC = () => {
         <MobileButton
           size="lg"
           variant="primary"
-          className="w-full !bg-white/95 !bg-none !text-[#0B1B38] !border-white/80 !shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,1)] backdrop-blur-md"
+          className="w-full !bg-white/96 !bg-none !text-[#0B1B38] !border-white/85 !shadow-[0_12px_28px_-8px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,1)]"
           onClick={() => {
             if (isLast) finish();
             else goTo(step + 1);

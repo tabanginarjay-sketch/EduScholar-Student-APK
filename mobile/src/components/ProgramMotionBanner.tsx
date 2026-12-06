@@ -325,27 +325,50 @@ export const ProgramMotionBanner: React.FC<{
     };
   }, [useStaticPoster, videoFailed]);
 
-  // Synchronize muted play / pause strictly with viewport visibility & page visibility
+  // Synchronize muted play / pause strictly with viewport visibility, tab visibility & scroll-idle debounce
   useEffect(() => {
     const v = videoRef.current;
     if (!v || useStaticPoster || videoFailed || !nearViewport) return;
+
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const pauseNow = () => {
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+      releaseBannerPlayback(v);
+      try {
+        v.pause();
+      } catch {
+        // ignore pause errors
+      }
+    };
+
+    const isInsideHiddenTab = () =>
+      Boolean(containerRef.current?.closest('[data-tab-hidden="true"]'));
 
     const syncPlayback = () => {
       if (!v) return;
       v.muted = true;
       v.defaultMuted = true;
-      if (inViewport && document.visibilityState !== 'hidden') {
-        acquireBannerPlayback(v);
-        const p = v.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            releaseBannerPlayback(v);
-            // Browser blocked autoplay; static poster attribute remains crisp and visible
-          });
-        }
+      if (inViewport && document.visibilityState !== 'hidden' && !isInsideHiddenTab()) {
+        // Short 220ms scroll-idle debounce avoids starting/stopping H.264 decoders mid-fling
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          idleTimer = null;
+          if (!v || document.visibilityState === 'hidden' || isInsideHiddenTab()) return;
+          acquireBannerPlayback(v);
+          const p = v.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              releaseBannerPlayback(v);
+              // Browser blocked autoplay; static poster attribute remains crisp and visible
+            });
+          }
+        }, 220);
       } else {
-        releaseBannerPlayback(v);
-        v.pause();
+        pauseNow();
       }
     };
 
@@ -353,12 +376,7 @@ export const ProgramMotionBanner: React.FC<{
     document.addEventListener('visibilitychange', syncPlayback);
     return () => {
       document.removeEventListener('visibilitychange', syncPlayback);
-      releaseBannerPlayback(v);
-      try {
-        v.pause();
-      } catch {
-        // ignore pause on unmount
-      }
+      pauseNow();
     };
   }, [inViewport, nearViewport, useStaticPoster, videoFailed, visual.videoSrc]);
 
@@ -373,6 +391,8 @@ export const ProgramMotionBanner: React.FC<{
       <img
         src={visual.posterSrc}
         alt={title}
+        width={400}
+        height={144}
         loading="lazy"
         decoding="async"
         className="w-full h-full object-cover block"

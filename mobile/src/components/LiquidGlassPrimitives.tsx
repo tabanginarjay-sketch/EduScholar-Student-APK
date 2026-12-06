@@ -104,7 +104,7 @@ export const LiquidGlassPill: React.FC<{
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-bold tracking-tight backdrop-blur-md ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-bold tracking-tight ${tones[tone]} ${className}`}
     >
       {children}
     </span>

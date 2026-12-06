@@ -14,7 +14,6 @@ import {
   OfflineBanner,
   NotificationBellButton,
   SPRING_GENTLE,
-  SPRING_SNAPPY,
   EASE_SMOOTH,
 } from './MotionPrimitives';
 import { AskGovServeAssistant } from './LiquidGlassPrimitives';
@@ -37,9 +36,10 @@ const TAB_INDEX: Record<string, number> = {
 
 const TAB_ROUTES = new Set<string>(BOTTOM_TABS.map((t) => t.path));
 
-export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
-  splashCovering = false,
-}) => {
+export const MobileShell: React.FC<{
+  splashCovering?: boolean;
+  keepAliveTabs?: Partial<Record<string, React.ReactNode>>;
+}> = ({ splashCovering = false, keepAliveTabs }) => {
   const { user } = useAuth();
   const { unreadCount } = useRealtime();
   const { reducedMotion } = useTheme();
@@ -51,9 +51,25 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
 
   const isTabRoute = TAB_ROUTES.has(location.pathname);
   const hasCustomHeroHeader = isTabRoute;
+  const isKeepAliveTab = Boolean(keepAliveTabs && keepAliveTabs[location.pathname]);
+
+  // Keep-Alive registry: mount each primary tab on first visit and preserve DOM/state thereafter
+  const [visitedTabs, setVisitedTabs] = useState<string[]>(() =>
+    keepAliveTabs && keepAliveTabs[location.pathname] ? [location.pathname] : []
+  );
+
+  // Per-tab scroll position cache so switching back restores position smoothly
+  const tabScrollRef = useRef<Record<string, number>>({});
 
   // Hide-on-scroll bottom navigation state (GPU transform only; never hides under reduced motion)
   const [navHidden, setNavHidden] = useState(false);
+  const navHiddenRef = useRef(false);
+  const setNavHiddenGuarded = (next: boolean) => {
+    if (navHiddenRef.current !== next) {
+      navHiddenRef.current = next;
+      setNavHidden(next);
+    }
+  };
 
   // Classify initial reveal vs directional tab switch vs native sub-screen push/pop
   const prevPathRef = useRef<string>(location.pathname);
@@ -77,81 +93,113 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
   }
 
   useEffect(() => {
-    if (prevPathRef.current !== location.pathname) {
+    if (keepAliveTabs && keepAliveTabs[location.pathname]) {
+      setVisitedTabs((prev) =>
+        prev.includes(location.pathname) ? prev : [...prev, location.pathname]
+      );
+    }
+  }, [keepAliveTabs, location.pathname]);
+
+  useEffect(() => {
+    const inner = document.querySelector('#mobile-viewport-root > div') as HTMLElement | null;
+    const prev = prevPathRef.current;
+    if (prev !== location.pathname) {
+      // Save scroll offset of the departing Keep-Alive tab
+      if (keepAliveTabs && keepAliveTabs[prev]) {
+        const prevY =
+          inner && inner.scrollTop > 0 ? inner.scrollTop : window.scrollY || 0;
+        tabScrollRef.current[prev] = prevY;
+      }
       hasNavigatedRef.current = true;
     }
     prevPathRef.current = location.pathname;
-    setNavHidden(false);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-    const inner = document.querySelector('#mobile-viewport-root > div');
-    if (inner) inner.scrollTop = 0;
-  }, [location.pathname]);
+    setNavHiddenGuarded(false);
 
-  // Passive rAF-throttled hide-on-scroll listener for bottom dock
+    const restoreY =
+      keepAliveTabs && keepAliveTabs[location.pathname]
+        ? tabScrollRef.current[location.pathname] || 0
+        : 0;
+    window.scrollTo({ top: restoreY, behavior: 'instant' as ScrollBehavior });
+    if (inner) inner.scrollTop = restoreY;
+  }, [location.pathname, keepAliveTabs]);
+
+  // Zero-reflow passive throttled hide-on-scroll listener for bottom dock
   useEffect(() => {
     if (!isTabRoute || prefersReduced) {
-      setNavHidden(false);
+      setNavHiddenGuarded(false);
       return;
     }
 
     let rafId = 0;
+    let lastCheckTs = 0;
     const innerEl = document.querySelector('#mobile-viewport-root > div') as HTMLElement | null;
+    let useInner = false;
+    let cachedMaxScroll = 0;
     let lastY = Math.max(window.scrollY || 0, innerEl?.scrollTop || 0);
     let anchorY = lastY;
     let baselineViewportH = window.visualViewport?.height || window.innerHeight;
 
-    const getScrollMetrics = () => {
-      const useInner = innerEl && innerEl.scrollHeight > innerEl.clientHeight + 2;
-      if (useInner) {
-        return {
-          y: innerEl.scrollTop,
-          maxScroll: innerEl.scrollHeight - innerEl.clientHeight,
-        };
+    // Recompute scroll bounds ONLY when container resizes or route changes (never inside scroll frames!)
+    const refreshBounds = () => {
+      if (innerEl && innerEl.scrollHeight > innerEl.clientHeight + 2) {
+        useInner = true;
+        cachedMaxScroll = Math.max(0, innerEl.scrollHeight - innerEl.clientHeight);
+      } else {
+        useInner = false;
+        cachedMaxScroll = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
       }
-      return {
-        y: window.scrollY || 0,
-        maxScroll: document.documentElement.scrollHeight - window.innerHeight,
-      };
     };
+
+    refreshBounds();
+    const boundsTimer = setTimeout(refreshBounds, 320);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(refreshBounds);
+      ro.observe(innerEl || document.body);
+    }
 
     const evaluate = () => {
       rafId = 0;
-      // Never hide while a BottomSheet, modal dialog, or virtual keyboard is open
-      const modalOpen = Boolean(
-        document.querySelector('[data-bottom-sheet-open="true"], [role="dialog"]')
-      );
-      const activeTag = document.activeElement?.tagName;
-      const inputFocused =
-        activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
-      const currentVpH = window.visualViewport?.height || window.innerHeight;
-      const keyboardOpen = inputFocused || currentVpH < baselineViewportH - 140;
+      const now = performance.now();
+      if (now - lastCheckTs < 72) return;
+      lastCheckTs = now;
 
-      if (modalOpen || keyboardOpen) {
-        setNavHidden(false);
-        return;
-      }
-
-      const { y, maxScroll } = getScrollMetrics();
+      const y = useInner ? innerEl!.scrollTop : window.scrollY || 0;
       const deltaFromLast = y - lastY;
       lastY = y;
 
       // Always reveal near top or near bottom of page
-      if (y <= 24 || maxScroll <= 40 || maxScroll - y <= 36) {
+      if (y <= 24 || cachedMaxScroll <= 40 || cachedMaxScroll - y <= 36) {
         anchorY = y;
-        setNavHidden(false);
+        setNavHiddenGuarded(false);
         return;
       }
 
       if (deltaFromLast > 0) {
-        // Scrolling down
-        if (y - anchorY >= 24) {
-          setNavHidden(true);
+        if (y - anchorY >= 28) {
+          // Only query modal / focus state right before transitioning to hidden
+          const activeTag = document.activeElement?.tagName;
+          const inputFocused =
+            activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+          const currentVpH = window.visualViewport?.height || window.innerHeight;
+          const keyboardOpen = inputFocused || currentVpH < baselineViewportH - 140;
+          const modalOpen =
+            !keyboardOpen &&
+            Boolean(document.querySelector('[data-bottom-sheet-open="true"], [role="dialog"]'));
+
+          if (modalOpen || keyboardOpen) {
+            setNavHiddenGuarded(false);
+            return;
+          }
+          setNavHiddenGuarded(true);
           anchorY = y;
         }
       } else if (deltaFromLast < 0) {
-        // Scrolling up
-        if (anchorY - y >= 12) {
-          setNavHidden(false);
+        if (anchorY - y >= 14) {
+          setNavHiddenGuarded(false);
           anchorY = y;
         }
       }
@@ -164,6 +212,7 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
     const onResize = () => {
       const h = window.visualViewport?.height || window.innerHeight;
       if (h > baselineViewportH) baselineViewportH = h;
+      refreshBounds();
       onScroll();
     };
 
@@ -172,6 +221,8 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
     window.visualViewport?.addEventListener('resize', onResize);
 
     return () => {
+      clearTimeout(boundsTimer);
+      ro?.disconnect();
       window.removeEventListener('scroll', onScroll);
       innerEl?.removeEventListener('scroll', onScroll);
       window.visualViewport?.removeEventListener('resize', onResize);
@@ -313,7 +364,7 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
         )}
       </AnimatePresence>
 
-      {/* Active Mobile Screen Content: Native Spatial Tab Glide + iOS/Android Push/Pop Stack */}
+      {/* Active Mobile Screen Content: Instant Keep-Alive Primary Tabs + Lightweight Sub-Screen Stack */}
       <main
         className={`flex-1 flex flex-col overflow-x-clip ${hasCustomHeroHeader
             ? 'pb-[calc(134px+var(--app-safe-bottom))]'
@@ -322,82 +373,104 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
               : 'safe-pb-6'
           }`}
       >
-        <motion.div
-          key={location.pathname}
-          initial={
-            prefersReduced
-              ? false
-              : !hasNavigatedRef.current && !routeChanged
-                ? { opacity: splashCovering ? 0.92 : 0, y: splashCovering ? 0 : 10, scale: splashCovering ? 0.974 : 0.986 }
+        {/* Keep-Alive primary tab panels (mounted once, paused & hidden cleanly when inactive) */}
+        {keepAliveTabs &&
+          visitedTabs.map((tabPath) => {
+            const panel = keepAliveTabs[tabPath];
+            if (!panel) return null;
+            const active = location.pathname === tabPath;
+            return (
+              <div
+                key={tabPath}
+                hidden={!active}
+                aria-hidden={!active || undefined}
+                data-tab-hidden={!active ? 'true' : 'false'}
+                className={
+                  active
+                    ? `flex-1 flex flex-col${prefersReduced ? '' : ' tab-panel-enter'}`
+                    : 'hidden'
+                }
+              >
+                {panel}
+              </div>
+            );
+          })}
+
+        {/* Sub-screens (or fallback routes when keepAliveTabs is omitted in unit tests) */}
+        {!isKeepAliveTab && (
+          <motion.div
+            key={location.pathname}
+            initial={
+              prefersReduced
+                ? false
+                : !hasNavigatedRef.current && !routeChanged
+                  ? { opacity: splashCovering ? 0.92 : 0.72, y: splashCovering ? 0 : 8 }
+                  : isTabSwitch
+                    ? { opacity: 0.45, x: tabDir * 16 }
+                    : stackDir !== 0
+                      ? { opacity: stackDir > 0 ? 0.25 : 0.48, x: stackDir > 0 ? 28 : -18 }
+                      : { opacity: 0.65 }
+            }
+            animate={
+              prefersReduced
+                ? { opacity: 1, x: 0, y: 0 }
+                : splashCovering && !hasNavigatedRef.current
+                  ? { opacity: 0.92, x: 0, y: 0 }
+                  : { opacity: 1, x: 0, y: 0 }
+            }
+            transition={
+              prefersReduced
+                ? { duration: 0 }
                 : isTabSwitch
-                  ? { opacity: 0.34, x: tabDir * 22, scale: 0.992 }
+                  ? { duration: DURATION.pageTab, ease: EASE_SMOOTH }
                   : stackDir !== 0
-                    ? { opacity: stackDir > 0 ? 0.18 : 0.42, x: stackDir > 0 ? 38 : -24, scale: 0.986 }
-                    : { opacity: 0.5, scale: 0.99 }
-          }
-          animate={
-            prefersReduced
-              ? { opacity: 1, x: 0, y: 0, scale: 1 }
-              : splashCovering && !hasNavigatedRef.current
-                ? { opacity: 0.92, x: 0, y: 0, scale: 0.974 }
-                : { opacity: 1, x: 0, y: 0, scale: 1 }
-          }
-          transition={
-            prefersReduced
-              ? { duration: 0 }
-              : isTabSwitch
-                ? { duration: DURATION.pageTab, ease: EASE_SMOOTH }
-                : stackDir !== 0
-                  ? { duration: stackDir > 0 ? DURATION.pageStack : 0.24, ease: EASE_SMOOTH }
-                  : { duration: 0.32, ease: EASE_SMOOTH }
-          }
-          className="flex-1 flex flex-col will-change-transform"
-        >
-          <Outlet />
-        </motion.div>
+                    ? { duration: stackDir > 0 ? DURATION.pageStack : 0.2, ease: EASE_SMOOTH }
+                    : { duration: 0.22, ease: EASE_SMOOTH }
+            }
+            className="flex-1 flex flex-col"
+          >
+            <Outlet />
+          </motion.div>
+        )}
       </main>
 
       {/* Floating Draggable 3D Toga Hat Ask GovServe Assistant (Active Across All Authenticated Pages) */}
       <AskGovServeAssistant navContracted={navHidden} isTabRoute={isTabRoute} />
 
-      {/* Futuristic Blue Liquid Glass Floating Bottom Navigation (Glides Out on Sub-Screens) */}
+      {/* Futuristic Blue Liquid Glass Floating Bottom Navigation (Pure GPU Transform Contraction) */}
       <AnimatePresence initial={false}>
         {isTabRoute && (
           <motion.nav
             key="primary-bottom-dock"
             aria-label="Primary student navigation"
             data-nav-hidden={navHidden ? 'true' : 'false'}
-            initial={prefersReduced ? false : { y: 34, opacity: 0, scale: 0.96 }}
+            initial={prefersReduced ? false : { y: 24, opacity: 0 }}
             animate={
               prefersReduced
                 ? { y: 0, opacity: 1, scale: 1 }
                 : {
-                  y: navHidden ? 5 : 0,
-                  opacity: 1,
-                  scale: navHidden ? 0.91 : 1,
+                  y: navHidden ? 10 : 0,
+                  opacity: navHidden ? 0.9 : 1,
+                  scale: navHidden ? 0.92 : 1,
                 }
             }
             exit={
               prefersReduced
                 ? { opacity: 0 }
-                : { y: 40, opacity: 0, scale: 0.94, transition: { duration: 0.18, ease: EASE_SMOOTH } }
+                : { y: 36, opacity: 0, transition: { duration: 0.16, ease: EASE_SMOOTH } }
             }
             transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
             className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none safe-bottom will-change-transform origin-bottom"
           >
             <div className="w-full max-w-[430px] mx-auto px-3 pb-2.5 pt-1">
-              <div
-                className={`pointer-events-auto glass-dock rounded-[26px] px-1.5 transition-[padding,box-shadow] duration-200 ${navHidden ? 'py-1 opacity-95' : 'py-1.5 opacity-100'
-                  }`}
-              >
+              <div className="pointer-events-auto glass-dock rounded-[26px] px-1.5 py-1.5">
                 <div className="grid grid-cols-5">
                   {BOTTOM_TABS.map((tab) => {
                     const Icon = tab.icon;
                     const active = location.pathname === tab.path;
                     return (
-                      <motion.button
+                      <button
                         key={tab.path}
-                        whileTap={prefersReduced ? undefined : { scale: 0.93 }}
                         type="button"
                         aria-label={tab.label}
                         aria-current={active ? 'page' : undefined}
@@ -408,53 +481,47 @@ export const MobileShell: React.FC<{ splashCovering?: boolean }> = ({
                             navigate(tab.path);
                           } else {
                             tapHaptic();
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                            const inner = document.querySelector('#mobile-viewport-root > div');
+                            if (inner) inner.scrollTo({ top: 0, behavior: 'smooth' });
                           }
                         }}
-                        className={`relative flex flex-col items-center justify-center rounded-2xl transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${navHidden ? 'min-h-[42px] gap-0' : 'min-h-[52px] gap-0.5'
-                          } ${active
+                        className={`relative flex flex-col items-center justify-center min-h-[50px] gap-0.5 rounded-2xl transition-transform duration-150 active:scale-[0.93] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                          active
                             ? 'text-[#1D4ED8] dark:text-sky-200'
                             : 'text-muted hover:text-foreground'
-                          }`}
+                        }`}
                       >
                         {active && (
                           <>
-                            <motion.span
-                              layoutId="eduscholarActiveNavPill"
-                              transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
+                            <span
                               className="absolute inset-0.5 rounded-[18px] bg-gradient-to-b from-blue-500/18 to-blue-600/10 dark:from-blue-400/25 dark:to-blue-500/12 border border-blue-400/40 dark:border-sky-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(191,219,254,0.28)]"
                             />
-                            <motion.span
-                              layoutId="eduscholarActiveNavBar"
-                              transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
+                            <span
                               className="absolute top-1 left-1/2 -translate-x-1/2 h-[2.5px] w-6 rounded-full bg-gradient-to-r from-[#2563EB] via-[#60A5FA] to-[#1D4ED8] z-10"
                             />
                           </>
                         )}
                         <span className="relative z-10 flex flex-col items-center justify-center gap-0.5 pt-0.5">
-                          <motion.span
-                            animate={
-                              prefersReduced
-                                ? undefined
-                                : { scale: active ? 1.08 : 1, y: active && !navHidden ? -1 : 0 }
-                            }
-                            transition={SPRING_GENTLE}
-                            className="inline-flex items-center justify-center"
+                          <span
+                            className={`inline-flex items-center justify-center transition-transform duration-150 ${
+                              active ? 'scale-105 -translate-y-[1px]' : 'scale-100'
+                            }`}
                           >
                             <Icon
                               className="h-[19px] w-[19px]"
                               strokeWidth={active ? 2.4 : 1.9}
                             />
-                          </motion.span>
+                          </span>
                           <span
-                            className={`text-[10px] leading-none transition-all duration-200 overflow-hidden ${navHidden
-                                ? 'max-h-0 opacity-0 mt-0'
-                                : 'max-h-4 opacity-100 mt-0.5'
-                              } ${active ? 'font-extrabold' : 'font-semibold'}`}
+                            className={`text-[10px] leading-none mt-0.5 ${
+                              active ? 'font-extrabold' : 'font-semibold'
+                            }`}
                           >
                             {tab.label}
                           </span>
                         </span>
-                      </motion.button>
+                      </button>
                     );
                   })}
                 </div>

@@ -22,6 +22,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
+import { observeOffscreenPause } from '../utils/devicePerf';
 import {
   getMyDocuments,
   getMyApplications,
@@ -259,6 +260,9 @@ export const VaultScreen: React.FC = () => {
   // Full Document Viewer modal
   const [preview, setPreview] = useState<VaultDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => observeOffscreenPause(headerRef.current), []);
 
   const load = useCallback(async (): Promise<boolean> => {
     if (!readScreenCache<VaultCacheSnapshot>(vaultCacheKey)) setLoading(true);
@@ -656,10 +660,11 @@ export const VaultScreen: React.FC = () => {
       <div className="flex flex-col flex-1 relative">
         {/* PRESTIGE SEAMLESS CURVED GOVSERVE ROYAL NAVY AURORA HEADER (Matching Home Page) */}
         <header
+          ref={headerRef}
           data-testid="vault-aurora-header"
-          className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-14 rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25"
+          className="relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 pb-14 rounded-b-[32px] shadow-[0_12px_26px_-10px_rgba(8,20,52,0.48)] border-b border-blue-400/25"
         >
-          {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
+          {/* Living GPU-Composited Sapphire & QC Gold Aurora Orbs (pause off-screen) */}
           <div
             aria-hidden="true"
             className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)]"
@@ -667,14 +672,6 @@ export const VaultScreen: React.FC = () => {
           <div
             aria-hidden="true"
             className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
-          />
-          <div
-            aria-hidden="true"
-            className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)]"
-          />
-          <div
-            aria-hidden="true"
-            className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
           />
 
           <div className="relative z-10 space-y-3">
@@ -737,7 +734,7 @@ export const VaultScreen: React.FC = () => {
                 </p>
               </div>
 
-              <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+              <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/22 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 shrink-0 shadow-[0_4px_12px_-4px_rgba(245,158,11,0.38)]">
                 <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                 <span>{docs.length} {docs.length === 1 ? 'File' : 'Files'}</span>
               </span>
@@ -757,7 +754,7 @@ export const VaultScreen: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE_SMOOTH }}
           >
-            <div className="rounded-[26px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_22px_46px_-14px_rgba(9,24,62,0.34),0_2px_10px_rgba(9,24,62,0.08)] dark:shadow-[0_24px_50px_-14px_rgba(0,0,0,0.78)]">
+            <div className="rounded-[26px] overflow-hidden relative bg-gradient-to-br from-white via-[#FAFDFE] to-[#EAF3FF] dark:from-[#0F2248] dark:via-[#0B1834] dark:to-[#081228] border border-blue-200/90 dark:border-blue-400/25 shadow-[0_12px_28px_-10px_rgba(9,24,62,0.24),0_2px_6px_rgba(9,24,62,0.06)] dark:shadow-[0_14px_30px_-10px_rgba(0,0,0,0.68)] [contain:layout_style]">
               {/* Flowing Royal-Blue to QC-Gold Top Specular Hairline */}
               <div className="h-[3.5px] w-full prestige-trim-flow" />
 
@@ -766,6 +763,9 @@ export const VaultScreen: React.FC = () => {
                 src="/logo-system.webp"
                 alt=""
                 aria-hidden="true"
+                width={128}
+                height={128}
+                decoding="async"
                 className="pointer-events-none select-none absolute -right-5 -top-4 h-32 w-32 opacity-[0.055] dark:opacity-[0.09] grayscale"
               />
 
@@ -776,12 +776,7 @@ export const VaultScreen: React.FC = () => {
                 {/* Header Eyebrow + Live Status Pill */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#1D4ED8] dark:text-sky-300">
-                    <span className="relative flex h-2 w-2 items-center justify-center">
-                      {!prefersReduced && (
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-65" />
-                      )}
-                      <span className="relative h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    </span>
+                    <span className="h-2 w-2 rounded-full bg-amber-500 ring-2 ring-amber-400/30" />
                     <span>Requirements Readiness</span>
                   </span>
 
@@ -864,19 +859,6 @@ export const VaultScreen: React.FC = () => {
                           />
                           <stop offset="100%" stopColor={allChecklistApproved ? '#059669' : '#1D4ED8'} />
                         </linearGradient>
-                        <mask id="vaultPrestigeRingFillMask">
-                          <circle
-                            cx="32"
-                            cy="32"
-                            r={ringRadius}
-                            fill="none"
-                            stroke="white"
-                            strokeWidth="6"
-                            strokeLinecap="round"
-                            strokeDasharray={ringCircumference}
-                            strokeDashoffset={ringDashOffset}
-                          />
-                        </mask>
                       </defs>
                       <circle
                         cx="32"
@@ -898,22 +880,8 @@ export const VaultScreen: React.FC = () => {
                         strokeDasharray={ringCircumference}
                         initial={prefersReduced ? false : { strokeDashoffset: ringCircumference }}
                         animate={{ strokeDashoffset: ringDashOffset }}
-                        transition={{ duration: prefersReduced ? 0 : 0.85, ease: EASE_SMOOTH }}
+                        transition={{ duration: prefersReduced ? 0 : 0.72, ease: EASE_SMOOTH }}
                       />
-                      {!prefersReduced && readinessPercent > 0 && (
-                        <circle
-                          cx="32"
-                          cy="32"
-                          r={ringRadius}
-                          fill="none"
-                          stroke="rgba(255,255,255,0.85)"
-                          strokeWidth="3.2"
-                          strokeLinecap="round"
-                          strokeDasharray="18 170"
-                          mask="url(#vaultPrestigeRingFillMask)"
-                          className="ring-comet-arc"
-                        />
-                      )}
                       {readinessPercent > 0 && readinessPercent < 100 && (
                         <g>
                           <circle
@@ -948,24 +916,21 @@ export const VaultScreen: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Living Segmented Requirement Conduit + Status Caption */}
+                {/* Living Segmented Requirement Conduit + Status Caption (unified single-layer wave) */}
                 <div className="space-y-1.5">
                   <div
-                    className="grid gap-1.5"
+                    className={`grid gap-1.5 ${
+                      !prefersReduced && completedChecklistCount > 0 ? 'stage-conduit-wave' : ''
+                    }`}
                     style={{
                       gridTemplateColumns: `repeat(${Math.max(1, checklistWithState.length)}, minmax(0, 1fr))`,
                     }}
                   >
-                    {checklistWithState.map((item, idx) => (
+                    {checklistWithState.map((item) => (
                       <span
                         key={item.id}
-                        style={
-                          item.state === 'approved' || item.state === 'pending' || item.state === 'submitted'
-                            ? ({ '--stage-wave-delay': `${idx * 175}ms` } as React.CSSProperties)
-                            : undefined
-                        }
-                        className={`h-[6.5px] rounded-full transition-all ${item.state === 'rejected'
-                            ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                        className={`h-[6.5px] rounded-full transition-colors ${item.state === 'rejected'
+                            ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.4)]'
                             : item.state === 'approved'
                               ? 'stage-bar-verified'
                               : item.state === 'pending' || item.state === 'submitted'
@@ -1294,6 +1259,10 @@ export const VaultScreen: React.FC = () => {
                             <img
                               src={thumbSrc}
                               alt={doc.name}
+                              width={48}
+                              height={48}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover"
                             />
                             <span className="absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full bg-slate-950/75 text-white flex items-center justify-center">

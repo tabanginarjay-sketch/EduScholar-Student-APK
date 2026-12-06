@@ -189,7 +189,7 @@ export const ScholarIdScreen: React.FC = () => {
           }
           testId="scholar-id-aurora-header"
           rightSlot={
-            <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+            <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/22 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 shrink-0 shadow-[0_4px_12px_-4px_rgba(245,158,11,0.38)]">
               <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
               <span>{isVerifiedScholar ? 'Verified ID' : 'Active Pass'}</span>
             </span>
@@ -281,8 +281,11 @@ export const ScholarIdScreen: React.FC = () => {
                       {/* FRONT SIDE */}
                       <div className="absolute inset-0 rounded-[24px] overflow-hidden shadow-[0_24px_52px_-12px_rgba(0,0,0,0.58)] border border-white/30 bg-[#E8ECF2] backface-hidden select-none">
                         <img
-                          src="/scholar_id_front.png"
+                          src="/scholar_id_front.webp"
                           alt="Official EduScholar Front Template"
+                          width={960}
+                          height={1404}
+                          decoding="async"
                           className="absolute inset-0 w-full h-full object-fill pointer-events-none"
                         />
 
@@ -344,8 +347,12 @@ export const ScholarIdScreen: React.FC = () => {
                       {/* BACK SIDE */}
                       <div className="absolute inset-0 rounded-[24px] overflow-hidden shadow-[0_24px_52px_-12px_rgba(0,0,0,0.58)] border border-white/30 bg-[#E8ECF2] backface-hidden rotate-y-180 select-none">
                         <img
-                          src="/scholar_id_back.png"
+                          src="/scholar_id_back.webp"
                           alt="Official EduScholar Back Template"
+                          width={960}
+                          height={1532}
+                          loading="lazy"
+                          decoding="async"
                           className="absolute inset-0 w-full h-full object-fill pointer-events-none"
                         />
 
@@ -418,7 +425,7 @@ export const ScholarIdScreen: React.FC = () => {
                       whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={() => void handleShareId()}
-                      className="min-h-[46px] px-4 rounded-full bg-white/12 backdrop-blur-md border border-white/22 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 hover:bg-white/20 transition-colors cursor-pointer"
+                      className="min-h-[46px] px-4 rounded-full bg-white/16 border border-white/24 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 hover:bg-white/22 transition-colors cursor-pointer"
                     >
                       <Share2 className="h-4 w-4 shrink-0" />
                       <span>Share ID</span>

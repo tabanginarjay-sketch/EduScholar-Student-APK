@@ -15,18 +15,21 @@ import {
   DURATION,
   elasticPullDistance,
 } from '../utils/motion';
+import { observeOffscreenPause } from '../utils/devicePerf';
 
 export { SPRING_SNAPPY, SPRING_GENTLE, EASE_SMOOTH, DURATION };
 
 /**
  * Signature GovServe living royal-blue, cerulean & QC warm-gold flowing liquid wave ribbon.
- * Seamless 800px 2-period tiled SVG layers gliding on the GPU at 60fps with opposing wave
- * velocities so crests and troughs continuously undulate with zero visible seams.
+ * Seamless 800px 2-period tiled SVG layers gliding on the GPU with opposing wave velocities
+ * (back QC Gold crest + combined front Cerulean & Royal-Blue silk wave = all 3 crests in 2 GPU layers).
+ * Automatically pauses when scrolled out of the viewport via shared IntersectionObserver.
  */
 export const GovServeRibbonAccent: React.FC<{
   className?: string;
   flip?: boolean;
-}> = ({ className = '', flip = false }) => {
+}> = React.memo(({ className = '', flip = false }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const goldFillId = `govserveGoldWaveFill-${uid}`;
   const goldStrokeId = `govserveGoldWaveCrest-${uid}`;
@@ -34,8 +37,11 @@ export const GovServeRibbonAccent: React.FC<{
   const royalFillId = `govserveRoyalWaveFill-${uid}`;
   const royalStrokeId = `govserveRoyalWaveCrest-${uid}`;
 
+  useEffect(() => observeOffscreenPause(containerRef.current), []);
+
   return (
     <div
+      ref={containerRef}
       aria-hidden="true"
       data-testid="govserve-animated-ribbon-wave"
       className={`pointer-events-none select-none overflow-hidden [contain:layout_paint] [transform:translateZ(0)] ${flip ? 'scale-x-[-1]' : ''} ${className}`}
@@ -73,21 +79,31 @@ export const GovServeRibbonAccent: React.FC<{
         </defs>
       </svg>
 
-      {/* Mid Layer: Cerulean-Sky translucent liquid wave */}
+      {/* Combined Mid (Cerulean-Sky) + Front (Deep Royal-Blue) silk wave on a single GPU track */}
       <svg
         viewBox="0 0 800 64"
         fill="none"
         preserveAspectRatio="none"
-        className="govserve-ribbon-mid absolute bottom-0 h-[88%] opacity-85"
+        className="govserve-ribbon-front absolute bottom-0 h-[88%] opacity-95"
       >
         <path
-          d="M0 34 Q 100 56 200 34 T 400 34 T 600 34 T 800 34 L 800 64 L 0 64 Z"
+          d="M0 32 Q 100 54 200 32 T 400 32 T 600 32 T 800 32 L 800 64 L 0 64 Z"
           fill={`url(#${midFillId})`}
         />
         <path
-          d="M0 34 Q 100 56 200 34 T 400 34 T 600 34 T 800 34"
+          d="M0 32 Q 100 54 200 32 T 400 32 T 600 32 T 800 32"
           stroke="rgba(186, 230, 253, 0.72)"
           strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        <path
+          d="M0 38 Q 100 18 200 38 T 400 38 T 600 38 T 800 38 L 800 64 L 0 64 Z"
+          fill={`url(#${royalFillId})`}
+        />
+        <path
+          d="M0 38 Q 100 18 200 38 T 400 38 T 600 38 T 800 38"
+          stroke={`url(#${royalStrokeId})`}
+          strokeWidth="2"
           strokeLinecap="round"
         />
         <defs>
@@ -96,28 +112,7 @@ export const GovServeRibbonAccent: React.FC<{
             <stop offset="0.6" stopColor="#2563EB" stopOpacity="0.62" />
             <stop offset="1" stopColor="#1E3A8A" stopOpacity="0.72" />
           </linearGradient>
-        </defs>
-      </svg>
-
-      {/* Front Layer: Deep GovServe Royal-Blue silk wave */}
-      <svg
-        viewBox="0 0 800 64"
-        fill="none"
-        preserveAspectRatio="none"
-        className="govserve-ribbon-front absolute bottom-0 h-[76%] opacity-95"
-      >
-        <path
-          d="M0 34 Q 100 12 200 34 T 400 34 T 600 34 T 800 34 L 800 64 L 0 64 Z"
-          fill={`url(#${royalFillId})`}
-        />
-        <path
-          d="M0 34 Q 100 12 200 34 T 400 34 T 600 34 T 800 34"
-          stroke={`url(#${royalStrokeId})`}
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <defs>
-          <linearGradient id={royalFillId} x1="0" y1="16" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+          <linearGradient id={royalFillId} x1="0" y1="20" x2="0" y2="64" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#2563EB" stopOpacity="0.88" />
             <stop offset="0.52" stopColor="#1D4ED8" stopOpacity="0.94" />
             <stop offset="1" stopColor="#172554" stopOpacity="0.96" />
@@ -133,22 +128,27 @@ export const GovServeRibbonAccent: React.FC<{
       </svg>
     </div>
   );
-};
+});
+GovServeRibbonAccent.displayName = 'GovServeRibbonAccent';
 
 /**
  * Seamless dual-layer flowing Liquid Wave inspired by the GovServe ribbon.
- * Tiled 800px period enables buttery-smooth 60fps GPU translate3d drift with zero seams.
+ * Pauses off-screen via shared IntersectionObserver.
  */
 export const GovServeLiquidWave: React.FC<{
   className?: string;
-}> = ({ className = '' }) => {
+}> = React.memo(({ className = '' }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const backFillId = `liquidWaveBackFill-${uid}`;
   const crestId = `liquidWaveCrest-${uid}`;
   const frontFillId = `liquidWaveFrontFill-${uid}`;
 
+  useEffect(() => observeOffscreenPause(containerRef.current), []);
+
   return (
     <div
+      ref={containerRef}
       aria-hidden="true"
       className={`pointer-events-none select-none overflow-hidden [contain:layout_paint] [transform:translateZ(0)] ${className}`}
     >
@@ -212,54 +212,26 @@ export const GovServeLiquidWave: React.FC<{
       </svg>
     </div>
   );
-};
+});
+GovServeLiquidWave.displayName = 'GovServeLiquidWave';
 
 export const StaggerList: React.FC<{
   children: React.ReactNode;
   className?: string;
   staggerDelay?: number;
-}> = ({ children, className = '', staggerDelay = 0.045 }) => {
+}> = ({ children, className = '' }) => {
   const prefersReduced = useReducedMotion();
   return (
-    <motion.div
-      initial={prefersReduced ? false : 'hidden'}
-      animate="show"
-      variants={{
-        hidden: {},
-        show: {
-          transition: {
-            staggerChildren: prefersReduced ? 0 : staggerDelay,
-          },
-        },
-      }}
-      className={className}
-    >
+    <div className={`${prefersReduced ? '' : 'stagger-list-enter '} ${className}`.trim()}>
       {children}
-    </motion.div>
+    </div>
   );
 };
 
 export const StaggerItem: React.FC<{
   children: React.ReactNode;
   className?: string;
-}> = ({ children, className = '' }) => {
-  const prefersReduced = useReducedMotion();
-  return (
-    <motion.div
-      variants={{
-        hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 },
-        show: {
-          opacity: 1,
-          y: 0,
-          transition: { duration: prefersReduced ? 0 : 0.28, ease: EASE_SMOOTH },
-        },
-      }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-};
+}> = ({ children, className = '' }) => <div className={className}>{children}</div>;
 
 export const AnimatedProgressBar: React.FC<{
   percent: number;
@@ -424,10 +396,10 @@ export const NotificationBellButton: React.FC<{
         tapHaptic();
         onClick();
       }}
-      className={`relative rounded-full backdrop-blur-md border inline-flex items-center justify-center transition-colors cursor-pointer ${
+      className={`relative rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer ${
         isAdaptive
           ? 'glass-tile text-[#1D4ED8] dark:text-sky-200 hover:border-blue-400/60'
-          : 'bg-white/12 border-white/18 hover:bg-white/20 active:bg-white/25'
+          : 'bg-white/16 border-white/22 hover:bg-white/22 active:bg-white/28'
       } ${className || 'h-9 w-9'}`}
     >
       <motion.span
@@ -598,6 +570,7 @@ export const PullToRefresh: React.FC<{
   const inFlightRef = useRef(false);
   const thresholdTriggeredRef = useRef(false);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const innerElRef = useRef<HTMLElement | null>(null);
 
   const [pullY, setPullY] = useState(0);
   const [phase, setPhase] = useState<'idle' | 'pulling' | 'refreshing' | 'success' | 'error'>('idle');
@@ -605,14 +578,15 @@ export const PullToRefresh: React.FC<{
   const THRESHOLD = 68;
 
   useEffect(() => {
+    innerElRef.current = document.querySelector('#mobile-viewport-root > div') as HTMLElement | null;
     return () => {
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     };
   }, []);
 
   const getScrollTop = () => {
-    const inner = document.querySelector('#mobile-viewport-root > div') as HTMLElement | null;
-    if (inner && inner.scrollHeight > inner.clientHeight + 2) {
+    const inner = innerElRef.current;
+    if (inner && inner.scrollTop > 0) {
       return inner.scrollTop;
     }
     return window.scrollY || document.documentElement.scrollTop || 0;
@@ -723,7 +697,7 @@ export const PullToRefresh: React.FC<{
             style={{ top: 'calc(var(--app-safe-top, 0px) + 4.25rem)' }}
           >
             <div
-              className={`px-3.5 py-1.5 rounded-full backdrop-blur-xl border flex items-center gap-2 text-[11px] font-extrabold shadow-[0_12px_28px_-10px_rgba(29,78,216,0.45)] ${
+              className={`px-3.5 py-1.5 rounded-full border flex items-center gap-2 text-[11px] font-extrabold shadow-[0_8px_20px_-8px_rgba(29,78,216,0.4)] ${
                 phase === 'error'
                   ? 'bg-rose-50/95 dark:bg-rose-950/90 border-rose-300/80 dark:border-rose-700/70 text-rose-700 dark:text-rose-200'
                   : phase === 'success'
@@ -778,19 +752,16 @@ export const PullToRefresh: React.FC<{
           </motion.div>
         )}
       </AnimatePresence>
-      <motion.div
-        animate={
-          prefersReduced
-            ? undefined
-            : {
-                y: phase === 'pulling' ? Math.min(24, pullY * 0.25) : 0,
-              }
+      <div
+        style={
+          !prefersReduced && phase === 'pulling' && pullY > 0
+            ? { transform: `translate3d(0, ${Math.min(24, pullY * 0.25)}px, 0)` }
+            : undefined
         }
-        transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
-        className="flex-1 flex flex-col"
+        className={`flex-1 flex flex-col ${phase === 'pulling' ? '' : 'transition-transform duration-200 ease-out'}`}
       >
         {children}
-      </motion.div>
+      </div>
     </div>
   );
 };

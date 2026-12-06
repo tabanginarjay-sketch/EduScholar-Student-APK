@@ -207,7 +207,7 @@ export const MoreScreen: React.FC = () => {
         subtitle="Account, scholarship tools & student support"
         testId="more-aurora-header"
         rightSlot={
-          <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/18 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 backdrop-blur-md shrink-0 shadow-[0_6px_16px_-6px_rgba(245,158,11,0.45)]">
+          <span className="verified-gold-shimmer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/22 border border-amber-300/45 text-[10.5px] font-extrabold text-amber-200 shrink-0 shadow-[0_4px_12px_-4px_rgba(245,158,11,0.38)]">
             <ShieldCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
             <span>{user?.student_id ? `ID ${user.student_id}` : 'All Tools'}</span>
           </span>

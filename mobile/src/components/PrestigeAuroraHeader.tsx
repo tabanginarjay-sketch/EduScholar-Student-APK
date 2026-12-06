@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
 import { getInitials } from '../utils/sixStage';
 import { tapHaptic } from '../utils/serverConfig';
+import { observeOffscreenPause } from '../utils/devicePerf';
 import { GovServeRibbonAccent, NotificationBellButton } from './MotionPrimitives';
 
 export interface PrestigeTabHeroHeaderProps {
@@ -33,15 +34,19 @@ export const PrestigeTabHeroHeader: React.FC<PrestigeTabHeroHeaderProps> = ({
   const { user } = useAuth();
   const { unreadCount } = useRealtime();
   const prefersReduced = useReducedMotion();
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => observeOffscreenPause(headerRef.current), []);
 
   return (
     <header
+      ref={headerRef}
       data-testid={testId}
       className={`relative overflow-hidden hero-navy-mesh text-white pt-[calc(var(--app-safe-top)+10px)] px-4 ${
         compactBottom ? 'pb-11' : 'pb-14'
-      } rounded-b-[32px] shadow-[0_18px_40px_-14px_rgba(8,20,52,0.55)] border-b border-blue-400/25`}
+      } rounded-b-[32px] shadow-[0_12px_26px_-10px_rgba(8,20,52,0.48)] border-b border-blue-400/25`}
     >
-      {/* Living GPU-Composited Sapphire, Cerulean & QC Gold Aurora Orbs */}
+      {/* Living GPU-Composited Sapphire & QC Gold Aurora Orbs (2 feathered layers; pause off-screen) */}
       <div
         aria-hidden="true"
         className="hero-orb-sky pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,rgba(37,99,235,0.16)_50%,transparent_74%)]"
@@ -49,14 +54,6 @@ export const PrestigeTabHeroHeader: React.FC<PrestigeTabHeroHeaderProps> = ({
       <div
         aria-hidden="true"
         className="hero-orb-gold pointer-events-none absolute -bottom-12 -left-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,rgba(245,158,11,0.1)_48%,transparent_72%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="hero-orb-cerulean pointer-events-none absolute top-4 left-1/3 h-36 w-56 rounded-full bg-[radial-gradient(ellipse,rgba(96,165,250,0.26)_0%,rgba(29,78,216,0.08)_55%,transparent_76%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="hero-prism-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-2/5 bg-gradient-to-r from-transparent via-sky-200/15 to-transparent"
       />
 
       <div className="relative z-10 space-y-3">

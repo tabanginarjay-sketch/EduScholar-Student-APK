@@ -39,6 +39,8 @@ let audioCtx: AudioContext | null = null;
 let noiseBufferCache: AudioBuffer | null = null;
 let unlockedByGesture = false;
 let listenersBound = false;
+let cachedSoundEnabled: boolean | null = null;
+let cachedSoundVolume: number | null = null;
 const lastPlayedAt: Partial<Record<SoundEffectName, number>> = {};
 
 function resolveAudioContextCtor(): (typeof AudioContext) | null {
@@ -55,17 +57,26 @@ export function isSoundSupported(): boolean {
 }
 
 export function getSavedSoundEnabled(): boolean {
+  if (cachedSoundEnabled !== null) return cachedSoundEnabled;
   try {
     const raw = localStorage.getItem(SOUND_ENABLED_KEY);
-    if (raw === '0' || raw === 'false') return false;
-    if (raw === '1' || raw === 'true') return true;
+    if (raw === '0' || raw === 'false') {
+      cachedSoundEnabled = false;
+      return false;
+    }
+    if (raw === '1' || raw === 'true') {
+      cachedSoundEnabled = true;
+      return true;
+    }
   } catch {
     // ignore storage failures
   }
+  cachedSoundEnabled = true;
   return true;
 }
 
 export function saveSoundEnabled(enabled: boolean): void {
+  cachedSoundEnabled = enabled;
   try {
     localStorage.setItem(SOUND_ENABLED_KEY, enabled ? '1' : '0');
   } catch {
@@ -79,20 +90,26 @@ export function clampVolume(val: number): number {
 }
 
 export function getSavedSoundVolume(): number {
+  if (cachedSoundVolume !== null) return cachedSoundVolume;
   try {
     const raw = localStorage.getItem(SOUND_VOLUME_KEY);
     if (raw !== null) {
       const parsed = parseFloat(raw);
-      if (Number.isFinite(parsed)) return clampVolume(parsed);
+      if (Number.isFinite(parsed)) {
+        cachedSoundVolume = clampVolume(parsed);
+        return cachedSoundVolume;
+      }
     }
   } catch {
     // ignore storage failures
   }
+  cachedSoundVolume = DEFAULT_VOLUME;
   return DEFAULT_VOLUME;
 }
 
 export function saveSoundVolume(volume: number): number {
   const clamped = clampVolume(volume);
+  cachedSoundVolume = clamped;
   try {
     localStorage.setItem(SOUND_VOLUME_KEY, String(clamped));
   } catch {
@@ -246,19 +263,22 @@ export function bindSoundGestureUnlock(): () => void {
     return () => {};
   }
   listenersBound = true;
-  const onGesture = () => {
-    unlockSoundOnGesture();
-  };
-  window.addEventListener('pointerdown', onGesture, { passive: true });
-  window.addEventListener('keydown', onGesture, { passive: true });
-  window.addEventListener('touchstart', onGesture, { passive: true });
-
-  return () => {
+  const cleanup = () => {
+    if (!listenersBound) return;
     listenersBound = false;
     window.removeEventListener('pointerdown', onGesture);
     window.removeEventListener('keydown', onGesture);
     window.removeEventListener('touchstart', onGesture);
   };
+  const onGesture = () => {
+    unlockSoundOnGesture();
+    cleanup();
+  };
+  window.addEventListener('pointerdown', onGesture, { passive: true });
+  window.addEventListener('keydown', onGesture, { passive: true });
+  window.addEventListener('touchstart', onGesture, { passive: true });
+
+  return cleanup;
 }
 
 export function playSound(
@@ -408,6 +428,8 @@ export function playSound(
 export async function disposeSoundManager(): Promise<void> {
   unlockedByGesture = false;
   noiseBufferCache = null;
+  cachedSoundEnabled = null;
+  cachedSoundVolume = null;
   Object.keys(lastPlayedAt).forEach((k) => {
     delete lastPlayedAt[k as SoundEffectName];
   });
