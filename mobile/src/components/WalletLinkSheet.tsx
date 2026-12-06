@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -103,8 +103,12 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
   const [actionBusy, setActionBusy] = useState(false);
   const [changingWallet, setChangingWallet] = useState(false);
 
-  const loadWalletData = useCallback(async () => {
-    setLoading(true);
+  // Keep latest callback in a ref so parent inline arrows NEVER trigger infinite reload loops
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
+
+  const loadWalletData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [provRes, meRes] = await Promise.all([
         getWalletProviders(),
@@ -113,18 +117,17 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
       setProviders(provRes.data?.providers || []);
       if (provRes.data?.privacyNotice) setPrivacyNotice(provRes.data.privacyNotice);
       setWalletState(meRes.data);
-      onStatusChange?.(meRes.data?.primaryWallet || null);
     } catch (err: any) {
       setErrorBanner(
         toFriendlyErrorMessage(err, 'Unable to load payout wallet status right now.')
       );
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [appId, onStatusChange]);
+  }, [appId]);
 
   useEffect(() => {
-    void loadWalletData();
+    void loadWalletData(false);
   }, [loadWalletData]);
 
   // Handle OAuth2 callback query params if returning from GCash or Maya authorization
@@ -152,8 +155,8 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
         });
         if (!active) return;
         toast.success(`${PROVIDER_META[cbProvider].name} wallet linked and verified!`);
-        onStatusChange?.(res.data.wallet);
-        await loadWalletData();
+        onStatusChangeRef.current?.(res.data.wallet);
+        await loadWalletData(true);
       } catch (err: any) {
         if (!active) return;
         const codeTag = err?.response?.data?.code;
@@ -179,7 +182,7 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
     return () => {
       active = false;
     };
-  }, [loadWalletData, onStatusChange]);
+  }, [loadWalletData]);
 
   const primaryWallet = walletState?.primaryWallet || null;
   const activePayoutLock = walletState?.activePayoutLock || { locked: false };
@@ -280,8 +283,8 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
       setFallbackProvider(null);
       setFallbackReviewStep(false);
       setChangingWallet(false);
-      onStatusChange?.(res.data.wallet);
-      await loadWalletData();
+      onStatusChangeRef.current?.(res.data.wallet);
+      await loadWalletData(true);
     } catch (err: any) {
       const errData = err?.response?.data;
       if (errData?.code === 'IDENTITY_MISMATCH') {
@@ -310,7 +313,8 @@ export const PayoutWalletSection: React.FC<PayoutWalletSectionProps> = ({
         toast.success('Payout wallet unlinked.');
       }
       setConfirmAction(null);
-      await loadWalletData();
+      onStatusChangeRef.current?.(null);
+      await loadWalletData(true);
     } catch (err: any) {
       const errData = err?.response?.data;
       setConfirmAction(null);
