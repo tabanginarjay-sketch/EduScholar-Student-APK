@@ -90,6 +90,13 @@ function extractStructuredFields(text, expectedFamily = 'general') {
     );
   const schoolName = schoolMatch ? schoolMatch[1].replace(/\s+/g, ' ').trim().slice(0, 90) : null;
 
+  // Course / Program / Strand
+  const courseMatch =
+    /\b((?:Bachelor\s+of\s+(?:Science|Arts|Secondary\s+Education|Elementary\s+Education)\s+in\s+[A-Za-z\s&]{3,55}|BS(?:CS|IT|IS|BA|EE|CE|ME|CpE|N|A|Ed|Psych|Bio|Chem|Math|Arch|HM|TM)|AB\s+[A-Za-z\s]{3,35}|BEEd|BSEd|Senior\s+High\s+School\s*(?:-\s*)?(?:STEM|ABM|HUMSS|GAS|TVL)?))\b/i.exec(
+      raw
+    );
+  const course = courseMatch ? courseMatch[1].replace(/\s+/g, ' ').trim().slice(0, 80) : null;
+
   // Document reference / control / registry / OR number (prefer explicit Ref/Control/Registry over Student ID)
   const refMatch =
     /(?:Ref(?:erence)?|Control|Registry|Cert(?:ificate)?|O\.?R\.?|Receipt|Document)\s*(?:No\.?|Number|#|:)\s*[:#]?\s*([A-Z0-9-]{4,28})/i.exec(
@@ -161,6 +168,7 @@ function extractStructuredFields(text, expectedFamily = 'general') {
 
   return {
     schoolName,
+    course,
     academicYear,
     semester,
     documentReferenceNumber,

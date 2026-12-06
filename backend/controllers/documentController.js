@@ -180,6 +180,7 @@ const createDocument = async (req, res) => {
         clientQuality: clientQuality || null,
         existingHashMatch,
         visionAnalyzer: req._visionAnalyzer || null,
+        ocrRunner: req._ocrRunner || null,
       });
 
       // Safe non-PII diagnostic log (never logs image bytes, OCR text, or student info)
@@ -221,6 +222,10 @@ const createDocument = async (req, res) => {
           validation: {
             accepted: false,
             verificationStatus: validation.verificationStatus,
+            statusLabel: validation.statusLabel,
+            contentRecognition: validation.contentRecognition,
+            readability: validation.readability,
+            ocrEngine: validation.ocrEngine,
             requiredDocument: validation.requiredDocument || cleanCategory,
             detectedContent: validation.detectedContent || validation.detectedCategory,
             documentMatch: validation.documentMatch || 'failed',
@@ -292,6 +297,10 @@ const createDocument = async (req, res) => {
         ? {
             accepted: true,
             verificationStatus: validation.verificationStatus,
+            statusLabel: validation.statusLabel,
+            contentRecognition: validation.contentRecognition,
+            readability: validation.readability,
+            ocrEngine: validation.ocrEngine,
             requiredDocument: validation.requiredDocument || cleanCategory,
             detectedContent: validation.detectedContent || validation.detectedCategory,
             documentMatch: validation.documentMatch || 'passed',
@@ -440,6 +449,7 @@ const resubmitVaultDocument = async (req, res) => {
       clientQuality: clientQuality || null,
       existingHashMatch,
       visionAnalyzer: req._visionAnalyzer || null,
+      ocrRunner: req._ocrRunner || null,
     });
 
     if (!validation.accepted) {
@@ -449,6 +459,10 @@ const resubmitVaultDocument = async (req, res) => {
         validation: {
           accepted: false,
           verificationStatus: validation.verificationStatus,
+          statusLabel: validation.statusLabel,
+          contentRecognition: validation.contentRecognition,
+          readability: validation.readability,
+          ocrEngine: validation.ocrEngine,
           requiredDocument: validation.requiredDocument || replacementCategory,
           detectedContent: validation.detectedContent || validation.detectedCategory,
           documentMatch: validation.documentMatch || 'failed',
@@ -529,6 +543,10 @@ const resubmitVaultDocument = async (req, res) => {
       validation: {
         accepted: true,
         verificationStatus: validation.verificationStatus,
+        statusLabel: validation.statusLabel,
+        contentRecognition: validation.contentRecognition,
+        readability: validation.readability,
+        ocrEngine: validation.ocrEngine,
         requiredDocument: validation.requiredDocument || replacementCategory,
         detectedContent: validation.detectedContent || validation.detectedCategory,
         documentMatch: validation.documentMatch || 'passed',

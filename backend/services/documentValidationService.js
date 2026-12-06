@@ -22,9 +22,15 @@ const {
   inspectDocumentForensics,
   inspectDocumentQrCode,
 } = require('./documentForensicsService');
+const {
+  orientJpegBufferIfNeeded,
+  extractEmbeddedImagesFromPdf,
+  runBackendOcr,
+} = require('./documentOcrService');
 
 const MAX_DOCUMENT_BYTES = Number(process.env.MAX_DOCUMENT_BYTES || 10 * 1024 * 1024); // 10 MB default
 const MIN_DOCUMENT_BYTES = 64;
+const MAX_PDF_PAGES = 30;
 
 const MAGIC_SIGNATURES = {
   pdf: Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d]), // %PDF-
@@ -71,9 +77,10 @@ const DOCUMENT_TYPES = [
     label: 'Certificate of Registration (COR)',
     keywords: [
       { rx: /certificate\s+of\s+registration/i, weight: 5 },
-      { rx: /\bregistration\s+form\b|\bstudent\s+registration\b/i, weight: 4 },
-      { rx: /\bsubjects?\s+enrolled\b|\bcourse\s+code\b|\bunits?\s+enrolled\b/i, weight: 3 },
-      { rx: /\btuition\b|\bassessment\b|\bmiscellaneous\s+fee/i, weight: 2.5 },
+      { rx: /\bregistration\s+form\b|\bstudent\s+registration\b|\bregistration\s+(?:&|and)\s+assessment\b|\bofficial\s+study\s+load\b/i, weight: 4.5 },
+      { rx: /\bsubjects?\s+enrolled\b|\benrolled\s+subjects?\b|\bcourse\s+code\b|\bsubject\s+code\b|\bunits?\s+enrolled\b/i, weight: 3 },
+      { rx: /\btuition\b|\bassessment\s+form\b|\bassessment\b|\bmiscellaneous\s+fee/i, weight: 2.5 },
+      { rx: /\benrollment\s+status\b|\bofficially\s+enrolled\b|\bsection\b|\bschedule\b/i, weight: 2 },
       { rx: /\bsemester\b|\bacademic\s+year\b|\bschool\s+year\b|\bterm\b/i, weight: 1.5 },
       { rx: /\bregistrar\b|\bstudent\s+(?:no|number|id)\b/i, weight: 1.5 },
       { rx: /\bcor\b/i, weight: 2 },
@@ -300,6 +307,15 @@ function inspectPdfBuffer(buffer) {
     return { valid: false, reason: 'The PDF file appears corrupted, incomplete, or malformed.' };
   }
 
+  // Reject encrypted / password-protected PDFs
+  if (/\/Encrypt\b/.test(latin1)) {
+    return {
+      valid: false,
+      encrypted: true,
+      reason: 'This PDF is encrypted or password-protected. Please remove the password or export an unlocked PDF and upload again.',
+    };
+  }
+
   // Malicious active content scan
   for (const rx of UNSAFE_PDF_PATTERNS) {
     if (rx.test(latin1)) {
@@ -312,6 +328,13 @@ function inspectPdfBuffer(buffer) {
   }
 
   const pageCount = Math.max(1, pageMatches.length);
+  if (pageCount > MAX_PDF_PAGES) {
+    return {
+      valid: false,
+      tooManyPages: true,
+      reason: `This PDF has ${pageCount} pages, exceeding the ${MAX_PDF_PAGES}-page limit. Please upload only the required document pages.`,
+    };
+  }
   const hasEmbeddedImage = /\/Subtype\s*\/Image\b/i.test(latin1);
   const extractedChunks = [];
 
@@ -386,7 +409,7 @@ function classifyDocumentText(text) {
     };
   }
 
-  if (best.score >= 4) {
+  if (best.score >= 4 && (best.family !== 'transcript' || best.hits >= 2)) {
     const confidence = Math.min(0.98, Number((0.55 + Math.min(best.score, 12) * 0.036).toFixed(2)));
     return {
       family: best.family,
@@ -396,12 +419,12 @@ function classifyDocumentText(text) {
     };
   }
 
-  // Substantial readable text present, yet zero scholarship/official document indicators -> unrelated
-  if (clean.length >= 25 && best.score === 0) {
+  // Substantial readable text present, yet lacking converging scholarship document evidence -> unrelated
+  if (clean.length >= 25 && (best.score === 0 || (clean.length >= 40 && best.score < 2.5 && best.hits < 2))) {
     return {
       family: 'unrelated',
       label: 'Unrelated Document / Non-Scholarship Content',
-      confidence: 0.78,
+      confidence: 0.82,
       isUnrelated: true,
     };
   }
@@ -841,7 +864,13 @@ function validateUploadedDocumentCore({
         }),
         issues: [
           {
-            code: pdfInfo.unsafe ? 'unsafe_embedded_content' : 'corrupted_pdf',
+            code: pdfInfo.unsafe
+              ? 'unsafe_embedded_content'
+              : pdfInfo.encrypted
+              ? 'encrypted_pdf'
+              : pdfInfo.tooManyPages
+              ? 'too_many_pages'
+              : 'corrupted_pdf',
             severity: 'error',
             message: pdfInfo.reason,
             fixHint: pdfInfo.unsafe
@@ -1682,15 +1711,214 @@ function validateUploadedDocumentCore({
   };
 }
 
+function deriveStatusLabel(result) {
+  if (!result) return 'REJECTED — INVALID FILE';
+  if (result.accepted) {
+    return result.verificationStatus === 'needs_manual_review'
+      ? 'MANUAL REVIEW'
+      : 'ACCEPTED FOR STAFF REVIEW';
+  }
+  if (result.verificationStatus === 'needs_resubmission') {
+    return 'NEEDS RESUBMISSION';
+  }
+  const codes = (result.issues || []).map((i) => i.code);
+  if (
+    codes.some((c) =>
+      [
+        'invalid_filename',
+        'empty_file',
+        'file_too_large',
+        'unsupported_file_type',
+        'extension_mismatch',
+        'corrupted_pdf',
+        'encrypted_pdf',
+        'too_many_pages',
+        'unsafe_embedded_content',
+        'corrupted_image',
+        'heic_conversion_needed',
+      ].includes(c)
+    )
+  ) {
+    return 'REJECTED — INVALID FILE';
+  }
+  if (codes.includes('wrong_document_category')) {
+    return 'REJECTED — WRONG DOCUMENT TYPE';
+  }
+  return 'REJECTED — NOT A DOCUMENT';
+}
+
+function enrichResultSummary(result, extra = {}) {
+  const statusLabel = deriveStatusLabel(result);
+  const contentRecognition = result.accepted
+    ? result.documentMatch === 'passed'
+      ? 'Passed'
+      : 'Uncertain'
+    : result.issues?.some((i) => i.code === 'wrong_document_category')
+    ? 'Passed'
+    : 'Failed';
+  const readability =
+    !result.accepted && result.verificationStatus === 'needs_resubmission'
+      ? 'Unreadable'
+      : result.qualityScore >= 75
+      ? 'Good'
+      : result.qualityScore >= 50
+      ? 'Fair'
+      : 'Unreadable';
+  return {
+    ...result,
+    statusLabel,
+    contentRecognition,
+    readability,
+    ocrEngine: extra.ocrEngine || result.ocrEngine || (result.detectedFormat === 'pdf' ? 'pdf-text-layer' : 'none'),
+  };
+}
+
 function validateUploadedDocument(options) {
-  return validateUploadedDocumentCore(options);
+  return enrichResultSummary(validateUploadedDocumentCore(options));
 }
 
 async function validateUploadedDocumentAsync(options) {
-  const { fileData, expectedCategory = '', allowedCategories = [], visionAnalyzer = null } = options || {};
-  const { buffer } = decodeBase64Payload(fileData);
-  const detectedFormat = detectMagicFormat(buffer);
+  const {
+    fileData,
+    expectedCategory = '',
+    allowedCategories = [],
+    visionAnalyzer = null,
+    ocrRunner = null,
+  } = options || {};
+  const { buffer: rawBuffer } = decodeBase64Payload(fileData);
+  const detectedFormat = detectMagicFormat(rawBuffer);
 
+  let effectiveFileData = fileData;
+  let effectiveClientQuality = options?.clientQuality ? { ...options.clientQuality } : null;
+  let ocrEngine = detectedFormat === 'pdf' ? 'pdf-text-layer' : 'none';
+  let scannedPagesAnalyzed = 0;
+  let autoRotated = false;
+  let exifOrientation = 1;
+
+  // 1. JPEG EXIF orientation auto-correction
+  let workingBuffer = rawBuffer;
+  if (detectedFormat === 'jpeg') {
+    const oriented = orientJpegBufferIfNeeded(rawBuffer);
+    if (oriented.rotated) {
+      workingBuffer = oriented.buffer;
+      autoRotated = true;
+      exifOrientation = oriented.orientation;
+      effectiveFileData = `data:image/jpeg;base64,${workingBuffer.toString('base64')}`;
+    }
+  }
+
+  // 2. Scanned PDF embedded image extraction + page-by-page pixel & OCR analysis
+  if (detectedFormat === 'pdf') {
+    const pdfPreview = inspectPdfBuffer(rawBuffer);
+    if (pdfPreview.valid && !pdfPreview.extractedText && pdfPreview.hasEmbeddedImage) {
+      const embeddedPages = extractEmbeddedImagesFromPdf(rawBuffer, 5);
+      scannedPagesAnalyzed = embeddedPages.length;
+      if (embeddedPages.length > 0) {
+        let anyDocLike = false;
+        let lastNonDocContent = 'Unrelated Image Inside PDF';
+        const ocrTexts = [];
+
+        for (const page of embeddedPages) {
+          const px = analyzeImagePixels(page.buffer, page.format);
+          if (!px.decoded || px.isDocumentLike) {
+            anyDocLike = true;
+          } else {
+            lastNonDocContent = px.detectedContent || lastNonDocContent;
+          }
+          // Run real backend OCR on document-like scanned pages
+          if (!px.decoded || px.isDocumentLike) {
+            const ocrRes =
+              typeof ocrRunner === 'function'
+                ? await ocrRunner(page.buffer, { pageIndex: page.pageIndex })
+                : await runBackendOcr(page.buffer);
+            if (ocrRes?.ok && ocrRes.text) {
+              ocrEngine = ocrRes.engine || 'tesseract.js';
+              ocrTexts.push(ocrRes.text);
+            }
+          }
+        }
+
+        // If every scanned page inside the PDF is a non-document photo (e.g. apple photo saved as PDF) -> reject!
+        if (!anyDocLike && ocrTexts.length === 0) {
+          const expected = mapExpectedCategoryToFamily(expectedCategory);
+          return enrichResultSummary(
+            {
+              accepted: false,
+              verificationStatus: 'rejected',
+              requiredDocument: expected.label,
+              detectedContent: lastNonDocContent,
+              documentMatch: 'failed',
+              visionProvider: 'local-pixel-vision',
+              detectedFormat: 'pdf',
+              verifiedMimeType: 'application/pdf',
+              safeFilename: null,
+              fileHash: crypto.createHash('sha256').update(rawBuffer).digest('hex'),
+              byteSize: rawBuffer.length,
+              detectedCategory: 'Unrecognized / Not a Document',
+              detectionConfidence: 0.9,
+              qualityScore: 0,
+              ocrSummary: '',
+              checks: buildValidationChecks({
+                fileIntegrity: { passed: true, status: 'passed', format: 'pdf', byteSize: rawBuffer.length },
+                visualRecognition: { passed: false, status: 'failed', provider: 'local-pixel-vision', detectedContent: lastNonDocContent, isDocument: false, confidence: 0.9 },
+                requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+              }),
+              issues: [
+                {
+                  code: 'wrong_document_unrelated',
+                  severity: 'error',
+                  message: `The scanned pages inside this PDF (${lastNonDocContent}) do not appear to be a ${expected.label}.`,
+                  fixHint: `Please upload your actual ${expected.label}.`,
+                },
+              ],
+              flags: { pageCount: pdfPreview.pageCount, scannedPagesAnalyzed, warnings: [] },
+              userMessage: `REJECTED — NOT A DOCUMENT: This PDF (${lastNonDocContent}) does not appear to contain a ${expected.label}. Please upload your actual ${expected.label}.`,
+            },
+            { ocrEngine: 'local-pixel-vision' }
+          );
+        }
+
+        if (ocrTexts.length > 0) {
+          effectiveClientQuality = {
+            ...(effectiveClientQuality || {}),
+            ocrText: ocrTexts.join('\n'),
+          };
+        }
+      }
+    }
+  }
+
+  // 3. Real Backend OCR (Tesseract 5) for document-like JPEG/PNG images without supplied OCR text
+  if (
+    (detectedFormat === 'jpeg' || detectedFormat === 'png') &&
+    !(effectiveClientQuality && typeof effectiveClientQuality.ocrText === 'string' && effectiveClientQuality.ocrText.trim())
+  ) {
+    const prePx = analyzeImagePixels(workingBuffer, detectedFormat);
+    const obviousOrganicPhoto =
+      prePx.decoded &&
+      (prePx.visualClass === 'blank' ||
+        prePx.foregroundVividFruitRatio >= 0.45 ||
+        (prePx.skyRatio >= 0.12 && prePx.foliageRatio >= 0.1));
+    if (prePx.decoded && !obviousOrganicPhoto) {
+      try {
+        const ocrRes =
+          typeof ocrRunner === 'function'
+            ? await ocrRunner(workingBuffer, { pageIndex: 1 })
+            : await runBackendOcr(workingBuffer);
+        if (ocrRes?.ok && ocrRes.text) {
+          ocrEngine = ocrRes.engine || 'tesseract.js';
+          effectiveClientQuality = {
+            ...(effectiveClientQuality || {}),
+            ocrText: ocrRes.text,
+          };
+        }
+      } catch {
+        // graceful fallback
+      }
+    }
+  }
+
+  // 4. Optional Multimodal Vision (Gemini 2.5 Flash if explicitly enabled via env)
   let visionResult = options?.visionResult || null;
   let visionErrorWarning = null;
   if (!visionResult && (detectedFormat === 'jpeg' || detectedFormat === 'png')) {
@@ -1698,18 +1926,21 @@ async function validateUploadedDocumentAsync(options) {
     try {
       if (typeof visionAnalyzer === 'function') {
         visionResult = await visionAnalyzer({
-          buffer,
+          buffer: workingBuffer,
           mimeType,
           expectedCategory,
           allowedCategories,
         });
       } else {
         visionResult = await analyzeWithGeminiVision({
-          buffer,
+          buffer: workingBuffer,
           mimeType,
           expectedCategory,
           allowedCategories,
         });
+      }
+      if (visionResult?.extractedText) {
+        ocrEngine = visionResult.provider || 'gemini-2.5-flash-vision';
       }
     } catch {
       visionResult = null;
@@ -1719,12 +1950,23 @@ async function validateUploadedDocumentAsync(options) {
 
   const out = validateUploadedDocumentCore({
     ...options,
+    fileData: effectiveFileData,
+    clientQuality: effectiveClientQuality,
     visionResult,
   });
-  if (visionErrorWarning && out?.flags?.warnings) {
-    out.flags.warnings.push(visionErrorWarning);
+
+  if (out?.flags) {
+    if (scannedPagesAnalyzed > 0) out.flags.scannedPagesAnalyzed = scannedPagesAnalyzed;
+    if (autoRotated) {
+      out.flags.autoRotated = true;
+      out.flags.exifOrientation = exifOrientation;
+    }
+    if (visionErrorWarning && Array.isArray(out.flags.warnings)) {
+      out.flags.warnings.push(visionErrorWarning);
+    }
   }
-  return out;
+
+  return enrichResultSummary(out, { ocrEngine });
 }
 
 function computeFileHashFromPayload(fileData) {

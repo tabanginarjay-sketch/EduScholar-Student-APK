@@ -196,6 +196,12 @@ export const VaultScreen: React.FC = () => {
   const [validationFeedback, setValidationFeedback] = useState<UploadValidationFeedback | null>(
     null
   );
+  const [lastAcceptedResult, setLastAcceptedResult] = useState<{
+    fileName: string;
+    fileType: string;
+    requiredDocument: string;
+    validation: DocumentValidationResult;
+  } | null>(null);
   const [uploadConfirmedName, setUploadConfirmedName] = useState<string | null>(null);
   const pickerRef = useRef<HTMLInputElement | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -635,6 +641,14 @@ export const VaultScreen: React.FC = () => {
       toast.success(
         res.data?.validation?.userMessage || 'Document uploaded for verification!'
       );
+      if (res.data?.validation) {
+        setLastAcceptedResult({
+          fileName: uploadedName,
+          fileType: mimeType === 'application/pdf' ? 'PDF' : mimeType.replace('image/', '').toUpperCase(),
+          requiredDocument: category,
+          validation: res.data.validation,
+        });
+      }
       setUploadConfirmedName(uploadedName);
       if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
       confirmTimerRef.current = setTimeout(() => setUploadConfirmedName(null), 4000);
@@ -1266,6 +1280,54 @@ export const VaultScreen: React.FC = () => {
             </div>
           </div>
 
+          {/* Structured Upload Result Summary Card for Accepted Uploads */}
+          {!uploadOpen && lastAcceptedResult && (
+            <LiquidGlassCard
+              data-testid="vault-accepted-result"
+              className="p-3.5 border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50/85 dark:bg-emerald-950/30 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-300 shrink-0" />
+                  <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-100">
+                    {lastAcceptedResult.validation.statusLabel || 'ACCEPTED FOR STAFF REVIEW'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLastAcceptedResult(null)}
+                  className="text-[10px] font-bold text-emerald-800/70 dark:text-emerald-200/70 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px] bg-white/80 dark:bg-black/25 rounded-xl p-2 border border-emerald-200/70 dark:border-emerald-800/50">
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Required Document:</span>
+                <span className="text-emerald-950 dark:text-emerald-100 font-bold truncate">
+                  {lastAcceptedResult.validation.requiredDocument || lastAcceptedResult.requiredDocument}
+                </span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Detected Document:</span>
+                <span className="text-emerald-950 dark:text-emerald-100 font-bold truncate">
+                  {lastAcceptedResult.validation.detectedCategory}
+                </span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">File Type:</span>
+                <span className="text-emerald-950 dark:text-emerald-100 font-bold">{lastAcceptedResult.fileType}</span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Content Recognition:</span>
+                <span className="text-emerald-700 dark:text-emerald-300 font-extrabold">
+                  {lastAcceptedResult.validation.contentRecognition || 'Passed'}
+                </span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Requirement Match:</span>
+                <span className="text-emerald-700 dark:text-emerald-300 font-extrabold uppercase">
+                  {lastAcceptedResult.validation.documentMatch || 'passed'}
+                </span>
+                <span className="text-emerald-900/70 dark:text-emerald-200/70 font-semibold">Readability:</span>
+                <span className="text-emerald-950 dark:text-emerald-100 font-bold">
+                  {lastAcceptedResult.validation.readability || 'Good'}
+                </span>
+              </div>
+            </LiquidGlassCard>
+          )}
+
           {/* Actionable Validation Feedback Banner (when a scanned upload is rejected or needs resubmission) */}
           {!uploadOpen && validationFeedback && (
             <LiquidGlassCard className="p-3.5 border-rose-300/80 dark:border-rose-800/60 bg-rose-50/90 dark:bg-rose-950/35 space-y-2">
@@ -1273,9 +1335,10 @@ export const VaultScreen: React.FC = () => {
                 <AlertCircle className="h-4.5 w-4.5 text-rose-600 dark:text-rose-300 shrink-0 mt-0.5" />
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-xs font-extrabold text-rose-800 dark:text-rose-200">
-                    {validationFeedback.validation?.verificationStatus === 'needs_resubmission'
-                      ? 'Needs Resubmission — Unreadable Document'
-                      : 'REJECTED — Wrong Document Uploaded'}
+                    {validationFeedback.validation?.statusLabel ||
+                      (validationFeedback.validation?.verificationStatus === 'needs_resubmission'
+                        ? 'NEEDS RESUBMISSION'
+                        : 'REJECTED — WRONG DOCUMENT TYPE')}
                   </p>
                   <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px] bg-white/75 dark:bg-black/25 rounded-xl p-2 border border-rose-200/70 dark:border-rose-800/50">
                     <span className="text-rose-900/70 dark:text-rose-200/70 font-semibold">Uploaded File:</span>
@@ -1653,9 +1716,10 @@ export const VaultScreen: React.FC = () => {
                   <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-300 shrink-0 mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-extrabold text-rose-800 dark:text-rose-200">
-                      {validationFeedback.validation?.verificationStatus === 'needs_resubmission'
-                        ? 'Needs Resubmission — Unreadable Document'
-                        : 'REJECTED — Wrong Document Uploaded'}
+                      {validationFeedback.validation?.statusLabel ||
+                        (validationFeedback.validation?.verificationStatus === 'needs_resubmission'
+                          ? 'NEEDS RESUBMISSION'
+                          : 'REJECTED — WRONG DOCUMENT TYPE')}
                     </p>
                   </div>
                 </div>

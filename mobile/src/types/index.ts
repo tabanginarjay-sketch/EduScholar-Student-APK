@@ -141,6 +141,10 @@ export interface DocumentValidationResult {
     | 'needs_resubmission'
     | 'rejected'
     | 'verified';
+  statusLabel?: string;
+  contentRecognition?: 'Passed' | 'Failed' | 'Uncertain';
+  readability?: 'Good' | 'Fair' | 'Unreadable';
+  ocrEngine?: string;
   requiredDocument?: string;
   detectedContent?: string;
   documentMatch?: 'passed' | 'failed' | 'uncertain';
