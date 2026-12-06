@@ -37,6 +37,7 @@ router.get('/:id/history', authMiddleware, documentController.getDocumentHistory
 router.get('/:id', authMiddleware, documentController.getDocumentById);
 router.post('/', authMiddleware, documentController.createDocument);
 router.patch('/:id/feedback', authMiddleware, documentController.reviewDocumentFeedback);
+router.patch('/:id/category', authMiddleware, documentController.updateDocumentCategory);
 router.post('/:id/resubmit', authMiddleware, documentController.resubmitVaultDocument);
 router.delete('/:id', authMiddleware, documentController.deleteDocument);
 

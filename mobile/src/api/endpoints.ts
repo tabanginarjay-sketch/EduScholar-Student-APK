@@ -312,6 +312,12 @@ export const getDocumentHistory = (id: string | number) =>
     }>;
   }>(`/documents/${encodeURIComponent(String(id))}/history`);
 
+export const updateVaultDocumentCategory = (id: string | number, category: string) =>
+  api.patch<{ success: boolean; document: any }>(
+    `/documents/${encodeURIComponent(String(id))}/category`,
+    { category }
+  );
+
 export const deleteVaultDocument = (id: string) => api.delete(`/documents/${id}`);
 
 // Digital Scholar ID & Registry

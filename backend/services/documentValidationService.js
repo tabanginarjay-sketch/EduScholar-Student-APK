@@ -12,9 +12,16 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const {
   VISION_CONFIDENCE_THRESHOLD,
+  decodeImageToRgba,
   analyzeImagePixels,
   analyzeWithGeminiVision,
 } = require('./documentVisualService');
+const {
+  extractStructuredFields,
+  compareWithStudentProfile,
+  inspectDocumentForensics,
+  inspectDocumentQrCode,
+} = require('./documentForensicsService');
 
 const MAX_DOCUMENT_BYTES = Number(process.env.MAX_DOCUMENT_BYTES || 10 * 1024 * 1024); // 10 MB default
 const MIN_DOCUMENT_BYTES = 64;
@@ -664,7 +671,45 @@ function validateUploadedDocumentCore({
     };
   }
 
-  // 3. Magic-byte format verification
+  // 3. Magic-byte format verification (with explicit helpful HEIC/HEIF detection)
+  const isHeicMagic =
+    buffer.length >= 12 &&
+    buffer.subarray(4, 8).toString('ascii') === 'ftyp' &&
+    /heic|heix|hevc|mif1|msf1/i.test(buffer.subarray(8, 12).toString('ascii'));
+  if (isHeicMagic) {
+    return {
+      accepted: false,
+      verificationStatus: 'rejected',
+      requiredDocument: expected.label,
+      detectedContent: 'HEIC / HEIF Image (Unconverted)',
+      documentMatch: 'failed',
+      visionProvider: 'local-file-integrity',
+      detectedFormat: 'heic',
+      verifiedMimeType: 'image/heic',
+      safeFilename: null,
+      fileHash,
+      byteSize,
+      detectedCategory: 'Unrecognized / Not a Document',
+      detectionConfidence: 0,
+      qualityScore: 0,
+      ocrSummary: '',
+      checks: buildValidationChecks({
+        fileIntegrity: { passed: false, status: 'failed', format: 'heic', byteSize, reason: 'Raw HEIC requires on-device conversion to JPEG/PDF.' },
+        requirementMatching: { passed: false, status: 'failed', requiredCategory: expected.label, detectedCategory: 'Unrecognized / Not a Document' },
+      }),
+      issues: [
+        {
+          code: 'heic_conversion_needed',
+          severity: 'error',
+          message: 'Your browser could not automatically convert this HEIC photo to JPEG.',
+          fixHint: 'Use the built-in Document Scanner or export the photo as JPG, PNG, or PDF and upload again.',
+        },
+      ],
+      flags,
+      userMessage: 'This HEIC photo could not be decoded on your device. Please use the built-in Document Scanner or upload a JPG, PNG, or PDF copy.',
+    };
+  }
+
   const detectedFormat = detectMagicFormat(buffer);
   if (!detectedFormat) {
     return {
@@ -1417,7 +1462,92 @@ function validateUploadedDocumentCore({
     flags.warnings.push('Document type confidence is moderate; routed for authorized staff visual verification.');
   }
 
-  // STAGE 7: Cautious Authenticity & Consistency Screening (NEVER auto-verifies!)
+  // STAGE 7: Structured OCR Field Extraction, Forensics, QR/Signature & Authenticity Screening
+  const extractedFields = extractStructuredFields(extractedText, expected.family);
+  const profileComparison = compareWithStudentProfile(extractedFields, extractedText, studentProfile);
+  const forensics = inspectDocumentForensics(buffer, detectedFormat, flags.pageCount || 1);
+
+  let qrRgba = null;
+  let qrWidth = 0;
+  let qrHeight = 0;
+  if (detectedFormat === 'jpeg' || detectedFormat === 'png') {
+    const fullDecoded = decodeImageToRgba(buffer, detectedFormat);
+    if (fullDecoded && fullDecoded.width * fullDecoded.height <= 4_000_000) {
+      qrRgba = fullDecoded.data;
+      qrWidth = fullDecoded.width;
+      qrHeight = fullDecoded.height;
+    }
+  }
+  const qrVerification = inspectDocumentQrCode({
+    rgba: qrRgba,
+    width: qrWidth,
+    height: qrHeight,
+    extractedText,
+  });
+
+  if (extractedFields.dateIssue) {
+    needsManualReview = true;
+    issues.push({
+      code: extractedFields.dateIssue.code,
+      severity: 'warning',
+      message: extractedFields.dateIssue.message,
+      fixHint: 'Upload a current-term official document with a valid issue date.',
+    });
+    qualityScore = Math.max(45, qualityScore - 10);
+  }
+
+  if (extractedFields.missingFields.length > 0) {
+    needsManualReview = true;
+    issues.push({
+      code: 'missing_required_fields',
+      severity: 'warning',
+      message: `Expected document fields not clearly detected: ${extractedFields.missingFields.join(', ')}.`,
+      fixHint: 'Ensure the full page is visible and legible so staff can confirm all details.',
+    });
+  }
+
+  if (profileComparison.schoolChecked && profileComparison.schoolMatched === false) {
+    needsManualReview = true;
+    issues.push({
+      code: 'school_name_mismatch',
+      severity: 'warning',
+      message: `Detected school (${extractedFields.schoolName}) differs from your profile school.`,
+      fixHint: 'Update your profile school or confirm with QCYDO staff during review.',
+    });
+  }
+
+  if (forensics.findings.length > 0) {
+    needsManualReview = true;
+    issues.push(...forensics.findings);
+    qualityScore = Math.max(40, qualityScore - 12);
+  }
+
+  if (qrVerification.finding) {
+    needsManualReview = true;
+    issues.push(qrVerification.finding);
+  }
+
+  flags.extractedFields = {
+    schoolName: extractedFields.schoolName,
+    academicYear: extractedFields.academicYear,
+    semester: extractedFields.semester,
+    documentReferenceNumber: extractedFields.documentReferenceNumber,
+    documentDate: extractedFields.documentDate,
+    hasDateOfBirth: extractedFields.hasDateOfBirth,
+    missingFields: extractedFields.missingFields,
+  };
+  flags.profileComparison = profileComparison;
+  flags.forensics = forensics.metadata;
+  flags.qrVerification = {
+    found: qrVerification.found,
+    url: qrVerification.url,
+    referenceCode: qrVerification.referenceCode,
+    issuerDomain: qrVerification.issuerDomain,
+    issuerDomainVerified: qrVerification.issuerDomainVerified,
+    status: qrVerification.status,
+    note: qrVerification.note,
+  };
+
   if (existingHashMatch) {
     needsManualReview = true;
     flags.duplicateOfId = existingHashMatch.id;
@@ -1459,23 +1589,7 @@ function validateUploadedDocumentCore({
       ? `Uploaded (${detectedContent}) and routed for manual QCYDO staff review.`
       : `Document checks passed (${detectedContent}). Accepted for authorized QCYDO staff verification.`;
 
-  return {
-    accepted: true,
-    verificationStatus,
-    requiredDocument: expected.label,
-    detectedContent,
-    documentMatch,
-    visionProvider,
-    detectedFormat,
-    verifiedMimeType,
-    safeFilename,
-    fileHash,
-    byteSize,
-    detectedCategory: classified.label,
-    detectionConfidence: classified.confidence,
-    qualityScore,
-    ocrSummary,
-    checks: buildValidationChecks({
+  const checks = buildValidationChecks({
       fileIntegrity: fileIntegrityCheck,
       visualRecognition: visualCheck,
       documentTypeRecognition: {
@@ -1496,6 +1610,7 @@ function validateUploadedDocumentCore({
         status: extractedText ? 'passed' : 'no_text_layer',
         hasText: Boolean(extractedText),
         summary: ocrSummary,
+        extractedFields: flags.extractedFields,
       },
       imageQuality: {
         passed: qualityScore >= 60,
@@ -1504,13 +1619,63 @@ function validateUploadedDocumentCore({
         resolution: flags.dimensions,
       },
       authenticityScreening: {
-        passed: !existingHashMatch && (!nameCheck.checked || nameCheck.matched),
-        status: existingHashMatch || (nameCheck.checked && !nameCheck.matched) ? 'flagged' : 'clear',
+        passed:
+          !existingHashMatch &&
+          (!nameCheck.checked || nameCheck.matched) &&
+          forensics.findings.length === 0 &&
+          !extractedFields.dateIssue &&
+          !qrVerification.finding,
+        status:
+          existingHashMatch ||
+          (nameCheck.checked && !nameCheck.matched) ||
+          forensics.findings.length > 0 ||
+          extractedFields.dateIssue ||
+          qrVerification.finding
+            ? 'flagged'
+            : 'clear',
         duplicateDetected: Boolean(existingHashMatch),
         nameMatched: nameCheck.checked ? nameCheck.matched : null,
+        schoolMatched: profileComparison.schoolMatched,
+        editorSoftware: forensics.metadata.editorSoftware,
+        digitalSignaturePresent: forensics.metadata.digitalSignature.present,
+        qrFound: qrVerification.found,
+        qrIssuerVerified: qrVerification.issuerDomainVerified,
         note: 'Automated screening assists staff review only and cannot prove document authenticity.',
       },
-    }),
+    });
+  checks.qrAndSignature = {
+    passed: qrVerification.found ? qrVerification.issuerDomainVerified : true,
+    status: qrVerification.found
+      ? qrVerification.status
+      : forensics.metadata.digitalSignature.present
+      ? 'signature_present_unvalidated'
+      : 'none',
+    qr: flags.qrVerification,
+    digitalSignature: forensics.metadata.digitalSignature,
+  };
+
+  return {
+    accepted: true,
+    verificationStatus,
+    reviewBucket: 'NEEDS REVIEW',
+    requiredDocument: expected.label,
+    detectedContent,
+    documentMatch,
+    visionProvider,
+    detectedFormat,
+    verifiedMimeType,
+    safeFilename,
+    fileHash,
+    byteSize,
+    detectedCategory: classified.label,
+    detectionConfidence: classified.confidence,
+    qualityScore,
+    ocrSummary,
+    extractedFields: flags.extractedFields,
+    profileComparison,
+    forensics: forensics.metadata,
+    qrVerification: flags.qrVerification,
+    checks,
     issues,
     flags,
     userMessage,
@@ -1527,29 +1692,39 @@ async function validateUploadedDocumentAsync(options) {
   const detectedFormat = detectMagicFormat(buffer);
 
   let visionResult = options?.visionResult || null;
+  let visionErrorWarning = null;
   if (!visionResult && (detectedFormat === 'jpeg' || detectedFormat === 'png')) {
     const mimeType = FORMAT_TO_MIME[detectedFormat];
-    if (typeof visionAnalyzer === 'function') {
-      visionResult = await visionAnalyzer({
-        buffer,
-        mimeType,
-        expectedCategory,
-        allowedCategories,
-      });
-    } else {
-      visionResult = await analyzeWithGeminiVision({
-        buffer,
-        mimeType,
-        expectedCategory,
-        allowedCategories,
-      });
+    try {
+      if (typeof visionAnalyzer === 'function') {
+        visionResult = await visionAnalyzer({
+          buffer,
+          mimeType,
+          expectedCategory,
+          allowedCategories,
+        });
+      } else {
+        visionResult = await analyzeWithGeminiVision({
+          buffer,
+          mimeType,
+          expectedCategory,
+          allowedCategories,
+        });
+      }
+    } catch {
+      visionResult = null;
+      visionErrorWarning = 'External vision/OCR service temporarily unavailable; local screening completed.';
     }
   }
 
-  return validateUploadedDocumentCore({
+  const out = validateUploadedDocumentCore({
     ...options,
     visionResult,
   });
+  if (visionErrorWarning && out?.flags?.warnings) {
+    out.flags.warnings.push(visionErrorWarning);
+  }
+  return out;
 }
 
 function computeFileHashFromPayload(fileData) {

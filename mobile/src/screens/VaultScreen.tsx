@@ -30,6 +30,7 @@ import {
   getScholarships,
   uploadVaultDocument,
   resubmitVaultDocument,
+  updateVaultDocumentCategory,
   deleteVaultDocument,
 } from '../api/endpoints';
 import type { VaultDocument, ScholarshipProgram, DocumentValidationResult } from '../types';
@@ -80,13 +81,8 @@ const DocumentScannerModal = lazy(() =>
 );
 
 const CATEGORIES = [
-  'Valid School ID / Resident ID',
-  'Barangay Certificate of Residency',
   'Certificate of Registration (COR)',
-  'Certificate of Grades (COG) / Transcript',
-  'Proof of Income / Indigency',
-  'Endorsement / Recommendation Letter',
-  'Supporting Document',
+  'Valid School ID / Resident ID',
 ] as const;
 
 interface ChecklistSpec {
@@ -99,101 +95,25 @@ interface ChecklistSpec {
 
 const DEFAULT_CHECKLIST: ChecklistSpec[] = [
   {
-    id: 'qcid',
-    label: 'QCitizen ID or Valid School ID',
+    id: 'cor',
+    label: 'Certificate of Registration (COR)',
+    category: 'Certificate of Registration (COR)',
+    instruction:
+      'Official Registrar-certified Certificate of Registration (COR) showing your enrolled units and current term.',
+    keywords: /cor|certificate of registration|registration|enrollment/i,
+  },
+  {
+    id: 'school-id',
+    label: 'School ID',
     category: 'Valid School ID / Resident ID',
     instruction:
-      'Clear front photo showing your full name, photo, and Quezon City / school ID number.',
-    keywords: /qcitizen|school id|valid id|resident id|student id|qc id/i,
-  },
-  {
-    id: 'residency',
-    label: 'Barangay Certificate of Residency',
-    category: 'Barangay Certificate of Residency',
-    instruction:
-      'Recent Quezon City Barangay Clearance or Certificate of Residency with official seal.',
-    keywords: /barangay|residency|voter/i,
-  },
-  {
-    id: 'cor-cog',
-    label: 'Official Grades (COG) & Enrollment (COR)',
-    category: 'Certificate of Grades (COG) / Transcript',
-    instruction:
-      'Registrar-certified Certificate of Registration or Grade Report showing GWA and units.',
-    keywords: /grade|cog|cor|registration|transcript|enrollment|tor/i,
-  },
-  {
-    id: 'income',
-    label: 'Proof of Income / Indigency',
-    category: 'Proof of Income / Indigency',
-    instruction:
-      'Latest BIR ITR, Certificate of Indigency, or 4Ps Pantawid ID from Barangay/DSWD.',
-    keywords: /income|indigency|itr|tax|4ps|financial/i,
+      'Clear front photo of your valid School ID showing your full name, photo, and student ID number.',
+    keywords: /school id|student id|valid id|qcitizen|resident id|qc id/i,
   },
 ];
 
-function buildChecklistForProgram(program: ScholarshipProgram | null): ChecklistSpec[] {
-  const reqDocs: Array<{ title: string; description?: string }> = Array.isArray(
-    program?.required_documents
-  )
-    ? program.required_documents
-      .map((item) => {
-        if (typeof item === 'string') {
-          return { title: item.trim() };
-        }
-        const title = (item?.label || item?.name || '').trim();
-        const description =
-          typeof item?.description === 'string' ? item.description.trim() : undefined;
-        return { title, description };
-      })
-      .filter((x) => x.title.length > 0)
-    : [];
-
-  if (reqDocs.length === 0) return DEFAULT_CHECKLIST;
-
-  return reqDocs.map((reqItem, idx) => {
-    const t = reqItem.title;
-    const matchedDefault = DEFAULT_CHECKLIST.find((d) => d.keywords.test(t));
-    if (matchedDefault) {
-      return {
-        id: `prog-req-${idx}`,
-        label: t,
-        category: matchedDefault.category,
-        instruction: reqItem.description || matchedDefault.instruction,
-        keywords: matchedDefault.keywords,
-      };
-    }
-    const tokens = t
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .split(/\s+/)
-      .filter(
-        (w: string) =>
-          w.length >= 4 &&
-          !['with', 'from', 'your', 'copy', 'latest', 'official', 'proof'].includes(w)
-      );
-    const rx =
-      tokens.length > 0
-        ? new RegExp(tokens.slice(0, 4).join('|'), 'i')
-        : new RegExp(t.slice(0, 12), 'i');
-    const inferredCat = /endorsement|recommend|dean|coach/i.test(t)
-      ? 'Endorsement / Recommendation Letter'
-      : /cor|registration|enroll/i.test(t)
-        ? 'Certificate of Registration (COR)'
-        : /grade|tor|transcript|cog/i.test(t)
-          ? 'Certificate of Grades (COG) / Transcript'
-          : 'Supporting Document';
-
-    return {
-      id: `prog-req-${idx}`,
-      label: t,
-      category: inferredCat,
-      instruction:
-        reqItem.description ||
-        `Upload a clear, complete scan of your ${t} with all 4 corners visible.`,
-      keywords: rx,
-    };
-  });
+function buildChecklistForProgram(_program: ScholarshipProgram | null): ChecklistSpec[] {
+  return DEFAULT_CHECKLIST;
 }
 
 function formatSize(bytes: number): string {
@@ -202,12 +122,12 @@ function formatSize(bytes: number): string {
 }
 
 const VERIFICATION_STAGES = [
-  'Checking file...',
-  'Reading document...',
-  'Identifying document type...',
+  'Uploading file...',
+  'Scanning document...',
+  'Running OCR & QR check...',
   'Matching scholarship requirement...',
-  'Checking readability...',
-  'Verification completed.',
+  'Screening authenticity & quality...',
+  'Verification checklist ready.',
 ] as const;
 
 type ChecklistState = 'approved' | 'pending' | 'submitted' | 'rejected' | 'missing';
@@ -1520,14 +1440,10 @@ export const VaultScreen: React.FC = () => {
                               isSuperseded
                                 ? 'Replaced'
                                 : doc.status === 'verified'
-                                  ? 'Verified'
+                                  ? 'VERIFIED'
                                   : doc.status === 'rejected'
-                                    ? 'Rejected'
-                                    : doc.verification_status === 'needs_manual_review'
-                                      ? 'Manual Review'
-                                      : doc.verification_status === 'accepted_for_review'
-                                        ? 'For Review'
-                                        : 'Pending'
+                                    ? 'REJECTED'
+                                    : 'NEEDS REVIEW'
                             }
                             tone={
                               isSuperseded
@@ -1536,9 +1452,7 @@ export const VaultScreen: React.FC = () => {
                                   ? 'success'
                                   : doc.status === 'rejected'
                                     ? 'danger'
-                                    : doc.verification_status === 'accepted_for_review'
-                                      ? 'info'
-                                      : 'warning'
+                                    : 'warning'
                             }
                           />
                           <span
@@ -1571,6 +1485,40 @@ export const VaultScreen: React.FC = () => {
                           <div className="p-2.5 rounded-xl text-[11px] leading-relaxed bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border border-amber-200/70 dark:border-amber-800/50">
                             <strong>Screening Note: </strong>
                             {doc.validation_flags!.issues![0].message}
+                          </div>
+                        )}
+
+                      {doc.source === 'vault' &&
+                        doc.status === 'pending' &&
+                        doc.verification_status === 'needs_manual_review' && (
+                          <div
+                            className="flex items-center gap-2 pt-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <label className="text-[10px] font-bold text-muted shrink-0">
+                              Category:
+                            </label>
+                            <select
+                              aria-label={`Manual category for ${doc.name}`}
+                              value={doc.category}
+                              onChange={async (e) => {
+                                const nextCat = e.target.value;
+                                try {
+                                  await updateVaultDocumentCategory(doc.id, nextCat);
+                                  toast.success(`Category updated to ${nextCat} (routed for staff review).`);
+                                  await load();
+                                } catch {
+                                  toast.error('Could not update document category right now.');
+                                }
+                              }}
+                              className="flex-1 h-7 px-2 rounded-lg bg-background border border-border text-[10.5px] font-semibold text-foreground"
+                            >
+                              {CATEGORIES.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         )}
                     </LiquidGlassCard>
@@ -1613,7 +1561,7 @@ export const VaultScreen: React.FC = () => {
             <input
               ref={pickerRef}
               type="file"
-              accept="application/pdf,image/*"
+              accept="application/pdf,image/*,.heic,.heif"
               className="hidden"
               onChange={(e) => handleFileChosen(e.target.files?.[0] || null)}
             />
@@ -1771,17 +1719,37 @@ export const VaultScreen: React.FC = () => {
             {uploading && uploadProgress > 0 && (
               <div
                 data-testid="vault-verification-progress"
-                className="p-2.5 rounded-2xl bg-blue-50/85 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/50 space-y-1.5"
+                className="relative overflow-hidden p-3 rounded-2xl bg-blue-50/90 dark:bg-blue-950/45 border border-blue-200/80 dark:border-blue-800/50 space-y-2"
               >
                 <div className="flex items-center justify-between text-[11px] font-bold text-primary">
-                  <span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ScanLine className="h-3.5 w-3.5 animate-pulse" />
                     {VERIFICATION_STAGES[
                       Math.max(0, Math.min(VERIFICATION_STAGES.length - 1, verificationStageIdx))
-                    ] || 'Checking file...'}
+                    ] || 'Scanning document...'}
                   </span>
                   <span className="tabular-nums">{uploadProgress}%</span>
                 </div>
                 <AnimatedProgressBar percent={uploadProgress} colorClass="bg-primary" />
+                <div className="grid grid-cols-3 gap-1 pt-0.5 text-[9.5px] font-bold">
+                  {[
+                    { label: 'File Scan', min: 1 },
+                    { label: 'OCR & QR', min: 2 },
+                    { label: 'Screening', min: 4 },
+                  ].map((step) => (
+                    <span
+                      key={step.label}
+                      className={`px-1.5 py-0.5 rounded-md text-center ${
+                        verificationStageIdx >= step.min
+                          ? 'bg-primary/15 text-primary'
+                          : 'bg-surface-2 text-muted'
+                      }`}
+                    >
+                      {verificationStageIdx >= step.min ? '✓ ' : '• '}
+                      {step.label}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 

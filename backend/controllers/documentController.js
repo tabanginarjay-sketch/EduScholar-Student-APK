@@ -43,20 +43,24 @@ function formatFileSize(bytes) {
 
 async function getStudentProfileForValidation(user) {
   const fallback = {
+    id: user?.id,
     name: user?.name || '',
     studentId: user?.student_id || '',
+    school: user?.department || '',
   };
   if (!user?.id) return fallback;
   try {
     const res = await pool.query(
-      'SELECT name, student_id FROM users WHERE id = $1 LIMIT 1',
+      'SELECT id, name, student_id, department FROM users WHERE id = $1 LIMIT 1',
       [user.id]
     );
     const row = res.rows[0];
     if (!row) return fallback;
     return {
+      id: row.id || fallback.id,
       name: row.name || fallback.name,
       studentId: row.student_id || fallback.studentId,
+      school: row.department || fallback.school,
     };
   } catch {
     return fallback;
@@ -588,6 +592,54 @@ const getDocumentHistory = async (req, res) => {
   }
 };
 
+// @desc   Manual document category reclassification when automatic recognition is uncertain
+// @route  PATCH /api/documents/:id/category
+const updateDocumentCategory = async (req, res) => {
+  try {
+    await documentModel.ensureDocumentFeedbackColumns();
+    const existing = await documentModel.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Document not found.' });
+    }
+    if (req.user.role === 'student' && existing.user_id !== req.user.id) {
+      return res.status(403).json({ message: 'You can only update your own documents.' });
+    }
+    if (existing.status === 'verified') {
+      return res.status(400).json({ message: 'Verified documents cannot be reclassified.' });
+    }
+
+    const nextCategory = String(req.body?.category || '').trim().slice(0, 95);
+    if (!nextCategory) {
+      return res.status(400).json({ message: 'A valid document category is required.' });
+    }
+
+    const updated = await documentModel.updateCategory(existing.id, nextCategory);
+
+    try {
+      const auditLogModel = require('../models/auditLogModel');
+      await auditLogModel.recordAuditLog({
+        actorId: req.user.email || String(req.user.id),
+        actorRole: req.user.role || 'student',
+        action: 'DOCUMENT_CATEGORY_UPDATED',
+        previousState: existing.category,
+        newState: nextCategory,
+        entityType: 'document',
+        entityId: String(existing.id),
+        rationale: `Manual classification updated from "${existing.category}" to "${nextCategory}" (routed for staff review)`,
+        ipAddress: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+      });
+    } catch (auditErr) {
+      console.warn('[documentController] Category update audit warning:', auditErr.message);
+    }
+
+    res.json({ success: true, document: updated });
+  } catch (error) {
+    console.error('[documentController] updateDocumentCategory error:', error);
+    res.status(500).json({ message: 'Server error updating document category' });
+  }
+};
+
 // @desc   Delete a document (owner or admin only)
 // @route  DELETE /api/documents/:id
 const deleteDocument = async (req, res) => {
@@ -612,6 +664,7 @@ module.exports = {
   getDocumentHistory,
   createDocument,
   reviewDocumentFeedback,
+  updateDocumentCategory,
   resubmitVaultDocument,
   deleteDocument,
 };

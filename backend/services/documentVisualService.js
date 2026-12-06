@@ -459,6 +459,7 @@ async function analyzeWithGeminiVision({
 
 module.exports = {
   VISION_CONFIDENCE_THRESHOLD,
+  decodeImageToRgba,
   analyzeImagePixels,
   analyzeWithGeminiVision,
 };

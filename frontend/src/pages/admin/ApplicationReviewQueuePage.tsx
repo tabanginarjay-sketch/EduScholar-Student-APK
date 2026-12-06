@@ -1041,6 +1041,51 @@ export const ApplicationReviewQueuePage: React.FC<ApplicationReviewQueuePageProp
                               </p>
                             )}
 
+                            {(vdoc.validation_flags?.extractedFields ||
+                              vdoc.validation_flags?.qrVerification?.found ||
+                              vdoc.validation_flags?.forensics?.digitalSignature?.present ||
+                              vdoc.validation_flags?.forensics?.editorSoftware) && (
+                              <div className="p-2 rounded-lg bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/60 text-[10px] text-slate-700 dark:text-slate-300 space-y-1">
+                                {vdoc.validation_flags?.extractedFields && (
+                                  <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                                    {vdoc.validation_flags.extractedFields.schoolName && (
+                                      <span><strong>School:</strong> {vdoc.validation_flags.extractedFields.schoolName}</span>
+                                    )}
+                                    {vdoc.validation_flags.extractedFields.academicYear && (
+                                      <span><strong>AY:</strong> {vdoc.validation_flags.extractedFields.academicYear}</span>
+                                    )}
+                                    {vdoc.validation_flags.extractedFields.semester && (
+                                      <span><strong>Term:</strong> {vdoc.validation_flags.extractedFields.semester}</span>
+                                    )}
+                                    {vdoc.validation_flags.extractedFields.documentReferenceNumber && (
+                                      <span><strong>Ref #:</strong> {vdoc.validation_flags.extractedFields.documentReferenceNumber}</span>
+                                    )}
+                                    {vdoc.validation_flags.extractedFields.documentDate && (
+                                      <span><strong>Date:</strong> {vdoc.validation_flags.extractedFields.documentDate}</span>
+                                    )}
+                                  </div>
+                                )}
+                                {vdoc.validation_flags?.qrVerification?.found && (
+                                  <p>
+                                    <strong>QR Check:</strong>{' '}
+                                    {vdoc.validation_flags.qrVerification.issuerDomainVerified
+                                      ? `Official domain (${vdoc.validation_flags.qrVerification.issuerDomain}) — staff confirmation required`
+                                      : vdoc.validation_flags.qrVerification.note}
+                                  </p>
+                                )}
+                                {vdoc.validation_flags?.forensics?.digitalSignature?.present && (
+                                  <p>
+                                    <strong>Digital Signature:</strong> Present ({vdoc.validation_flags.forensics.digitalSignature.subFilter || 'PDF Sig'}) — CA chain requires manual confirmation
+                                  </p>
+                                )}
+                                {vdoc.validation_flags?.forensics?.editorSoftware && (
+                                  <p className="text-amber-800 dark:text-amber-300">
+                                    <strong>Metadata Indicator:</strong> Editing software ({vdoc.validation_flags.forensics.editorSoftware}) detected — review indicator only
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
                             {vdoc.reviewer_name && (
                               <p className="text-[10px] text-slate-500 dark:text-slate-400">
                                 Last reviewed by <strong>{vdoc.reviewer_name}</strong>

@@ -1,5 +1,14 @@
 // backend/models/documentModel.js
 const { pool } = require('../config/db');
+const { encryptSensitiveText, decryptSensitiveText } = require('../utils/fieldCrypto');
+
+function hydrateDocumentRow(row) {
+  if (!row) return row;
+  if (row.file_data && typeof row.file_data === 'string') {
+    return { ...row, file_data: decryptSensitiveText(row.file_data) };
+  }
+  return row;
+}
 
 let feedbackColsReady = false;
 let feedbackColsPromise = null;
@@ -79,7 +88,7 @@ const findByUser = async (userId) => {
       'SELECT * FROM documents WHERE user_id = $1 ORDER BY upload_date DESC, id DESC',
       [userId]
     );
-    return result.rows;
+    return result.rows.map(hydrateDocumentRow);
   } catch (err) {
     console.error('[documentModel] findByUser error:', err.message);
     return [];
@@ -125,7 +134,7 @@ const findByApplication = async (applicationId) => {
 const findById = async (id) => {
   try {
     const result = await pool.query('SELECT * FROM documents WHERE id = $1', [id]);
-    return result.rows[0];
+    return hydrateDocumentRow(result.rows[0]);
   } catch (err) {
     console.error('[documentModel] findById error:', err.message);
     return null;
@@ -181,7 +190,7 @@ const create = async (data) => {
         data.status || 'pending',
         data.size || '1.2 MB',
         data.file_path || null,
-        data.file_data || null,
+        data.file_data ? encryptSensitiveText(data.file_data) : null,
         data.mime_type || 'application/pdf',
         data.expiry_date || null,
         data.resubmission_of_id || null,
@@ -195,7 +204,7 @@ const create = async (data) => {
         data.safe_filename || null,
       ]
     );
-    return result.rows[0];
+    return hydrateDocumentRow(result.rows[0]);
   } catch (err) {
     console.error('[documentModel] create error:', err.message);
     throw err;
@@ -226,6 +235,19 @@ const updateReviewFeedback = async (id, { status, reviewerFeedback, reviewedBy, 
   return result.rows[0] || null;
 };
 
+const updateCategory = async (id, category) => {
+  await ensureDocumentFeedbackColumns();
+  const result = await pool.query(
+    `UPDATE documents
+     SET category = $2,
+         verification_status = CASE WHEN status = 'verified' THEN 'verified' ELSE 'needs_manual_review' END
+     WHERE id = $1
+     RETURNING *`,
+    [id, String(category).trim().slice(0, 95)]
+  );
+  return hydrateDocumentRow(result.rows[0] || null);
+};
+
 const remove = async (id) => {
   try {
     const result = await pool.query('DELETE FROM documents WHERE id = $1 RETURNING id', [id]);
@@ -246,5 +268,6 @@ module.exports = {
   findDuplicateByHash,
   create,
   updateReviewFeedback,
+  updateCategory,
   remove,
 };

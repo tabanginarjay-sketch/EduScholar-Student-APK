@@ -38,6 +38,35 @@ export interface StaffVaultDocument {
     duplicateOfId?: number | null;
     nameConsistencyChecked?: boolean;
     nameMatched?: boolean | null;
+    extractedFields?: {
+      schoolName?: string | null;
+      academicYear?: string | null;
+      semester?: string | null;
+      documentReferenceNumber?: string | null;
+      documentDate?: string | null;
+      hasDateOfBirth?: boolean;
+      missingFields?: string[];
+    };
+    forensics?: {
+      editorSoftware?: string | null;
+      modifiedAfterCreation?: boolean;
+      distinctFontCount?: number | null;
+      digitalSignature?: {
+        present: boolean;
+        subFilter?: string | null;
+        chainValidated: boolean;
+        note?: string;
+      };
+    };
+    qrVerification?: {
+      found: boolean;
+      url?: string | null;
+      referenceCode?: string | null;
+      issuerDomain?: string | null;
+      issuerDomainVerified?: boolean;
+      status?: string;
+      note?: string;
+    };
     issues?: Array<{
       code: string;
       severity: 'error' | 'warning';

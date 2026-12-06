@@ -325,7 +325,7 @@ describe('Document Validation, Recognition & Screening Service', () => {
   it('11. supports and counts multi-page PDF documents cleanly', () => {
     const multiPagePdf = makeSyntheticPdf({
       pages: 3,
-      text: 'OFFICIAL TRANSCRIPT OF RECORDS (TOR)\nCertificate of Grades (COG)\nStudent Name: Juan Dela Cruz\nGeneral Weighted Average (GWA): 1.45\nRegistrar Certified',
+      text: 'QUEZON CITY UNIVERSITY\nOFFICIAL TRANSCRIPT OF RECORDS (TOR)\nCertificate of Grades (COG)\nStudent Name: Juan Dela Cruz\nGeneral Weighted Average (GWA): 1.45\nRegistrar Certified',
     });
     const rawBuf = Buffer.from(multiPagePdf.split(',')[1], 'base64');
     expect(inspectPdfBuffer(rawBuf).pageCount).toBe(3);
