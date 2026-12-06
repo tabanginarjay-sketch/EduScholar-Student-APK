@@ -1308,21 +1308,17 @@ function validateUploadedDocumentCore({
       };
     }
   } else if (classified.family === 'uncertain' && pixelInfo?.decoded && pixelInfo.isDocumentLike) {
-    if (pixelInfo.visualClass === 'id_card_layout') {
-      classified = {
-        family: 'school_id',
-        label: FAMILY_LABELS.school_id,
-        confidence: pixelInfo.confidence,
-        isUnrelated: false,
-      };
-    } else {
-      classified = {
-        family: 'uncertain',
-        label: 'Printed Document (Pending Staff Category Confirmation)',
-        confidence: pixelInfo.confidence,
-        isUnrelated: false,
-      };
-    }
+    // Never promote an image to a specific document type (like School ID) from aspect ratio alone
+    // when neither OCR text nor multimodal Vision AI confirmed the document category.
+    classified = {
+      family: 'uncertain',
+      label:
+        pixelInfo.visualClass === 'id_card_layout'
+          ? 'Printed Card / Document Layout (Pending Staff Confirmation)'
+          : 'Printed Document Layout (Pending Staff Confirmation)',
+      confidence: Math.min(0.68, pixelInfo.confidence),
+      isUnrelated: false,
+    };
   }
 
   const clearlyUnrelatedFilename =

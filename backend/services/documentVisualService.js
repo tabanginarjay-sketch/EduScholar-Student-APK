@@ -88,6 +88,7 @@ function analyzeImagePixels(buffer, format) {
   const { sw, sh, rgba } = downsampleRgba(width, height, data);
   const total = sw * sh;
   const luma = new Float32Array(total);
+  const satArr = new Float32Array(total);
 
   let sumLuma = 0;
   let brightPixels = 0;
@@ -112,10 +113,11 @@ function analyzeImagePixels(buffer, format) {
     if (y >= 242) brightPixels++;
 
     const { h, s, v } = rgbToHsv(r, g, b);
+    satArr[i] = s;
     // Neutral paper / light card background (low saturation, bright-to-mid luminance)
     if (s <= 0.18 && v >= 0.62) neutralPaperPixels++;
-    // Dark printed ink / text strokes
-    if (y <= 95 && s <= 0.45) darkInkPixels++;
+    // Dark printed ink / text strokes (must be low-saturation dark ink, not vivid red/green fruit)
+    if (y <= 95 && s <= 0.35) darkInkPixels++;
     // High-saturation organic/photo colors
     if (s >= 0.42 && v >= 0.22) {
       highSatPixels++;
@@ -191,7 +193,12 @@ function analyzeImagePixels(buffer, format) {
       const dx = Math.abs(luma[i] - luma[i - 1]);
       if (dx >= 34) {
         sharpTransitions++;
-        if (Math.min(luma[i], luma[i - 1]) < 120 && Math.max(luma[i], luma[i - 1]) > 150) {
+        const darkerIdx = luma[i] <= luma[i - 1] ? i : i - 1;
+        if (
+          Math.min(luma[i], luma[i - 1]) < 110 &&
+          Math.max(luma[i], luma[i - 1]) > 155 &&
+          satArr[darkerIdx] <= 0.35
+        ) {
           rowDarkOnLight++;
         }
       } else if (dx >= 14 && dx < 34) {
@@ -232,8 +239,11 @@ function analyzeImagePixels(buffer, format) {
     contrastStd < 5 && flatRatio > 0.96 ? flatRatio : 0
   );
   const aspectRatio = width / Math.max(1, height);
+  const foregroundRatio = Math.max(0.01, 1 - neutralPaperRatio);
+  const foregroundVividFruitRatio = vividFruitRatio / foregroundRatio;
+  const foregroundHighSatRatio = highSatRatio / foregroundRatio;
 
-  // Classify visual structure honestly
+  // Classify visual structure honestly (never promote studio objects on white backgrounds)
   let visualClass = 'uncertain_document';
   let detectedContent = 'Unrecognized Image';
   let confidence = 0.5;
@@ -245,29 +255,32 @@ function analyzeImagePixels(buffer, format) {
     confidence = 0.96;
     isDocumentLike = false;
   } else if (
-    // Clear printed text lines + paper/card background -> real document or ID card
+    // Clear printed dark-ink text lines + paper/card background + non-vivid foreground
+    darkInkRatio >= 0.015 &&
     textRowRatio >= 0.1 &&
     activeTextBandRuns >= 2 &&
     neutralPaperRatio >= 0.3 &&
-    vividFruitRatio < 0.25 &&
-    highSatRatio < 0.45
+    vividFruitRatio < 0.12 &&
+    foregroundVividFruitRatio < 0.3 &&
+    foregroundHighSatRatio < 0.48
   ) {
     isDocumentLike = true;
     const looksLikeIdAspect = aspectRatio >= 1.25 && aspectRatio <= 1.85;
     if (looksLikeIdAspect && textRowRatio < 0.42) {
       visualClass = 'id_card_layout';
       detectedContent = 'Identification Card Layout';
-      confidence = 0.74;
+      confidence = 0.72;
     } else {
       visualClass = 'document_page_layout';
       detectedContent = 'Printed Document Layout';
-      confidence = 0.76;
+      confidence = 0.74;
     }
   } else if (
     // Blurry document: predominantly paper/card neutral background with faint text bands & low sharpness
     neutralPaperRatio >= 0.42 &&
-    highSatRatio < 0.25 &&
-    vividFruitRatio < 0.12 &&
+    highSatRatio < 0.18 &&
+    vividFruitRatio < 0.08 &&
+    foregroundVividFruitRatio < 0.25 &&
     (softTextRowRatio >= 0.08 || textRowRatio >= 0.04) &&
     laplacianVariance < 32
   ) {
@@ -278,16 +291,19 @@ function analyzeImagePixels(buffer, format) {
   } else {
     // Non-document natural photograph detection (fruits/food, animals/pets, selfies, landscapes)
     const strongFruitOrObject =
-      vividFruitRatio >= 0.14 || (highSatRatio >= 0.22 && textRowRatio < 0.06);
+      vividFruitRatio >= 0.1 ||
+      foregroundVividFruitRatio >= 0.3 ||
+      (highSatRatio >= 0.18 && darkInkRatio < 0.015);
     const strongLandscape =
       (skyRatio >= 0.12 && foliageRatio >= 0.1) ||
       (skyRatio + foliageRatio >= 0.28 && textRowRatio < 0.06);
     const strongPortraitOrSelfie =
       skinRatio >= 0.18 && textRowRatio < 0.06 && neutralPaperRatio < 0.55;
-    const lacksDocumentTextAndPaper =
-      textRowRatio < 0.06 && (neutralPaperRatio < 0.55 || highSatRatio >= 0.16);
+    const lacksDocumentInkAndText =
+      darkInkRatio < 0.015 ||
+      (textRowRatio < 0.06 && (neutralPaperRatio < 0.55 || highSatRatio >= 0.14));
 
-    if (strongFruitOrObject || strongLandscape || strongPortraitOrSelfie || lacksDocumentTextAndPaper) {
+    if (strongFruitOrObject || strongLandscape || strongPortraitOrSelfie || lacksDocumentInkAndText) {
       visualClass = 'non_document_photo';
       isDocumentLike = false;
       if (strongLandscape) {
@@ -296,12 +312,12 @@ function analyzeImagePixels(buffer, format) {
       } else if (strongPortraitOrSelfie) {
         detectedContent = 'Portrait / Selfie Photograph';
         confidence = 0.86;
-      } else if (vividFruitRatio >= 0.14) {
+      } else if (vividFruitRatio >= 0.1 || foregroundVividFruitRatio >= 0.3) {
         detectedContent = 'Colorful Object / Fruit or Food Photo';
-        confidence = 0.9;
+        confidence = 0.92;
       } else {
         detectedContent = 'Non-Document Photograph / Unrelated Image';
-        confidence = 0.84;
+        confidence = 0.86;
       }
     } else {
       visualClass = 'uncertain_document';
@@ -325,6 +341,8 @@ function analyzeImagePixels(buffer, format) {
     darkInkRatio: Number(darkInkRatio.toFixed(3)),
     highSatRatio: Number(highSatRatio.toFixed(3)),
     vividFruitRatio: Number(vividFruitRatio.toFixed(3)),
+    foregroundVividFruitRatio: Number(foregroundVividFruitRatio.toFixed(3)),
+    foregroundHighSatRatio: Number(foregroundHighSatRatio.toFixed(3)),
     skyRatio: Number(skyRatio.toFixed(3)),
     foliageRatio: Number(foliageRatio.toFixed(3)),
     skinRatio: Number(skinRatio.toFixed(3)),

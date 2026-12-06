@@ -178,6 +178,20 @@ const createDocument = async (req, res) => {
         visionAnalyzer: req._visionAnalyzer || null,
       });
 
+      // Safe non-PII diagnostic log (never logs image bytes, OCR text, or student info)
+      console.info(
+        '[documentController] validation:',
+        JSON.stringify({
+          route: 'POST /api/documents',
+          validationVersion: '2026.12.06-v2',
+          visionProvider: validation.visionProvider,
+          accepted: validation.accepted,
+          verificationStatus: validation.verificationStatus,
+          documentMatch: validation.documentMatch,
+          detectedCategory: validation.detectedCategory,
+        })
+      );
+
       if (!validation.accepted) {
         try {
           const auditLogModel = require('../models/auditLogModel');
