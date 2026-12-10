@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
+    target: 'chrome80',
+    cssTarget: 'chrome80',
     sourcemap: false,
     outDir: 'dist',
     rollupOptions: {

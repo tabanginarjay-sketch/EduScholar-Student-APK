@@ -74,15 +74,15 @@ jobs:
       - name: Verify Signed Release APK
         run: |
           APK_PATH="mobile/android/app/build/outputs/apk/release/app-release.apk"
-          cp "$APK_PATH" "EduScholar-Student-v1.5.0.apk"
-          ls -lh "EduScholar-Student-v1.5.0.apk"
+          cp "$APK_PATH" "EduScholar-Student-v1.5.1.apk"
+          ls -lh "EduScholar-Student-v1.5.1.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$APKSIGNER" verify --print-certs "EduScholar-Student-v1.5.0.apk"
+          "$APKSIGNER" verify --print-certs "EduScholar-Student-v1.5.1.apk"
 
       - name: Upload EduScholar Student Signed Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: EduScholar-Student-Release-APK
-          path: EduScholar-Student-v1.5.0.apk
+          path: EduScholar-Student-v1.5.1.apk
           if-no-files-found: error
           retention-days: 30
