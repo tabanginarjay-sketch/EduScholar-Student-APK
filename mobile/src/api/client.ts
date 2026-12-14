@@ -61,7 +61,8 @@ function buildGetKey(url: string, config?: AxiosRequestConfig): string {
 
 const api = axios.create({
   baseURL: resolveApiBaseUrl(),
-  headers: { 'Content-Type': 'application/json' },
+  // X-EduScholar-Client tells the backend this is the student app, so it refuses staff/admin accounts (web-only).
+  headers: { 'Content-Type': 'application/json', 'X-EduScholar-Client': 'student-mobile' },
   timeout: 15000,
 });
 
