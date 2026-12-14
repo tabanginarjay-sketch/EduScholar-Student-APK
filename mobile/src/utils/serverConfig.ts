@@ -2,8 +2,9 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
 const STORAGE_KEY = 'eduscholar_mobile_api_origin';
-// Production cloud HTTPS backend (can be overridden anytime via Settings -> Backend Server)
-const DEFAULT_NATIVE_ORIGIN = 'https://eduscholar-mobile.vercel.app';
+// The shared EduScholar backend that the web portal also uses, so mobile and web read the same data.
+// Can be overridden anytime via Settings -> Backend Server.
+const DEFAULT_NATIVE_ORIGIN = 'https://eduscholar-app.vercel.app';
 
 export function isNativeAndroid(): boolean {
   try {

@@ -102,6 +102,22 @@ describe('Mobile Unit: eight-stage scholarship status & formatting helpers', () 
     });
   });
 
+  it('places web portal workflow statuses at the right stage', () => {
+    expect(resolveEightStageStatus(baseApp('Awaiting School Response'))).toMatchObject({ currentStage: 2, completedStages: 1 });
+    expect(resolveEightStageStatus(baseApp('School Endorsed'))).toMatchObject({ currentStage: 3, completedStages: 2 });
+    expect(resolveEightStageStatus(baseApp('Interview Scheduled'))).toMatchObject({ currentStage: 3 });
+    expect(resolveEightStageStatus(baseApp('On Academic Hold'))).toMatchObject({ isOnHold: true });
+    expect(resolveEightStageStatus(baseApp('Needs Revision'))).toMatchObject({ currentStage: 2, needsAction: true });
+  });
+
+  it('uses the application type from the backend to tell program kinds apart', () => {
+    const job = { ...baseApp('Under Review', undefined, 'Work-Study'), program_name: 'QCU Library Technical Assistant' };
+    expect(resolveEightStageStatus(job).programKind).toBe('Work-study');
+    expect(resolveEightStageStatus({ ...baseApp('Under Review', undefined, 'Bursary'), program_name: 'Emergency Aid' }).programKind).toBe('Bursary');
+    expect(resolveEightStageStatus(baseApp('Under Review', undefined, 'Renewal')).programKind).toBe('Scholarship');
+    expect(resolveEightStageStatus({ ...baseApp('Submitted', undefined, ''), program_name: 'Campus Work-Study Program' }).programKind).toBe('Work-study');
+  });
+
   it('flags rejected, returned-to-fix, and failed-transfer loop-back states cleanly', () => {
     const rejected = resolveEightStageStatus(baseApp('Rejected', 'Did not meet GWA threshold.'));
     expect(rejected.isRejected).toBe(true);
