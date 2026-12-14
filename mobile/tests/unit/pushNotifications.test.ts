@@ -48,6 +48,7 @@ import {
 describe('Mobile Unit: Native Android Push Notifications & Deep-Link Routing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('VITE_ENABLE_NATIVE_FCM', 'true');
     localStorage.clear();
     mocks.listeners.clear();
     mocks.isNativeAndroid.mockReturnValue(true);
@@ -64,7 +65,16 @@ describe('Mobile Unit: Native Android Push Notifications & Deep-Link Routing', (
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     localStorage.clear();
+  });
+
+  it('safely skips native FCM calls when VITE_ENABLE_NATIVE_FCM is not enabled', async () => {
+    vi.stubEnv('VITE_ENABLE_NATIVE_FCM', 'false');
+    const res = await ensureNativePushRegistration({ requestIfNeeded: true });
+    expect(res.status).toBe('unsupported');
+    expect(mocks.pushPlugin.checkPermissions).not.toHaveBeenCalled();
+    expect(mocks.pushPlugin.register).not.toHaveBeenCalled();
   });
 
   it('routes every notification category safely to the matching student screen and blocks admin routes', () => {

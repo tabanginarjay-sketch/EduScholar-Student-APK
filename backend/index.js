@@ -70,6 +70,7 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim())
   : [
       'https://eduscholar-mobile.vercel.app',
+      'https://eduscholar-app.vercel.app',
       'https://eduscholar.up.railway.app',
       'https://eduscholar-6d8o.onrender.com',
       'capacitor://localhost',
@@ -94,7 +95,9 @@ app.use(
       ) {
         return callback(null, origin);
       }
-      return callback(new Error('Origin not allowed by CORS'));
+      // Deny CORS headers cleanly without triggering an unhandled 500 error so
+      // route-level origin checks (e.g. WebAuthn Passkey 400 validation) execute properly.
+      return callback(null, false);
     },
     credentials: true,
   })

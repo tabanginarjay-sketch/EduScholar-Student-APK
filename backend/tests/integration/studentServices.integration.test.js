@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createRequire } from 'node:module';
 
@@ -5,6 +6,27 @@ const require = createRequire(import.meta.url);
 const request = require('supertest');
 const testDb = require('../helpers/testDb');
 const app = require('../../index');
+
+function makeValidCorPdf(variantLabel = 'Official Copy') {
+  const text = [
+    'QUEZON CITY UNIVERSITY',
+    'CERTIFICATE OF REGISTRATION (COR)',
+    `Document Copy: ${variantLabel}`,
+    'Student Name: Synthetic Test Scholar',
+    'Student Number: 2026-0001',
+    'Course: BSIT',
+    'Academic Year: 2026-2027 1st Semester',
+    'Enrolled Subjects: CS101 IT102',
+    'Units Enrolled: 21',
+    'Officially Enrolled',
+  ].join('\n');
+  const escaped = text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const streamBuf = zlib.deflateSync(Buffer.from(`BT /F1 12 Tf 72 720 Td (${escaped}) Tj ET`, 'latin1'));
+  const header = `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n4 0 obj\n<< /Length ${streamBuf.length} /Filter /FlateDecode >>\nstream\n`;
+  const footer = '\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n';
+  const buf = Buffer.concat([Buffer.from(header, 'latin1'), streamBuf, Buffer.from(footer, 'latin1')]);
+  return `data:application/pdf;base64,${buf.toString('base64')}`;
+}
 
 describe('Backend Integration: Student Services (Applications, Vault, Resubmission, Renewal, Registry)', () => {
   const createdUserIds = [];
@@ -106,7 +128,7 @@ describe('Backend Integration: Student Services (Applications, Vault, Resubmissi
         category: 'Certificate of Registration (COR)',
         size: '420 KB',
         mimeType: 'application/pdf',
-        fileData: 'data:application/pdf;base64,JVBERi0xLjQK',
+        fileData: makeValidCorPdf('Initial Registration Copy'),
         status: 'verified', // tamper attempt
       });
     expect(uploadRes.status).toBe(201);
@@ -159,7 +181,7 @@ describe('Backend Integration: Student Services (Applications, Vault, Resubmissi
         category: 'Certificate of Registration (COR)',
         size: '510 KB',
         mimeType: 'application/pdf',
-        fileData: 'data:application/pdf;base64,JVBERi0xLjQK',
+        fileData: makeValidCorPdf('Resubmitted Clear Copy'),
       });
     expect(goodResub.status).toBe(201);
     expect(goodResub.body.document.status).toBe('pending');

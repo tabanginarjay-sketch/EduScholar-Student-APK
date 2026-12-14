@@ -30,7 +30,9 @@ const PUSH_TOKEN_KEY = 'eduscholar_mobile_fcm_token';
 const PUSH_PROMPTED_KEY = 'eduscholar_mobile_push_prompted_v1';
 const DEVICE_ID_KEY = 'eduscholar_mobile_push_device_id';
 // Only invoke native FCM PushNotifications when Firebase google-services.json is bundled
-const NATIVE_FCM_ENABLED = import.meta.env.VITE_ENABLE_NATIVE_FCM === 'true';
+function isNativeFcmEnabled(): boolean {
+  return import.meta.env.VITE_ENABLE_NATIVE_FCM === 'true';
+}
 
 const SAFE_STUDENT_ROUTES = [
   '/home',
@@ -154,7 +156,7 @@ export async function ensureNativePushRegistration(options?: {
   requestIfNeeded?: boolean;
   forcePrompt?: boolean;
 }): Promise<{ status: 'registered' | 'denied' | 'unsupported' | 'skipped' | 'error' }> {
-  if (!isNativeAndroid() || !NATIVE_FCM_ENABLED) return { status: 'unsupported' };
+  if (!isNativeAndroid() || !isNativeFcmEnabled()) return { status: 'unsupported' };
   try {
     const current = await PushNotifications.checkPermissions();
     let receive = current.receive;
@@ -233,7 +235,7 @@ export interface NativePushCallbacks {
 export async function bindNativePushListeners(
   callbacks: NativePushCallbacks
 ): Promise<() => void> {
-  if (!isNativeAndroid() || !NATIVE_FCM_ENABLED) return () => {};
+  if (!isNativeAndroid() || !isNativeFcmEnabled()) return () => {};
 
   const handles: Array<{ remove: () => Promise<void> }> = [];
   const seenNotificationIds = new Set<string>();

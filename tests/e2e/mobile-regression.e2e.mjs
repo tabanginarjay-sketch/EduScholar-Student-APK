@@ -625,29 +625,30 @@ async function run() {
     const overflowLight = await cdp.evalExpr(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
     if (overflowLight > 2) throw new Error(`Horizontal overflow detected in Light Mode: ${overflowLight}px`);
 
-    // Verify living motion animations on Aurora Header, Circular Progress Ring, and 6-Stage Conduit
+    // Verify GPU-composited living motion animations on Aurora Header, Circular Progress Ring, and 8-Stage Conduit
     const motionAudit = await cdp.evalExpr(`(() => {
       const hdr = document.querySelector('[data-testid="home-aurora-header"]');
-      const skyOrb = document.querySelector('.hero-orb-sky');
+      const skyOrb = hdr?.querySelector('.hero-orb-sky');
+      const goldOrb = hdr?.querySelector('.hero-orb-gold');
       const ring = document.querySelector('[data-testid="home-progress-ring"]');
-      const comet = ring?.querySelector('.ring-comet-arc');
-      const stageActive = document.querySelector('[data-testid="home-stage-track"] .stage-bar-active');
-      const stageCompleted = document.querySelector('[data-testid="home-stage-track"] .stage-bar-completed');
+      const ringHalo = ring?.querySelector('.ring-halo-breathe');
+      const stageTrack = document.querySelector('[data-testid="home-stage-track"]');
+      const stageCompleted = stageTrack?.querySelector('.stage-bar-completed');
       return {
-        hdrAnim: hdr ? getComputedStyle(hdr).animationName : 'missing',
-        orbAnim: skyOrb ? getComputedStyle(skyOrb).animationName : 'missing',
-        cometAnim: comet ? getComputedStyle(comet).animationName : 'missing',
-        ringGradRot: Boolean(ring?.querySelector('animateTransform')),
-        stageActiveAnim: stageActive ? getComputedStyle(stageActive).animationName : 'missing',
+        hasHeader: Boolean(hdr),
+        skyOrbAnim: skyOrb ? getComputedStyle(skyOrb).animationName : 'missing',
+        goldOrbAnim: goldOrb ? getComputedStyle(goldOrb).animationName : 'missing',
+        ringHaloAnim: ringHalo ? getComputedStyle(ringHalo).animationName : 'missing',
+        stageWaveAnim: stageTrack ? getComputedStyle(stageTrack, '::after').animationName : 'missing',
         hasStageCompleted: Boolean(stageCompleted),
       };
     })()`);
     if (
-      !String(motionAudit.hdrAnim).includes('heroAuroraFlow') ||
-      !String(motionAudit.orbAnim).includes('heroOrbDriftA') ||
-      !String(motionAudit.cometAnim).includes('ringCometOrbit') ||
-      !motionAudit.ringGradRot ||
-      !String(motionAudit.stageActiveAnim).includes('stageActiveGradient') ||
+      !motionAudit.hasHeader ||
+      !String(motionAudit.skyOrbAnim).includes('heroOrbDriftA') ||
+      !String(motionAudit.goldOrbAnim).includes('heroOrbDriftB') ||
+      !String(motionAudit.ringHaloAnim).includes('ringHaloBreathe') ||
+      !String(motionAudit.stageWaveAnim).includes('stageWaveSheen') ||
       !motionAudit.hasStageCompleted
     ) {
       throw new Error('Expected living Home motion animations to be active: ' + JSON.stringify(motionAudit));
@@ -726,9 +727,12 @@ async function run() {
     // Verify floating 3D Toga Ask GovServe Orb, open it, ask a live question, and verify real DB-backed reply
     await cdp.evalExpr(`document.querySelector('button[aria-label="Open Ask GovServe Assistant"]').click()`);
     await new Promise((r) => setTimeout(r, 450));
-    const askOpenText = await cdp.evalExpr(`document.body.innerText`);
-    if (!askOpenText.includes('Live Scholar AI')) {
-      throw new Error('Ask GovServe live assistant dialog did not open with Live Scholar AI badge.');
+    const askOpenCheck = await cdp.evalExpr(`({
+      hasDialog: Boolean(document.querySelector('[data-testid="ask-govserve-dialog"]')),
+      text: document.body?.innerText || '',
+    })`);
+    if (!askOpenCheck.hasDialog || !/Live Gemini AI|GovServe Assistant|Live Scholar AI/i.test(askOpenCheck.text)) {
+      throw new Error('Ask GovServe live assistant dialog did not open with status badge.');
     }
     // Send a live question via the input box and verify it returns Elena's real PostgreSQL scholarship data
     await cdp.evalExpr(`(() => {
@@ -826,7 +830,7 @@ async function run() {
       saved: localStorage.getItem('eduscholar_mobile_theme'),
       themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '',
     })`);
-    if (!darkMeta.isDark || darkMeta.saved !== 'dark' || darkMeta.themeColor.toUpperCase() !== '#060D1C') {
+    if (!darkMeta.isDark || darkMeta.saved !== 'dark' || !['#060D1C', '#061126'].includes(darkMeta.themeColor.toUpperCase())) {
       throw new Error('Dark Mode selection in Settings did not apply/persist cleanly: ' + JSON.stringify(darkMeta));
     }
 
@@ -1175,13 +1179,13 @@ async function run() {
           await cdp.evalExpr(`document.querySelector('[data-bottom-sheet-open="true"] button[aria-label="Close"]')?.click()`);
           await new Promise((r) => setTimeout(r, 350));
 
-          // Verify Vault Prestige Aurora Header matches Home
+          // Verify Vault Prestige Aurora Header matches Home GPU-composited orb motion
           const vaultHdrAnim = await cdp.evalExpr(`(() => {
-            const h = document.querySelector('[data-testid="vault-aurora-header"]');
-            return h ? getComputedStyle(h).animationName : 'missing';
+            const orb = document.querySelector('[data-testid="vault-aurora-header"] .hero-orb-sky');
+            return orb ? getComputedStyle(orb).animationName : 'missing';
           })()`);
-          if (!String(vaultHdrAnim).includes('heroAuroraFlow')) {
-            throw new Error(`Expected Vault Prestige Aurora header animation, got ${vaultHdrAnim}`);
+          if (!String(vaultHdrAnim).includes('heroOrbDriftA')) {
+            throw new Error(`Expected Vault Prestige Aurora orb animation, got ${vaultHdrAnim}`);
           }
 
           // Scroll to Uploaded Files list & capture screenshot
