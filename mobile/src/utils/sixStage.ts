@@ -136,6 +136,12 @@ export interface ResolvedStageState {
 }
 
 export function inferProgramKind(app: StudentApplication | null | undefined): ProgramKind {
+  // The backend stores the program type on every application; work-study applications are named after
+  // the job (e.g. "QCU Library Technical Assistant"), so the name alone cannot tell them apart.
+  const type = String(app?.type || '').toLowerCase().replace(/[\s_]+/g, '-');
+  if (type === 'work-study') return 'Work-study';
+  if (type === 'bursary') return 'Bursary';
+  if (type === 'scholarship' || type === 'renewal') return 'Scholarship';
   const hay = `${app?.program_name || ''} ${app?.scholarshipTitle || ''} ${app?.title || ''} ${(app as any)?.program_type || ''}`.toLowerCase();
   if (hay.includes('work-study') || hay.includes('work study') || hay.includes('campus job')) {
     return 'Work-study';
@@ -426,7 +432,8 @@ export function resolveEightStageStatus(
   }
 
   // Stage 2: Verify Credentials
-  if (s.includes('review') || s.includes('screen') || s.includes('verify') || s.includes('pending')) {
+  // "Awaiting School Response" is set by the web portal while the partner school verifies enrollment.
+  if (s.includes('review') || s.includes('screen') || s.includes('verify') || s.includes('pending') || s.includes('awaiting')) {
     return {
       rawStatus: raw,
       label: raw,

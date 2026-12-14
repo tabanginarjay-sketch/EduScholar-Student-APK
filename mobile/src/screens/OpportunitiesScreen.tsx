@@ -318,6 +318,8 @@ export const OpportunitiesScreen: React.FC = () => {
           course: course.trim(),
           studentId: studentId.trim(),
           gpa: gpa ? Number(gpa) : undefined,
+          // The backend checks program eligibility against formData.gwa.
+          gwa: gpa ? Number(gpa) : undefined,
           mobileNumber: mobile.trim(),
           barangay: barangay.trim(),
           district,
