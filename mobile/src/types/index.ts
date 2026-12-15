@@ -303,3 +303,17 @@ export interface ScholarRegistryRecord {
   submission_date?: string;
   is_verified_scholar?: boolean;
 }
+
+export interface StudentDashboardSummary {
+  applications: { total: number; in_progress: number; awarded: number; waitlisted: number; drafts: number };
+  latest: { id: number; title: string; type: string; status: string } | null;
+  documents: { verified: number; pending: number; to_fix: number; to_fix_names: string[] };
+  payouts: {
+    received_this_year: number;
+    received_count: number;
+    on_hold: number;
+    next: { amount: number; status: string; type: string | null; term: string | null } | null;
+  };
+  workStudy: { week: number; pending: number; total: number };
+  unreadNotifications: number;
+}

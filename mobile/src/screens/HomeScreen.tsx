@@ -25,6 +25,10 @@ import {
   Clock,
   HandCoins,
   Briefcase,
+  Wallet,
+  PauseCircle,
+  FilePen,
+  Hourglass,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
@@ -37,8 +41,10 @@ import {
   getMyScholarRecord,
   getBursaries,
   getWorkStudyJobs,
+  getMyDashboard,
 } from '../api/endpoints';
 import type {
+  StudentDashboardSummary,
   StudentApplication,
   AnnouncementItem,
   CalendarEventItem,
@@ -121,14 +127,52 @@ interface RecentActivityRow {
   to: string;
 }
 
-/** Smooth count-up percentage synchronized with the circular SVG progress ring */
-const AnimatedPercent: React.FC<{
+const PAYOUT_STEP: Record<string, string> = {
+  PENDING: 'Waiting for Treasury approval',
+  ELIGIBLE: 'Waiting for Treasury approval',
+  SCHEDULED: 'Scheduled for release',
+  PROCESSING: 'Being sent to you now',
+};
+
+const PRIORITY_ORDER: Record<'urgent' | 'high' | 'normal', number> = { urgent: 0, high: 1, normal: 2 };
+
+const Reveal: React.FC<{ children: React.ReactNode; className?: string; delay?: number; label?: string }> = ({
+  children,
+  className = '',
+  delay = 0,
+  label,
+}) => {
+  const prefersReduced = useReducedMotion();
+  if (prefersReduced) {
+    return (
+      <section aria-label={label} className={className}>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <motion.section
+      aria-label={label}
+      className={className}
+      initial={{ opacity: 0, y: 22 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: false, amount: 0.12 }}
+      transition={{ duration: 0.45, delay, ease: EASE_SMOOTH }}
+    >
+      {children}
+    </motion.section>
+  );
+};
+
+const AnimatedCount: React.FC<{
   value: number;
+  suffix?: string;
+  max?: number;
   className?: string;
   durationMs?: number;
-}> = ({ value, className = '', durationMs = 780 }) => {
+}> = ({ value, suffix = '', max = Number.MAX_SAFE_INTEGER, className = '', durationMs = 780 }) => {
   const prefersReduced = useReducedMotion();
-  const target = Math.max(0, Math.min(100, Math.round(value)));
+  const target = Math.max(0, Math.min(max, Math.round(value)));
   const [display, setDisplay] = useState<number>(() => (prefersReduced ? target : 0));
   const prevTargetRef = useRef<number>(-1);
 
@@ -161,7 +205,7 @@ const AnimatedPercent: React.FC<{
     return () => cancelAnimationFrame(rafId);
   }, [target, durationMs, prefersReduced]);
 
-  return <span className={className}>{display}%</span>;
+  return <span className={className}>{display.toLocaleString('en-PH')}{suffix}</span>;
 };
 
 interface HomeCacheSnapshot {
@@ -172,6 +216,7 @@ interface HomeCacheSnapshot {
   deadlines: CalendarEventItem[];
   bursaries: BursaryItem[];
   workStudyJobs: WorkStudyJob[];
+  dash?: StudentDashboardSummary | null;
 }
 
 export const HomeScreen: React.FC = () => {
@@ -201,6 +246,7 @@ export const HomeScreen: React.FC = () => {
   const [workStudyJobs, setWorkStudyJobs] = useState<WorkStudyJob[]>(
     () => cachedHome?.workStudyJobs || []
   );
+  const [dash, setDash] = useState<StudentDashboardSummary | null>(() => cachedHome?.dash || null);
   const [fundingTab, setFundingTab] = useState<'bursaries' | 'workstudy'>('bursaries');
   const [openAnnouncement, setOpenAnnouncement] = useState<AnnouncementItem | null>(null);
 
@@ -215,7 +261,7 @@ export const HomeScreen: React.FC = () => {
     const hasWarmCache = Boolean(readScreenCache<HomeCacheSnapshot>(homeCacheKey));
     if (!isRefresh && !hasWarmCache) setLoading(true);
     try {
-      const [appsRes, annRes, docsRes, calRes, regRes, burRes, wsRes] = await Promise.allSettled([
+      const [appsRes, annRes, docsRes, calRes, regRes, burRes, wsRes, dashRes] = await Promise.allSettled([
         getMyApplications(),
         getAnnouncements(),
         getMyDocuments({ summary: true }),
@@ -223,6 +269,7 @@ export const HomeScreen: React.FC = () => {
         getMyScholarRecord(),
         getBursaries(),
         getWorkStudyJobs(),
+        getMyDashboard(),
       ]);
 
       const prev = readScreenCache<HomeCacheSnapshot>(homeCacheKey);
@@ -233,6 +280,11 @@ export const HomeScreen: React.FC = () => {
       let nextRecord = prev?.scholarRecord || null;
       let nextBursaries = prev?.bursaries || [];
       let nextWs = prev?.workStudyJobs || [];
+      let nextDash = prev?.dash || null;
+      if (dashRes.status === 'fulfilled' && dashRes.value.data?.applications) {
+        nextDash = dashRes.value.data;
+        setDash(nextDash);
+      }
 
       if (appsRes.status === 'fulfilled' && Array.isArray(appsRes.value.data)) {
         nextApps = appsRes.value.data;
@@ -290,6 +342,7 @@ export const HomeScreen: React.FC = () => {
           deadlines: nextDeadlines,
           bursaries: nextBursaries,
           workStudyJobs: nextWs,
+          dash: nextDash,
         });
       }
       return ok;
@@ -448,8 +501,81 @@ export const HomeScreen: React.FC = () => {
       });
     }
 
-    return items.slice(0, 4);
-  }, [rawDocs, resolved, user, scholarRecord, deadlines, unreadCount]);
+    if (dash?.payouts.on_hold) {
+      items.push({
+        id: 'payout-hold',
+        priority: 'urgent',
+        badge: 'On Hold',
+        title: dash.payouts.on_hold === 1 ? 'Your Payout Is On Hold' : `${dash.payouts.on_hold} Payouts Are On Hold`,
+        description: 'Message the scholarship office to find out what they need from you.',
+        ctaLabel: 'Ask',
+        to: '/messages',
+        icon: PauseCircle,
+      });
+    }
+
+    if (dash?.applications.drafts) {
+      items.push({
+        id: 'drafts',
+        priority: 'high',
+        badge: 'Unfinished',
+        title: `Finish ${dash.applications.drafts} Draft Application${dash.applications.drafts > 1 ? 's' : ''}`,
+        description: 'Complete and submit before the deadline so QCYDO can review it.',
+        ctaLabel: 'Finish',
+        to: '/applications',
+        icon: FilePen,
+      });
+    }
+
+    if (dash?.applications.waitlisted) {
+      items.push({
+        id: 'waitlist',
+        priority: 'normal',
+        badge: 'Waitlist',
+        title: `You're On the Waitlist for ${dash.applications.waitlisted} Program${dash.applications.waitlisted > 1 ? 's' : ''}`,
+        description: "We'll notify you right away if a slot opens up.",
+        ctaLabel: 'View',
+        to: '/applications',
+        icon: Hourglass,
+      });
+    }
+
+    if (dash?.workStudy.pending) {
+      items.push({
+        id: 'time-logs',
+        priority: 'normal',
+        badge: 'Waiting',
+        title: `${dash.workStudy.pending} Time Log${dash.workStudy.pending > 1 ? 's' : ''} Waiting for Approval`,
+        description: 'Nothing to do yet. Hours are paid once your supervisor approves them.',
+        ctaLabel: 'View',
+        to: '/applications',
+        icon: Clock,
+      });
+    }
+
+    return items
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => PRIORITY_ORDER[a.item.priority] - PRIORITY_ORDER[b.item.priority] || a.index - b.index)
+      .map(({ item }) => item)
+      .slice(0, 7);
+  }, [rawDocs, resolved, user, scholarRecord, deadlines, unreadCount, dash]);
+
+  const rejectedDocCount = useMemo(() => {
+    const superseded = new Set(rawDocs.map((d) => String(d.resubmission_of_id || '')).filter(Boolean));
+    return rawDocs.filter(
+      (d) => String(d.status || '').toLowerCase() === 'rejected' && !superseded.has(String(d.id))
+    ).length;
+  }, [rawDocs]);
+
+  const glance = useMemo(() => {
+    const inProgress =
+      dash?.applications.in_progress ??
+      applications.filter((a) => !/approved|granted|rejected|denied|cancel|draft|completed|disbursed/i.test(String(a.status || ''))).length;
+    const toFix = dash?.documents.to_fix ?? rejectedDocCount;
+    const next = dash?.payouts.next || null;
+    const showHours = Boolean(dash && dash.workStudy.total > 0);
+    return { inProgress, toFix, next, showHours };
+  }, [dash, applications, rejectedDocCount]);
 
   // Recent Activity derived strictly from live backend records
   const recentActivity = useMemo<RecentActivityRow[]>(() => {
@@ -516,7 +642,8 @@ export const HomeScreen: React.FC = () => {
       : null;
 
   const primaryAction = actionItems[0] || null;
-  const secondaryActions = actionItems.slice(1);
+  const visibleActions = actionItems.slice(0, 3);
+  const secondaryActions = actionItems.slice(3);
   const ringRadius = 27;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringDashOffset = ringCircumference - (progressPercent / 100) * ringCircumference;
@@ -799,8 +926,10 @@ export const HomeScreen: React.FC = () => {
                             )}
                           </svg>
                           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center leading-none pointer-events-none">
-                            <AnimatedPercent
+                            <AnimatedCount
                               value={progressPercent}
+                              suffix="%"
+                              max={100}
                               className={`font-heading font-extrabold text-[15px] tabular-nums ${
                                 resolved.isRejected
                                   ? 'text-rose-600 dark:text-rose-300'
@@ -988,16 +1117,96 @@ export const HomeScreen: React.FC = () => {
                 )}
               </section>
 
-              {/* 2. CONTEXTUAL NEXT-ACTION PRIORITY CARD */}
-              <section aria-label="Next Action" className="space-y-2">
+              <Reveal label="At a Glance" className="space-y-2">
+                <SectionHeading title="At a Glance" subtitle="Your scholarship today" />
+                <div data-testid="home-glance" className="grid grid-cols-2 gap-2.5">
+                  {[
+                    {
+                      key: 'apps',
+                      icon: FileText,
+                      tone: 'bg-blue-500/12 text-[#1D4ED8] dark:text-sky-300',
+                      value: <AnimatedCount value={glance.inProgress} />,
+                      label: 'Applications in progress',
+                      note: dash?.latest ? `Latest: ${dash.latest.status}` : applications.length ? `${applications.length} total` : 'None yet',
+                      to: '/applications',
+                    },
+                    {
+                      key: 'docs',
+                      icon: FileWarning,
+                      tone: glance.toFix
+                        ? 'bg-rose-500/12 text-rose-600 dark:text-rose-300'
+                        : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
+                      value: <AnimatedCount value={glance.toFix} />,
+                      label: 'Documents to fix',
+                      note: dash ? `${dash.documents.verified} verified · ${dash.documents.pending} in review` : glance.toFix ? 'Re-upload in the vault' : 'All good',
+                      to: '/vault',
+                    },
+                    {
+                      key: 'payout',
+                      icon: Wallet,
+                      tone: 'bg-amber-500/14 text-amber-700 dark:text-amber-300',
+                      value: glance.next ? <AnimatedCurrency amount={glance.next.amount} /> : <span>—</span>,
+                      label: 'Next payout',
+                      note: glance.next ? PAYOUT_STEP[glance.next.status] || glance.next.status : 'None scheduled yet',
+                      to: '/tracker',
+                    },
+                    glance.showHours && dash
+                      ? {
+                          key: 'hours',
+                          icon: Clock,
+                          tone: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
+                          value: <AnimatedCount value={dash.workStudy.week} />,
+                          label: 'Work-study hours this week',
+                          note: dash.workStudy.pending ? `${dash.workStudy.pending} waiting for approval` : 'All logs approved',
+                          to: '/applications',
+                        }
+                      : {
+                          key: 'awarded',
+                          icon: GraduationCap,
+                          tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
+                          value: <AnimatedCount value={dash?.applications.awarded ?? 0} />,
+                          label: 'Programs awarded',
+                          note: dash?.payouts.received_this_year
+                            ? `${formatCurrency(dash.payouts.received_this_year)} received this year`
+                            : 'Payouts show here once released',
+                          to: '/history',
+                        },
+                  ].map((tile) => {
+                    const Icon = tile.icon;
+                    return (
+                      <button
+                        key={tile.key}
+                        type="button"
+                        data-testid={`glance-${tile.key}`}
+                        onClick={() => {
+                          tapHaptic();
+                          navigate(tile.to);
+                        }}
+                        className="glass-surface rounded-[20px] p-3 text-left flex flex-col gap-1.5 min-w-0 cursor-pointer active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                      >
+                        <span className={`h-8 w-8 rounded-xl inline-flex items-center justify-center ${tile.tone}`}>
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="font-heading font-extrabold text-[22px] leading-none tracking-tight text-foreground tabular-nums truncate">
+                          {tile.value}
+                        </span>
+                        <span className="text-[11.5px] font-bold text-foreground leading-snug">{tile.label}</span>
+                        <span className="text-[10.5px] text-muted leading-snug line-clamp-2">{tile.note}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Reveal>
+
+              <Reveal label="Needs Your Attention" className="space-y-2">
                 <SectionHeading
-                  title="Next Step For You"
+                  title="Needs Your Attention"
                   subtitle={
                     actionItems.length > 0
-                      ? `${actionItems.length} priority item${actionItems.length > 1 ? 's' : ''} detected`
-                      : 'All core tasks complete'
+                      ? `Most urgent first · ${actionItems.length} item${actionItems.length > 1 ? 's' : ''}`
+                      : 'Nothing to do right now'
                   }
-                  actionLabel={secondaryActions.length > 0 ? (showAllActions ? 'Collapse' : `+${secondaryActions.length} more`) : undefined}
+                  actionLabel={secondaryActions.length > 0 ? (showAllActions ? 'Show less' : `+${secondaryActions.length} more`) : undefined}
                   onAction={secondaryActions.length > 0 ? () => setShowAllActions((v) => !v) : undefined}
                 />
 
@@ -1018,7 +1227,7 @@ export const HomeScreen: React.FC = () => {
                   </LiquidGlassCard>
                 ) : (
                   <div className="space-y-2">
-                    {[primaryAction, ...(showAllActions ? secondaryActions : [])].map((task) => {
+                    {[...visibleActions, ...(showAllActions ? secondaryActions : [])].map((task) => {
                       const Icon = task.icon;
                       const isUrgent = task.priority === 'urgent';
                       return (
@@ -1058,10 +1267,55 @@ export const HomeScreen: React.FC = () => {
                     })}
                   </div>
                 )}
-              </section>
+              </Reveal>
 
-              {/* 3. INTERACTIVE QUICK SERVICES SUPER-APP GRID (8 Existing Real Services) */}
-              <section aria-label="Quick Services" className="space-y-2.5">
+              {deadlines.length > 0 && (
+                <Reveal label="Coming Up" className="space-y-2">
+                  <SectionHeading
+                    title="Coming Up"
+                    subtitle="Deadlines and events from QCYDO"
+                    actionLabel="Smart Calendar"
+                    onAction={() => navigate('/schedule')}
+                  />
+                  <div className="space-y-2">
+                    {deadlines.map((ev) => {
+                      const countdown = daysUntil(ev.date);
+                      return (
+                        <LiquidGlassCard
+                          key={ev.id}
+                          onClick={() => navigate('/schedule')}
+                          className="p-3 flex items-center gap-3"
+                        >
+                          <div className="h-11 w-11 rounded-2xl glass-tile text-[#1D4ED8] dark:text-sky-200 flex flex-col items-center justify-center shrink-0 leading-none">
+                            <span className="text-[9.5px] font-extrabold uppercase">
+                              {new Date(ev.date).toLocaleDateString('en-US', { month: 'short' })}
+                            </span>
+                            <span className="font-heading font-extrabold text-sm mt-0.5 tabular-nums">
+                              {new Date(ev.date).getDate()}
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] font-extrabold text-foreground truncate">
+                              {ev.title}
+                            </p>
+                            <p className="text-[11px] text-muted mt-0.5 truncate">
+                              {ev.category}
+                              {ev.time ? ` • ${ev.time}` : ''}
+                            </p>
+                          </div>
+                          {countdown && (
+                            <StatusPill
+                              label={countdown.label}
+                              tone={countdown.urgent ? 'danger' : 'info'}
+                            />
+                          )}
+                        </LiquidGlassCard>
+                      );
+                    })}
+                  </div>
+                </Reveal>
+              )}
+              <Reveal label="Quick Services" className="space-y-2.5">
                 <SectionHeading
                   title="Quick Services"
                   subtitle="Direct access to GovServe student services"
@@ -1126,11 +1380,9 @@ export const HomeScreen: React.FC = () => {
                     </StaggerItem>
                   ))}
                 </StaggerList>
-              </section>
-
-              {/* 3.5. MORE WAYS TO FUND YOUR STUDIES — BURSARIES & WORK-STUDY BENTO SHOWCASE */}
+              </Reveal>
               {(bursaries.length > 0 || workStudyJobs.length > 0) && (
-                <section aria-label="Bursaries and Work-Study" className="space-y-2.5">
+                <Reveal label="Bursaries and Work-Study" className="space-y-2.5">
                   <div className="flex items-end justify-between gap-2 px-0.5">
                     <div className="min-w-0">
                       <p className="text-[9.5px] font-extrabold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-sky-300">
@@ -1376,12 +1628,10 @@ export const HomeScreen: React.FC = () => {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </section>
+                </Reveal>
               )}
-
-              {/* 4. LATEST ANNOUNCEMENTS */}
               {latestAnn && (
-                <section aria-label="Official Announcements" className="space-y-2">
+                <Reveal label="Official Announcements" className="space-y-2">
                   <SectionHeading
                     title="Latest Announcements"
                     actionLabel="View All"
@@ -1412,59 +1662,10 @@ export const HomeScreen: React.FC = () => {
                     </div>
                     <ChevronRight className="h-4 w-4 text-[#1D4ED8] dark:text-sky-300 shrink-0" />
                   </LiquidGlassCard>
-                </section>
+                </Reveal>
               )}
-
-              {/* 5. UPCOMING DEADLINES */}
-              {deadlines.length > 0 && (
-                <section aria-label="Upcoming Deadlines" className="space-y-2">
-                  <SectionHeading
-                    title="Upcoming Deadlines"
-                    actionLabel="Smart Calendar"
-                    onAction={() => navigate('/schedule')}
-                  />
-                  <div className="space-y-2">
-                    {deadlines.map((ev) => {
-                      const countdown = daysUntil(ev.date);
-                      return (
-                        <LiquidGlassCard
-                          key={ev.id}
-                          onClick={() => navigate('/schedule')}
-                          className="p-3 flex items-center gap-3"
-                        >
-                          <div className="h-11 w-11 rounded-2xl glass-tile text-[#1D4ED8] dark:text-sky-200 flex flex-col items-center justify-center shrink-0 leading-none">
-                            <span className="text-[9.5px] font-extrabold uppercase">
-                              {new Date(ev.date).toLocaleDateString('en-US', { month: 'short' })}
-                            </span>
-                            <span className="font-heading font-extrabold text-sm mt-0.5 tabular-nums">
-                              {new Date(ev.date).getDate()}
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-extrabold text-foreground truncate">
-                              {ev.title}
-                            </p>
-                            <p className="text-[11px] text-muted mt-0.5 truncate">
-                              {ev.category}
-                              {ev.time ? ` • ${ev.time}` : ''}
-                            </p>
-                          </div>
-                          {countdown && (
-                            <StatusPill
-                              label={countdown.label}
-                              tone={countdown.urgent ? 'danger' : 'info'}
-                            />
-                          )}
-                        </LiquidGlassCard>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-
-              {/* 6. RECENT ACTIVITY (Real Student Records) */}
               {recentActivity.length > 0 && (
-                <section aria-label="Recent Activity" className="space-y-2">
+                <Reveal label="Recent Activity" className="space-y-2">
                   <SectionHeading
                     title="Recent Activity"
                     actionLabel="History"
@@ -1496,7 +1697,7 @@ export const HomeScreen: React.FC = () => {
                       </button>
                     ))}
                   </LiquidGlassCard>
-                </section>
+                </Reveal>
               )}
 
               {/* Official Legal & Data Privacy Notice (Preserved) */}

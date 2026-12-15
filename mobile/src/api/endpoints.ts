@@ -13,6 +13,7 @@ import type {
   ChatMessageItem,
   SupportTicketItem,
   ScholarRegistryRecord,
+  StudentDashboardSummary,
 } from '../types';
 
 // Health
@@ -188,6 +189,8 @@ export const revokeMyPasskey = (passkeyId: number) =>
 
 // Applications
 export const getMyApplications = () => api.get<StudentApplication[]>('/applications');
+
+export const getMyDashboard = () => api.get<StudentDashboardSummary>('/my-dashboard');
 
 export const createApplication = (payload: Record<string, any>) =>
   api.post<StudentApplication>('/applications', payload);
